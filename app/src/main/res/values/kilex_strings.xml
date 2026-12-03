@@ -914,4 +914,6 @@
     <string name="meth_menu_player">Player</string>
     <string name="meth_menu_queue">Queue</string>
     <string name="meth_menu_more">More</string>
+    <string name="meth_row_playlist_friends">Alone or with friends: Collaborate is inside</string>
+    <string name="meth_saved_to_friends">Saved to %1$s, alone or with friends</string>
 </resources>

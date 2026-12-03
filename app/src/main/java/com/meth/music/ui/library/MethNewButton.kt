@@ -42,7 +42,6 @@ import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CallMerge
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Description
-import androidx.compose.material.icons.rounded.GroupAdd
 import androidx.compose.material.icons.rounded.JoinInner
 import androidx.compose.material.icons.rounded.Podcasts
 import androidx.compose.material.icons.rounded.Link
@@ -290,29 +289,23 @@ private fun NewSheet(
                                 Tab.YOUTUBE -> {
                                     GroupLabel(stringResource(R.string.meth_new_create))
                                     MethGroup {
-                                        NewRow(Icons.AutoMirrored.Rounded.QueueMusic, PINK, stringResource(R.string.meth_row_playlist), stringResource(R.string.meth_row_playlist_sub)) {
+                                        NewRow(Icons.AutoMirrored.Rounded.QueueMusic, stringResource(R.string.meth_row_playlist), stringResource(R.string.meth_row_playlist_friends)) {
                                             onForm(PlaylistForm(onSpotify = false, collaborative = false))
                                         }
-                                        NewRow(Icons.Rounded.Podcasts, ORANGE, stringResource(R.string.meth_row_mix), stringResource(R.string.meth_row_mix_sub)) {
+                                        NewRow(Icons.Rounded.Podcasts, stringResource(R.string.meth_row_mix), stringResource(R.string.meth_row_mix_sub)) {
                                             onMix()
                                         }
-                                    }
-                                    GroupLabel(stringResource(R.string.meth_new_together))
-                                    MethGroup {
-                                        NewRow(Icons.Rounded.GroupAdd, INDIGO, stringResource(R.string.meth_collab_playlist), stringResource(R.string.meth_collab_sub)) {
-                                            onForm(PlaylistForm(onSpotify = false, collaborative = true))
-                                        }
-                                        NewRow(Icons.Rounded.JoinInner, PURPLE, stringResource(R.string.meth_taste_match), stringResource(R.string.meth_taste_match_sub)) {
+                                        NewRow(Icons.Rounded.JoinInner, stringResource(R.string.meth_taste_match), stringResource(R.string.meth_taste_match_sub)) {
                                             step = Step.TasteMatch
                                         }
                                     }
                                     // Imports land in YouTube Music, so they sit under it.
                                     GroupLabel(stringResource(R.string.meth_import))
                                     MethGroup {
-                                        NewRow(Icons.Rounded.Link, TEAL, stringResource(R.string.meth_import_spotify_link), stringResource(R.string.meth_import_spotify_sub)) {
+                                        NewRow(Icons.Rounded.Link, stringResource(R.string.meth_import_spotify_link), stringResource(R.string.meth_import_spotify_sub)) {
                                             onClose(); onImportSpotifyLink()
                                         }
-                                        NewRow(Icons.Rounded.Description, GREY, stringResource(R.string.meth_import_csv), stringResource(R.string.meth_import_csv_sub)) {
+                                        NewRow(Icons.Rounded.Description, stringResource(R.string.meth_import_csv), stringResource(R.string.meth_import_csv_sub)) {
                                             pickCsv.launch(arrayOf("text/csv", "text/comma-separated-values", "text/plain", "text/tab-separated-values", "application/vnd.ms-excel"))
                                         }
                                     }
@@ -320,16 +313,10 @@ private fun NewSheet(
                                 Tab.SPOTIFY -> {
                                     GroupLabel(stringResource(R.string.meth_new_create))
                                     MethGroup {
-                                        NewRow(Icons.AutoMirrored.Rounded.QueueMusic, GREEN, stringResource(R.string.meth_row_playlist), stringResource(R.string.meth_saved_to, spotifyName)) {
+                                        NewRow(Icons.AutoMirrored.Rounded.QueueMusic, stringResource(R.string.meth_row_playlist), stringResource(R.string.meth_saved_to_friends, spotifyName)) {
                                             onForm(PlaylistForm(onSpotify = true, collaborative = false))
                                         }
-                                    }
-                                    GroupLabel(stringResource(R.string.meth_new_together))
-                                    MethGroup {
-                                        NewRow(Icons.Rounded.GroupAdd, INDIGO, stringResource(R.string.meth_collab_playlist), stringResource(R.string.meth_collab_sub)) {
-                                            onForm(PlaylistForm(onSpotify = true, collaborative = true))
-                                        }
-                                        NewRow(Icons.Rounded.JoinInner, PURPLE, stringResource(R.string.meth_blend), stringResource(R.string.meth_blend_sub_spotify)) {
+                                        NewRow(Icons.Rounded.JoinInner, stringResource(R.string.meth_blend), stringResource(R.string.meth_blend_sub_spotify)) {
                                             step = Step.Working()
                                             viewModel.blendInvite(linked(blend = true))
                                         }
@@ -354,7 +341,7 @@ private fun NewSheet(
 
 /** One row of the sheet: a coloured tile, the name and a line under it (the menus' row). */
 @Composable
-private fun NewRow(icon: ImageVector, tint: Color, title: String, subtitle: String, onClick: () -> Unit) {
+private fun NewRow(icon: ImageVector, title: String, subtitle: String, onClick: () -> Unit) {
     val colors = methSheetColors()
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -365,9 +352,10 @@ private fun NewRow(icon: ImageVector, tint: Color, title: String, subtitle: Stri
     ) {
         Box(
             contentAlignment = Alignment.Center,
-            modifier = Modifier.size(34.dp).clip(RoundedCornerShape(10.dp)).background(tint),
+            // METH: a plain glyph in a soft circle, as everywhere else in METH (no coloured squares).
+            modifier = Modifier.size(36.dp).clip(CircleShape).background(colors.label.copy(alpha = 0.09f)),
         ) {
-            Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(19.dp))
+            Icon(icon, contentDescription = null, tint = colors.label, modifier = Modifier.size(19.dp))
         }
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
@@ -390,13 +378,6 @@ private fun GroupLabel(text: String) {
     )
 }
 
-private val PINK = Color(0xFFFA2D48)
-private val ORANGE = Color(0xFFFF9F0A)
-private val INDIGO = Color(0xFF5E5CE6)
-private val PURPLE = Color(0xFFBF5AF2)
-private val TEAL = Color(0xFF30B0C7)
-private val GREY = Color(0xFF8E8E93)
-private val GREEN = Color(0xFF1DB954)
 
 @Composable
 private fun Working(text: String?) {

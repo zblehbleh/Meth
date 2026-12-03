@@ -3319,11 +3319,6 @@ internal fun SliderRow(
     steps: Int,
     subtitle: String? = null,
 ) {
-    val colors = SliderDefaults.colors(
-        thumbColor = MaterialTheme.colorScheme.primary,
-        activeTrackColor = MaterialTheme.colorScheme.primary,
-        inactiveTrackColor = MaterialTheme.colorScheme.outline,
-    )
     Column(Modifier.padding(start = ROW_INSET, end = ROW_INSET, top = 12.dp, bottom = 4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconWell(icon)
@@ -3349,40 +3344,12 @@ internal fun SliderRow(
                 color = MaterialTheme.colorScheme.primary,
             )
         }
-        Slider(
-            value = sliderValue,
-            onValueChange = onSliderValue,
-            valueRange = valueRange,
-            steps = steps,
-            colors = colors,
-            // METH: a thick soft track and a square white knob, the new look's slider.
-            thumb = {
-                Box(
-                    Modifier
-                        .size(22.dp)
-                        .shadow(2.dp, RoundedCornerShape(8.dp))
-                        .background(Color.White, RoundedCornerShape(8.dp))
-                        .border(2.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(8.dp)),
-                )
-            },
-            track = { state ->
-                val span = (state.valueRange.endInclusive - state.valueRange.start).takeIf { it > 0f } ?: 1f
-                val fraction = ((state.value - state.valueRange.start) / span).coerceIn(0f, 1f)
-                Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .height(8.dp)
-                        .clip(RoundedCornerShape(4.dp))
-                        .background(MaterialTheme.colorScheme.onBackground.copy(alpha = 0.10f)),
-                ) {
-                    Box(
-                        Modifier
-                            .fillMaxWidth(fraction)
-                            .height(8.dp)
-                            .background(MaterialTheme.colorScheme.primary),
-                    )
-                }
-            },
+        // METH: the meter slider, the same one as every step setting (SettingsParts.MeterSlider).
+        val span = (valueRange.endInclusive - valueRange.start).takeIf { it > 0f } ?: 1f
+        MeterSlider(
+            fraction = ((sliderValue - valueRange.start) / span).coerceIn(0f, 1f),
+            stops = if (steps > 0) steps + 2 else 0,
+            onChange = { f -> onSliderValue(valueRange.start + f * span) },
             modifier = Modifier.padding(start = ICON_SIZE + ICON_GAP),
         )
     }

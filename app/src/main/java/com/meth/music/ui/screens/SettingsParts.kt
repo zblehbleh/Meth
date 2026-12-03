@@ -2,6 +2,15 @@ package com.meth.music.ui.screens
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.input.pointer.positionChange
+import kotlin.math.abs
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -211,8 +220,13 @@ internal fun TilePicker(
 ) = TilePicker(labels.map { TileOption(it) }, selectedIndex, onSelect, modifier, enabled, disabled)
 
 /**
- * A level picked on a row of dots that grow from left to right: tap a dot or slide along it.
- * The dots up to the picked one are lit, the picked one is the big white knob.
+ * METH: a level picked on a meter, the new slider for every Settings page. A row of bars rising
+ * from left to right (the Sound page's own picture), lit up to a fader cap that follows the finger
+ * the whole way, snaps to the nearest level with a click each time it passes one, and settles on a
+ * spring when let go. Tap anywhere to jump there.
+ *
+ * Built on the finger, not on the picked level: the gesture is keyed on [count] alone, so a pick
+ * made mid-drag never restarts it (the old dot slider stopped after one step for that reason).
  */
 @Composable
 internal fun StepSlider(
@@ -223,61 +237,121 @@ internal fun StepSlider(
     enabled: Boolean = true,
 ) {
     if (count < 2) return
+    MeterSlider(
+        fraction = selectedIndex.coerceIn(0, count - 1) / (count - 1f),
+        stops = count,
+        onChange = { f -> onSelect((f * (count - 1)).roundToInt().coerceIn(0, count - 1)) },
+        modifier = modifier,
+        enabled = enabled,
+    )
+}
+
+/**
+ * The meter itself. [fraction] 0..1 is the value; [stops] the number of levels it snaps to (0 for
+ * a smooth one); [onChange] gets each new value (snapped) while the finger moves, [onFinished]
+ * once it lifts.
+ */
+@Composable
+internal fun MeterSlider(
+    fraction: Float,
+    stops: Int,
+    onChange: (Float) -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    onFinished: () -> Unit = {},
+) {
     val haptics = LocalHapticFeedback.current
-    val accent = MaterialTheme.colorScheme.primary
-    val idle = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
-    fun pick(x: Float, width: Int) {
-        val index = ((x / width.coerceAtLeast(1)) * count).toInt().coerceIn(0, count - 1)
-        if (index != selectedIndex) {
-            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-            onSelect(index)
-        }
-    }
-    Row(
-        modifier = modifier
+    val latestChange = rememberUpdatedState(onChange)
+    val latestFinished = rememberUpdatedState(onFinished)
+    val latestValue = rememberUpdatedState(fraction)
+    // Where the finger is (null when it is not down): the cap follows it, not the snapped value.
+    var finger by remember { mutableStateOf<Float?>(null) }
+    val settled by animateFloatAsState(
+        fraction.coerceIn(0f, 1f),
+        spring(dampingRatio = 0.62f, stiffness = 520f),
+        label = "meter",
+    )
+    val shown = finger ?: settled
+    val lit = MaterialTheme.colorScheme.onBackground
+    val idle = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.13f)
+    val pressed = finger != null
+    val capHeight by animateDpAsState(if (pressed) 40.dp else 34.dp, spring(dampingRatio = 0.55f, stiffness = 700f), label = "cap")
+    fun snap(f: Float): Float = if (stops >= 2) ((f * (stops - 1)).roundToInt() / (stops - 1f)) else f
+    Box(
+        modifier
             .fillMaxWidth()
-            .height(32.dp)
-            .clip(RoundedCornerShape(16.dp))
-            .background(MaterialTheme.colorScheme.onBackground.copy(alpha = 0.08f))
-            .alpha(if (enabled) 1f else 0.45f)
+            .height(48.dp)
+            .alpha(if (enabled) 1f else 0.4f)
             .then(
-                if (enabled) {
-                    Modifier
-                        .pointerInput(count, selectedIndex) { detectTapGestures { pick(it.x, size.width) } }
-                        .pointerInput(count, selectedIndex) {
-                            detectHorizontalDragGestures { change, _ -> pick(change.position.x, size.width) }
+                if (!enabled) Modifier else Modifier.pointerInput(stops) {
+                    fun at(x: Float): Float {
+                        val pad = 14.dp.toPx()
+                        return ((x - pad) / (size.width - 2 * pad).coerceAtLeast(1f)).coerceIn(0f, 1f)
+                    }
+                    fun move(f: Float) {
+                        finger = f
+                        val snapped = snap(f)
+                        if (abs(snapped - latestValue.value) > 0.0001f) {
+                            if (stops >= 2) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            latestChange.value(snapped)
                         }
-                } else Modifier,
+                    }
+                    awaitEachGesture {
+                        val down = awaitFirstDown()
+                        move(at(down.position.x))
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                            if (!change.pressed) break
+                            if (change.positionChange() != Offset.Zero) {
+                                change.consume()
+                                move(at(change.position.x))
+                            }
+                        }
+                        finger = null
+                        latestFinished.value()
+                    }
+                },
             ),
-        verticalAlignment = Alignment.CenterVertically,
+        contentAlignment = Alignment.CenterStart,
     ) {
-        repeat(count) { index ->
-            val base = 6f + 10f * index / (count - 1)
-            val dot by animateDpAsState(
-                (if (index == selectedIndex) base + 6f else base).dp,
-                spring(dampingRatio = 0.6f, stiffness = 600f),
-                label = "stepDot",
-            )
-            val color = when {
-                index == selectedIndex -> Color.White
-                index < selectedIndex -> accent
-                else -> idle
-            }
-            Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
-                Box(
-                    Modifier
-                        .size(dot)
-                        .clip(if (index == selectedIndex) RoundedCornerShape(6.dp) else CircleShape)
-                        .background(color)
-                        .then(
-                            if (index == selectedIndex) Modifier.border(2.dp, accent, RoundedCornerShape(6.dp))
-                            else Modifier,
-                        ),
+        Canvas(Modifier.fillMaxWidth().height(48.dp)) {
+            val pad = 14.dp.toPx()
+            val width = size.width - 2 * pad
+            val bars = BAR_COUNT
+            val gap = width / bars
+            val barWidth = gap * 0.55f
+            val capX = pad + width * shown
+            val maxH = size.height * 0.62f
+            for (i in 0 until bars) {
+                val x = pad + gap * (i + 0.5f)
+                // Rising from a third to full height: the level reads at a glance.
+                val h = maxH * (0.3f + 0.7f * (i + 0.5f) / bars)
+                val on = x <= capX
+                drawRoundRect(
+                    color = if (on) lit.copy(alpha = 0.35f + 0.65f * ((i + 0.5f) / bars)) else idle,
+                    topLeft = Offset(x - barWidth / 2, size.height / 2 + maxH / 2 - h),
+                    size = androidx.compose.ui.geometry.Size(barWidth, h),
+                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(barWidth / 2),
                 )
             }
+            // A tick under each level, so the steps can be seen before touching.
+            if (stops >= 2) for (k in 0 until stops) {
+                val x = pad + width * k / (stops - 1f)
+                drawCircle(if (x <= capX) lit else idle.copy(alpha = 0.5f), radius = 2.dp.toPx(), center = Offset(x, size.height / 2 + maxH / 2 + 6.dp.toPx()))
+            }
+            // The fader cap: a white capsule with a line across it, and a soft shadow.
+            val capW = 14.dp.toPx()
+            val capH = capHeight.toPx()
+            val top = size.height / 2 - capH / 2 - 2.dp.toPx()
+            drawRoundRect(Color.Black.copy(alpha = 0.25f), Offset(capX - capW / 2, top + 2.dp.toPx()), androidx.compose.ui.geometry.Size(capW, capH), androidx.compose.ui.geometry.CornerRadius(capW / 2))
+            drawRoundRect(Color.White, Offset(capX - capW / 2, top), androidx.compose.ui.geometry.Size(capW, capH), androidx.compose.ui.geometry.CornerRadius(capW / 2))
+            drawLine(Color.Black.copy(alpha = 0.35f), Offset(capX - capW * 0.28f, top + capH / 2), Offset(capX + capW * 0.28f, top + capH / 2), strokeWidth = 2.dp.toPx())
         }
     }
 }
+
+private const val BAR_COUNT = 28
 
 /** A setting picked on a [StepSlider]: its name and the picked level's name above the dots. */
 @Composable
@@ -313,8 +387,27 @@ internal fun StepSliderRow(
                 color = MaterialTheme.colorScheme.primary,
             )
         }
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(6.dp))
         StepSlider(labels.size, selectedIndex, onSelect, enabled = enabled)
+        // Every level's name under it, the picked one bright.
+        Row(Modifier.fillMaxWidth().padding(horizontal = 2.dp)) {
+            labels.forEachIndexed { i, label ->
+                Text(
+                    label,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (i == selectedIndex) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontWeight = if (i == selectedIndex) androidx.compose.ui.text.font.FontWeight.Bold else null,
+                    textAlign = when (i) {
+                        0 -> TextAlign.Start
+                        labels.lastIndex -> TextAlign.End
+                        else -> TextAlign.Center
+                    },
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
     }
 }
 

@@ -310,11 +310,11 @@ internal fun DiscordCustomizeSections() {
                 SubTitle(stringResource(R.string.meth_dc_spin_speed, settings.spinSeconds))
                 val span = (PresenceSettings.MaxSpinSeconds - PresenceSettings.MinSpinSeconds).toFloat()
                 Box(Modifier.padding(horizontal = 16.dp)) {
-                    ThinSlider(
-                        value = (settings.spinSeconds - PresenceSettings.MinSpinSeconds) / span,
-                        onValueChange = { edit { copy(spinSeconds = (PresenceSettings.MinSpinSeconds + it * span).roundToInt()) } },
-                        activeColor = MaterialTheme.colorScheme.onSurface,
-                        inactiveColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.18f),
+                    // METH: the meter slider, as on every Settings page; one stop per second.
+                    MeterSlider(
+                        fraction = (settings.spinSeconds - PresenceSettings.MinSpinSeconds) / span,
+                        stops = (PresenceSettings.MaxSpinSeconds - PresenceSettings.MinSpinSeconds) + 1,
+                        onChange = { edit { copy(spinSeconds = (PresenceSettings.MinSpinSeconds + it * span).roundToInt()) } },
                     )
                 }
                 SubTitle(stringResource(R.string.meth_dc_spin_smooth))
