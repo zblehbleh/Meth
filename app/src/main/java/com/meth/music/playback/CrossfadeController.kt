@@ -421,7 +421,18 @@ class CrossfadeController(
         lockPhase: Boolean = false,
         /** The plan's echo time; 0 for no echo out. */
         echoSeconds: Double = 0.0,
+        /** METH Edit AutoMix: the listener's fader shape (fractions of the blend; negative: none). */
+        val userOutFrom: Float = -1f,
+        val userOutTo: Float = -1f,
+        val userInFrom: Float = -1f,
+        val userInTo: Float = -1f,
+        /** METH Edit AutoMix: [TransitionFx] codes for each side. */
+        val outFx: Int = 0,
+        val inFx: Int = 0,
+        /** One beat in seconds, for the effects that move on the beat; 0.5 when unknown. */
+        val fxBeatSeconds: Float = 0.5f,
     ) {
+        val userCurves = userOutFrom >= 0f && userOutTo > userOutFrom && userInFrom >= 0f && userInTo > userInFrom
         private val grid = if (advanced && beats >= 2.0) beats else 0.0
         val clash = vocalOverlap.coerceIn(0.0, 1.0)
 
@@ -1203,6 +1214,8 @@ class CrossfadeController(
                     lengthMs = automixPlan.fadeMs.coerceIn(UserTransitions.MIN_LENGTH_MS, UserTransitions.MAX_LENGTH_MS),
                     inStartMs = (automixPlan.incomingCueTime * 1000).roundToLong(),
                 ),
+                beatMs = automixPlan.beatSeconds * 1000.0,
+                plannedLabel = "${automixPlan.transitionStyle.name}/${automixPlan.filterVariant.name}/${automixPlan.bassSwap}",
             ),
         )
         val userTransition = UserTransitions.get(currentItem.mediaId, nextItem.mediaId) != null
@@ -1369,6 +1382,13 @@ class CrossfadeController(
         beats = if (plan.beatSeconds > 0) plan.fadeSeconds / plan.beatSeconds else 0.0,
         lockPhase = plan.phaseLock,
         echoSeconds = plan.echoSeconds,
+        userOutFrom = plan.userOutFrom,
+        userOutTo = plan.userOutTo,
+        userInFrom = plan.userInFrom,
+        userInTo = plan.userInTo,
+        outFx = plan.outFx,
+        inFx = plan.inFx,
+        fxBeatSeconds = (if (plan.beatSeconds > 0.05) plan.beatSeconds else 0.5).toFloat(),
     )
 
     /**
@@ -3273,6 +3293,16 @@ class CrossfadeController(
                 filters.incomingEcho(delaySeconds, send, dry)
             }
         }
+
+        override fun outgoingFx(mode: Int, amount: Float, beatSeconds: Float) {
+            if (!aimOutgoing) return
+            if (handedOff) filters.outgoingFx(mode, amount, beatSeconds) else filters.incomingFx(mode, amount, beatSeconds)
+        }
+
+        override fun incomingFx(mode: Int, amount: Float, beatSeconds: Float) {
+            if (!aimIncoming) return
+            if (handedOff) filters.incomingFx(mode, amount, beatSeconds) else filters.outgoingFx(mode, amount, beatSeconds)
+        }
     }
 
     /**
@@ -3351,6 +3381,30 @@ class CrossfadeController(
             TransitionStyle.EQUAL_POWER -> rideVocalSeparation(progress)
         }
         if (render.echo) rideEchoOut(progress)
+        rideUserFx(progress)
+    }
+
+    /**
+     * METH Edit AutoMix: the listener's effects. The outgoing one builds over that side's fade
+     * (whole at its end); the incoming one starts whole and clears as that side comes up. Before
+     * the outgoing fade starts its effect is set at nothing, so the effects that replay what was
+     * just heard have it recorded.
+     */
+    private fun rideUserFx(progress: Float) {
+        val r = render
+        if (r.outFx == 0 && r.inFx == 0) return
+        val outFrom = if (r.userCurves) r.userOutFrom else 0.2f
+        val outTo = if (r.userCurves) r.userOutTo else 1f
+        val inFrom = if (r.userCurves) r.userInFrom else 0f
+        val inTo = if (r.userCurves) r.userInTo else 0.8f
+        if (r.outFx != 0) {
+            val amount = ((progress - outFrom) / (outTo - outFrom).coerceAtLeast(0.01f)).coerceIn(0f, 1f)
+            tracks.outgoingFx(r.outFx, amount, r.fxBeatSeconds)
+        }
+        if (r.inFx != 0) {
+            val amount = 1f - ((progress - inFrom) / (inTo - inFrom).coerceAtLeast(0.01f)).coerceIn(0f, 1f)
+            tracks.incomingFx(r.inFx, amount, r.fxBeatSeconds)
+        }
     }
 
     /**
@@ -3665,6 +3719,11 @@ class CrossfadeController(
      * [headroomFor] keeps two faders at full from summing past full scale.
      */
     private fun mixRise(progress: Float): Float {
+        // METH Edit AutoMix: the listener's own curve wins over every style's.
+        if (render.userCurves) {
+            val r = render
+            return riseGain(((progress - r.userInFrom) / (r.userInTo - r.userInFrom)).coerceIn(0f, 1f))
+        }
         if (!render.advanced) return riseGain(progress)
         val styled = when (render.style) {
             TransitionStyle.DJ_BLEND ->
@@ -3686,6 +3745,10 @@ class CrossfadeController(
      * low-pass is already taking it away.
      */
     private fun mixFall(progress: Float): Float {
+        if (render.userCurves && !render.echo) {
+            val r = render
+            return fallGain(((progress - r.userOutFrom) / (r.userOutTo - r.userOutFrom)).coerceIn(0f, 1f))
+        }
         if (!render.advanced) return fallGain(progress)
         // The fader carries the repeats too, so an echo out leaves it up and
         // fades the dry signal in the chain instead — see [rideEchoOut].

@@ -2333,9 +2333,17 @@ class PlaybackService : MediaLibraryService() {
                 override fun outgoingEcho(delaySeconds: Float, send: Float, dry: Float) =
                     spareFilter.setEcho(delaySeconds, send, dry)
 
+                override fun incomingFx(mode: Int, amount: Float, beatSeconds: Float) =
+                    activeFilter.fx.set(mode, amount, beatSeconds)
+
+                override fun outgoingFx(mode: Int, amount: Float, beatSeconds: Float) =
+                    spareFilter.fx.set(mode, amount, beatSeconds)
+
                 override fun parkEchoes() {
                     transitionFilterA.parkEcho()
                     transitionFilterB.parkEcho()
+                    transitionFilterA.fx.park()
+                    transitionFilterB.fx.park()
                 }
             },
             analysisRunningFor = { item -> trackAnalyzer.isAnalysing(item.mediaId) },
@@ -8929,6 +8937,17 @@ class PlaybackService : MediaLibraryService() {
                 // Typing a line changes this on every letter; Discord only needs the last.
                 .debounce(DISCORD_EDIT_DEBOUNCE_MS)
                 .collect { refreshDiscordPresence() }
+        }
+        // METH Edit AutoMix: "Hear it" jumps song 1 to just before the mix being edited.
+        scope.launch {
+            UserTransitions.hearAt.collect { ms ->
+                if (ms == null) return@collect
+                player?.let { p ->
+                    p.seekTo(ms.coerceAtLeast(0L))
+                    if (!p.isPlaying) p.play()
+                }
+                UserTransitions.hearAt.value = null
+            }
         }
         // METH: a made picture (logo, badge, rotating artwork) finished uploading: send it.
         com.meth.music.data.discord.PresencePictures.onReady = {

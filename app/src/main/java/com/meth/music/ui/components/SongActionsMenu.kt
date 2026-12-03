@@ -174,7 +174,9 @@ fun SongActionsMenu(
     var pickingSleepTimer by remember { mutableStateOf(false) }
     var pickingShowOnPlayer by remember { mutableStateOf(false) }
     var pickingSpotifyMatch by remember { mutableStateOf(false) }
-    var editingTransition by remember { mutableStateOf(false) }
+    // METH: the AutoMix page (coming mixes) and, from it, the Transition editor for one pair.
+    var automixPage by remember { mutableStateOf(false) }
+    var editingPair by remember { mutableStateOf<com.meth.music.ui.automix.MixPair?>(null) }
     // A menu has no pages to swap, so Song Info opens as a dialog.
     if (showingSongInfo) SongInfoDialog(song) { showingSongInfo = false }
     val palette = neutralMenuPalette()
@@ -319,8 +321,16 @@ fun SongActionsMenu(
             ShowOnPlayerPage(onBack = { pickingShowOnPlayer = false })
             return@Column
         }
-        if (editingTransition) {
-            TransitionEditPage(onBack = { editingTransition = false })
+        editingPair?.let { pair ->
+            com.meth.music.ui.automix.TransitionEditorPage(pair, onBack = { editingPair = null })
+            return@Column
+        }
+        if (automixPage) {
+            com.meth.music.ui.automix.AutoMixPage(
+                onBack = { automixPage = false },
+                onWatch = onAutomixOverview,
+                onEdit = { editingPair = it },
+            )
             return@Column
         }
         if (pickingSpotifyMatch) {
@@ -349,25 +359,120 @@ fun SongActionsMenu(
             com.meth.music.playback.SingMode.openSheet()
             onCloseMenu?.invoke()
         }
-        // The three tiles: what this menu is opened for most.
-        var likeInTiles = false
+        // METH: the player's menu, in the order it is used most (meth-menu-automix-mock): keep
+        // the song, then about it, then the player's own tools, the queue, the rare things, and
+        // Don't play last. Every row has its own icon.
         if (player) {
-            val timer = sleepTimerStatus()
             MethTiles {
-                MethTile(SfIcons.Sliders, stringResource(R.string.meth_sound_title), onClick = { onSpeedPitch?.invoke() ?: com.meth.music.playback.SongSound.openSheet() })
-                MethTile(
-                    SfIcons.SleepTimer,
-                    timer ?: stringResource(R.string.sleep_timer),
-                    on = timer != null,
-                    onClick = { pickingSleepTimer = true },
-                )
-                if (onEqualizer != null) {
-                    MethTile(SfIcons.GraphicEq, stringResource(R.string.equalizer), onClick = onEqualizer)
-                } else if (sing) {
-                    MethTile(SfIcons.Artist, stringResource(R.string.meth_sing_title_beta), onClick = openSing)
+                if (canAddToPlaylist) MethTile(SfIcons.AddToPlaylist, stringResource(R.string.meth_save), onClick = onAddToPlaylist)
+                if (!isOffline) DownloadTile(song, onDownload)
+                onOpenStory?.let { MethTile(SfIcons.Quote, stringResource(R.string.meth_song_story), onClick = it) }
+                shareAction?.let { MethTile(SfIcons.Share, stringResource(R.string.share), onClick = it) }
+            }
+            MethGroup {
+                if (canRate) {
+                    ActionRow(
+                        icon = if (liked) SfIcons.StarFill else SfIcons.Star,
+                        label = stringResource(if (liked) R.string.meth_remove_from_liked else R.string.meth_add_to_liked),
+                        tint = if (liked) palette.accent else null,
+                        accent = palette.accent,
+                        onClick = onToggleLike,
+                    )
+                }
+                if (canDislike) {
+                    ActionRow(
+                        icon = if (disliked) BrokenHeart.Fill else BrokenHeart.Outline,
+                        label = stringResource(if (disliked) R.string.meth_undo_dislike else R.string.dislike),
+                        tint = if (disliked) palette.accent else null,
+                        accent = palette.accent,
+                        onClick = onToggleDislike,
+                    )
+                }
+                artistRow()
+                albumRow()
+                ActionRow(SfIcons.Radio, radioLabel, accent = palette.accent, description = serviceName, onClick = radio)
+            }
+            MenuLabel(stringResource(R.string.meth_menu_player))
+            MethGroup {
+                val timer = sleepTimerStatus()
+                ActionRow(SfIcons.SleepTimer, stringResource(R.string.sleep_timer), value = timer, accent = palette.accent) { pickingSleepTimer = true }
+                ActionRow(SfIcons.Sliders, stringResource(R.string.meth_sound_title), accent = palette.accent) {
+                    onSpeedPitch?.invoke() ?: com.meth.music.playback.SongSound.openSheet()
+                }
+                onEqualizer?.let { ActionRow(SfIcons.GraphicEq, stringResource(R.string.equalizer), accent = palette.accent, onClick = it) }
+                val automixOn by AppSettings.smartFadeEnabled.collectAsStateWithLifecycle()
+                val nextMix by com.meth.music.playback.UserTransitions.next.collectAsStateWithLifecycle()
+                ActionRow(
+                    SfIcons.Waves,
+                    stringResource(R.string.meth_automix),
+                    accent = palette.accent,
+                    description = nextMix?.takeIf { automixOn }?.let { stringResource(R.string.meth_next_mix_line, it.toTitle) },
+                    value = if (automixOn) null else stringResource(R.string.off),
+                ) { automixPage = true }
+                onLyricsOffset?.let { ActionRow(SfIcons.Clock, stringResource(R.string.meth_lyrics_timing), accent = palette.accent, onClick = it) }
+                if (sing) ActionRow(SfIcons.Mic, stringResource(R.string.meth_sing_title_beta), value = singValue(vocals), accent = palette.accent, onClick = openSing)
+                // METH: the player's on/off switches (the same ones as in Settings), one tap away.
+                ActionRow(SfIcons.PlayerScreen, stringResource(R.string.meth_show_on_player), accent = palette.accent) { pickingShowOnPlayer = true }
+            }
+            if (!fromQueue || onSaveQueueAsPlaylist != null) {
+                MenuLabel(stringResource(R.string.meth_menu_queue))
+                MethGroup {
+                    if (!fromQueue) ActionRow(SfIcons.PlayNext, stringResource(R.string.play_next), accent = palette.accent, onClick = onPlayNext)
+                    if (!fromQueue) ActionRow(SfIcons.PlayLast, stringResource(R.string.add_to_queue), accent = palette.accent, onClick = onAddToQueue)
+                    onSaveQueueAsPlaylist?.let { ActionRow(SfIcons.LibraryMusic, stringResource(R.string.meth_save_queue), accent = palette.accent, onClick = it) }
                 }
             }
-        } else {
+            MenuLabel(stringResource(R.string.meth_menu_more))
+            MethGroup {
+                ActionRow(SfIcons.Info, stringResource(R.string.song_info), accent = palette.accent) { showingSongInfo = true }
+                if (com.meth.music.extension.LocalSpotifyMatch.isLocal(song) && spotifySearch() != null) {
+                    val picks by com.meth.music.extension.LocalSpotifyMatch.picks.collectAsStateWithLifecycle()
+                    val pick = remember(picks, song) { com.meth.music.extension.LocalSpotifyMatch.pickFor(song) }
+                    ActionRow(SfIcons.Link, stringResource(R.string.meth_match_on_spotify), accent = palette.accent, description = pick?.let { "${it.title} · ${it.artist}" }) { pickingSpotifyMatch = true }
+                }
+                (onRollbackToOriginal ?: onUpgradeQuality)?.let {
+                    ActionRow(
+                        icon = if (onRollbackToOriginal != null) SfIcons.Revert else SfIcons.Upgrade,
+                        label = stringResource(if (onRollbackToOriginal != null) R.string.meth_switch_source else R.string.upgrade_quality),
+                        accent = palette.accent,
+                        enabled = onRollbackToOriginal != null || !upgradeQualityInProgress,
+                        onClick = it,
+                    )
+                }
+                onToggleAudioVersion?.let {
+                    ActionRow(
+                        icon = if (isAudioVersion) SfIcons.Video else SfIcons.MusicNote,
+                        label = stringResource(
+                            when {
+                                audioVersionMissing && isAudioVersion -> R.string.no_video_version
+                                audioVersionMissing -> R.string.no_audio_version
+                                isAudioVersion -> R.string.convert_to_video
+                                else -> R.string.convert_to_audio
+                            },
+                        ),
+                        accent = palette.accent,
+                        enabled = !audioVersionMissing,
+                        onClick = it,
+                    )
+                }
+                if (serviceName != null && !isOffline) {
+                    ActionRow(SfIcons.ContentCopy, stringResource(R.string.meth_copy_link), accent = palette.accent, description = serviceName) { sendServiceLink(copy = true) }
+                }
+                // A finished download's Delete lives here; the tile above only starts one.
+                SavedDownloadRow(song, palette)
+                onSaveCoverArt?.let { ActionRow(SfIcons.Photo, stringResource(R.string.meth_save_cover), accent = palette.accent, onClick = it) }
+                onRemoveFromCache?.let { ActionRow(SfIcons.Trash, stringResource(R.string.remove_from_cache), accent = palette.accent, onClick = it) }
+                WebDavUploadRow(song, palette, isOffline, onUploadToWebDav)
+                onRemoveFromHistory?.let { ActionRow(SfIcons.History, stringResource(R.string.remove_from_history), accent = palette.accent, onClick = it) }
+                onCopyLog?.let { ActionRow(SfIcons.Bug, stringResource(R.string.copy_log), accent = palette.accent, onClick = it) }
+            }
+            DontPlayGroup(song, songOff, artistOff, mainArtist, palette, onRemoveFromPlaylist)
+            return@Column
+        }
+
+        // The three tiles: what this menu is opened for most.
+        var likeInTiles = false
+        run {
             val tiles = buildList {
                 if (!fromQueue) add(0)
                 if (canAddToPlaylist) add(1)
@@ -392,23 +497,8 @@ fun SongActionsMenu(
             }
         }
 
-        // The player's own: about the track playing right now.
-        if (player) MethGroup {
-            if (sing && onEqualizer != null) {
-                ActionRow(SfIcons.Artist, stringResource(R.string.meth_sing_title_beta), value = singValue(vocals), accent = palette.accent, onClick = openSing)
-            }
-            onSaveQueueAsPlaylist?.let { ActionRow(SfIcons.AddToPlaylist, stringResource(R.string.meth_save_queue), accent = palette.accent, onClick = it) }
-            onAutomixOverview?.let { ActionRow(SfIcons.GraphicEq, stringResource(R.string.automix_overview), accent = palette.accent, onClick = it) }
-            onLyricsOffset?.let { ActionRow(SfIcons.Sliders, stringResource(R.string.meth_lyrics_timing), accent = palette.accent, onClick = it) }
-            // METH: Edit AutoMix: the change from this song into the next one, by hand.
-            ActionRow(SfIcons.Waveform, stringResource(R.string.meth_edit_transition), accent = palette.accent) { editingTransition = true }
-            // METH: the player's on/off switches (the same ones as in Settings), one tap away.
-            ActionRow(SfIcons.Tune, stringResource(R.string.meth_show_on_player), accent = palette.accent) { pickingShowOnPlayer = true }
-        }
-
         // Play and keep.
         MethGroup {
-            if (player && !fromQueue) ActionRow(SfIcons.PlayNext, stringResource(R.string.play_next), accent = palette.accent, onClick = onPlayNext)
             if (!fromQueue) ActionRow(SfIcons.PlayLast, stringResource(R.string.add_to_queue), accent = palette.accent, onClick = onAddToQueue)
             if (canRate && !likeInTiles) {
                 ActionRow(
@@ -428,7 +518,6 @@ fun SongActionsMenu(
                     onClick = onToggleDislike,
                 )
             }
-            if (player && canAddToPlaylist) ActionRow(SfIcons.AddToPlaylist, stringResource(R.string.meth_save_to_playlist), accent = palette.accent, onClick = onAddToPlaylist)
             DownloadRow(song, palette, isOffline, onDownload)
             ActionRow(SfIcons.Radio, radioLabel, accent = palette.accent, description = serviceName, onClick = radio)
         }
@@ -445,7 +534,6 @@ fun SongActionsMenu(
                 val pick = remember(picks, song) { com.meth.music.extension.LocalSpotifyMatch.pickFor(song) }
                 ActionRow(SfIcons.Link, stringResource(R.string.meth_match_on_spotify), accent = palette.accent, description = pick?.let { "${it.title} · ${it.artist}" }) { pickingSpotifyMatch = true }
             }
-            if (player) shareAction?.let { ActionRow(SfIcons.Share, stringResource(R.string.share), accent = palette.accent, onClick = it) }
         }
 
         // Which recording, and the service's own link.
@@ -476,7 +564,7 @@ fun SongActionsMenu(
                 )
             }
             if (serviceName != null && !isOffline) {
-                ActionRow(SfIcons.Link, stringResource(R.string.meth_copy_link), accent = palette.accent, description = serviceName) { sendServiceLink(copy = true) }
+                ActionRow(SfIcons.ContentCopy, stringResource(R.string.meth_copy_link), accent = palette.accent, description = serviceName) { sendServiceLink(copy = true) }
             }
         }
 
@@ -490,26 +578,7 @@ fun SongActionsMenu(
         }
 
         // Red, last.
-        MethGroup {
-            onRemoveFromPlaylist?.let { ActionRow(SfIcons.RemoveFromPlaylist, stringResource(R.string.meth_remove_from_this_playlist), red = true, onClick = it) }
-            if (song.title.isNotBlank()) {
-                ActionRow(
-                    if (songOff) SfIcons.Play else SfIcons.VisibilityOff,
-                    stringResource(if (songOff) R.string.meth_play_song_again else R.string.meth_dont_play_song),
-                    red = !songOff,
-                    accent = palette.accent,
-                ) { AppSettings.setSongBlocked(song.videoId, song.title, mainArtist, !songOff) }
-            }
-            if (mainArtist.isNotBlank()) {
-                ActionRow(
-                    if (artistOff) SfIcons.Play else SfIcons.VisibilityOff,
-                    stringResource(if (artistOff) R.string.meth_play_name_again else R.string.meth_dont_play_name, mainArtist),
-                    red = !artistOff,
-                    accent = palette.accent,
-                ) { AppSettings.setArtistBlocked(mainArtist, !artistOff) }
-            }
-        }
-        if (mainArtist.isNotBlank() && !artistOff) MethNote(stringResource(R.string.meth_dont_play_note))
+        DontPlayGroup(song, songOff, artistOff, mainArtist, palette, onRemoveFromPlaylist)
     }
 }
 
@@ -573,89 +642,6 @@ private fun SleepTimerPage(onBack: () -> Unit) {
             MethRow(SfIcons.Close, stringResource(R.string.turn_off_timer), red = true, onClick = { SleepTimer.cancel(); onBack() })
         }
     }
-}
-
-/**
- * METH: Edit AutoMix for the change from the song playing into the next one
- * ([com.meth.music.playback.UserTransitions]): where song 1 starts to leave, how long the mix
- * lasts, where song 2 comes in, and the effect. Opens on AutoMix's own plan (or the saved edit);
- * Save keeps it for this pair of songs, Use AutoMix's own drops it.
- */
-@Composable
-private fun TransitionEditPage(onBack: () -> Unit) {
-    val transitions = com.meth.music.playback.UserTransitions
-    val pair by transitions.next.collectAsStateWithLifecycle()
-    val saved by transitions.saved.collectAsStateWithLifecycle()
-    val automix by AppSettings.smartFadeEnabled.collectAsStateWithLifecycle()
-    MethItemHeader(
-        artwork = null,
-        title = stringResource(R.string.meth_edit_transition),
-        subtitle = pair?.let { "${it.fromTitle} → ${it.toTitle}" },
-        onClose = onBack,
-    )
-    val p = pair
-    if (!automix || p == null) {
-        MethNote(stringResource(R.string.meth_edit_transition_needs_automix))
-        return
-    }
-    val mine = saved["${p.fromId}>${p.toId}"]
-    val start = mine ?: p.planned
-    var outStart by remember(p.fromId, p.toId) { mutableStateOf(start.outStartMs.toFloat()) }
-    var length by remember(p.fromId, p.toId) { mutableStateOf(start.lengthMs.toFloat()) }
-    var inStart by remember(p.fromId, p.toId) { mutableStateOf(start.inStartMs.toFloat()) }
-    var effect by remember(p.fromId, p.toId) { mutableStateOf(start.effectKind) }
-    fun clock(ms: Float): String = (ms / 1000f).let { s -> "%d:%04.1f".format((s / 60).toInt(), s % 60) }
-
-    MethTiles {
-        listOf(
-            com.meth.music.playback.UserTransitions.Effect.FADE to R.string.meth_effect_fade,
-            com.meth.music.playback.UserTransitions.Effect.FILTER to R.string.meth_effect_filter,
-            com.meth.music.playback.UserTransitions.Effect.ECHO to R.string.meth_effect_echo,
-            com.meth.music.playback.UserTransitions.Effect.CUT to R.string.meth_effect_cut,
-        ).forEach { (kind, label) ->
-            MethTile(SfIcons.Waveform, stringResource(label), on = effect == kind, onClick = { effect = kind })
-        }
-    }
-    @Composable
-    fun slider(label: Int, value: Float, max: Float, min: Float = 0f, enabled: Boolean = true, onChange: (Float) -> Unit) {
-        MethGroup {
-            MethRow(null, stringResource(label), onClick = null, value = clock(value), enabled = enabled)
-            androidx.compose.material3.Slider(
-                value = value.coerceIn(min, max.coerceAtLeast(min + 1f)),
-                onValueChange = onChange,
-                valueRange = min..max.coerceAtLeast(min + 1f),
-                enabled = enabled,
-                modifier = Modifier.padding(horizontal = 16.dp),
-            )
-        }
-    }
-    val cut = effect == com.meth.music.playback.UserTransitions.Effect.CUT
-    slider(R.string.meth_transition_out, outStart, (p.fromDurationMs - length).toFloat().coerceAtLeast(0f)) { outStart = it }
-    slider(
-        R.string.meth_transition_length, length,
-        com.meth.music.playback.UserTransitions.MAX_LENGTH_MS.toFloat(),
-        min = com.meth.music.playback.UserTransitions.MIN_LENGTH_MS.toFloat(), enabled = !cut,
-    ) { length = it }
-    slider(R.string.meth_transition_in, inStart, (p.toDurationMs - 1_000).toFloat().coerceIn(0f, 120_000f)) { inStart = it }
-    MethGroup {
-        MethRow(SfIcons.Check, stringResource(R.string.meth_transition_save), onClick = {
-            transitions.set(
-                p.fromId, p.toId,
-                com.meth.music.playback.UserTransitions.Transition(
-                    outStartMs = outStart.toLong(),
-                    lengthMs = length.toLong(),
-                    inStartMs = inStart.toLong(),
-                    effect = effect.name,
-                ),
-            )
-            onBack()
-        })
-        if (mine != null) MethRow(SfIcons.Revert, stringResource(R.string.meth_transition_reset), red = true, onClick = {
-            transitions.set(p.fromId, p.toId, null)
-            onBack()
-        })
-    }
-    MethNote(stringResource(R.string.meth_edit_transition_note))
 }
 
 /** METH: the connected extension that can search its service (Spotify), if any. */
@@ -1078,3 +1064,99 @@ private fun LoadingActionRow(icon: ImageVector, label: String, palette: ArtworkP
     }
 }
 
+
+
+/** METH: a small grey name over a group of the player's menu ("Player", "Queue", "More"). */
+@Composable
+private fun MenuLabel(text: String) {
+    Text(
+        text,
+        color = methSheetColors().sub,
+        fontSize = 13.sp,
+        fontWeight = FontWeight.SemiBold,
+        modifier = Modifier.padding(start = 8.dp, top = 4.dp, bottom = 7.dp),
+    )
+}
+
+/** METH: Remove from this playlist and Don't play, in red, last in either menu. */
+@Composable
+private fun DontPlayGroup(
+    song: Song,
+    songOff: Boolean,
+    artistOff: Boolean,
+    mainArtist: String,
+    palette: ArtworkPalette,
+    onRemoveFromPlaylist: (() -> Unit)?,
+) {
+    MethGroup {
+        onRemoveFromPlaylist?.let { ActionRow(SfIcons.RemoveFromPlaylist, stringResource(R.string.meth_remove_from_this_playlist), red = true, onClick = it) }
+        if (song.title.isNotBlank()) {
+            ActionRow(
+                if (songOff) SfIcons.Play else SfIcons.VisibilityOff,
+                stringResource(if (songOff) R.string.meth_play_song_again else R.string.meth_dont_play_song),
+                red = !songOff,
+                accent = palette.accent,
+            ) { AppSettings.setSongBlocked(song.videoId, song.title, mainArtist, !songOff) }
+        }
+        if (mainArtist.isNotBlank()) {
+            ActionRow(
+                if (artistOff) SfIcons.Play else SfIcons.VisibilityOff,
+                stringResource(if (artistOff) R.string.meth_play_name_again else R.string.meth_dont_play_name, mainArtist),
+                red = !artistOff,
+                accent = palette.accent,
+            ) { AppSettings.setArtistBlocked(mainArtist, !artistOff) }
+        }
+    }
+    if (mainArtist.isNotBlank() && !artistOff) MethNote(stringResource(R.string.meth_dont_play_note))
+}
+
+/**
+ * METH: Download as a tile in the player's menu: starts it, shows how far it is (tap cancels),
+ * and reads "Saved" once it is on the phone. Deleting a saved song stays a row ([SavedDownloadRow]),
+ * so one tap on a tile can never delete a download.
+ */
+@Composable
+private fun androidx.compose.foundation.layout.RowScope.DownloadTile(song: Song, onDownload: () -> Unit) {
+    val context = LocalContext.current
+    val active by Downloads.active.collectAsStateWithLifecycle()
+    val saved by Downloads.saved.collectAsStateWithLifecycle()
+    val recorded = saved[song.videoId]
+    val file by produceState(recorded?.let(Uri::parse), song.videoId, recorded) {
+        value = Downloads.savedUri(context, song.videoId)
+    }
+    when (val state = active[song.videoId]) {
+        is DownloadState.Queued -> MethTile(SfIcons.Download, stringResource(R.string.queued), on = true, onClick = { Downloads.cancel(song.videoId) })
+        is DownloadState.Running -> MethTile(
+            SfIcons.Download,
+            if (state.fraction > 0f) "${(state.fraction * 100).toInt()}%" else stringResource(R.string.queued),
+            on = true,
+            onClick = { Downloads.cancel(song.videoId) },
+        )
+        is DownloadState.Failed -> MethTile(SfIcons.ErrorOutline, stringResource(R.string.retry), onClick = onDownload)
+        null -> if (file != null) {
+            MethTile(SfIcons.Downloaded, stringResource(R.string.meth_saved), on = true, onClick = {})
+        } else {
+            MethTile(SfIcons.Download, stringResource(R.string.download), onClick = onDownload)
+        }
+    }
+}
+
+/** METH: "Saved to Downloads · Delete", for a song already on the phone (nothing otherwise). */
+@Composable
+private fun SavedDownloadRow(song: Song, palette: ArtworkPalette) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val saved by Downloads.saved.collectAsStateWithLifecycle()
+    val recorded = saved[song.videoId] ?: return
+    val file by produceState(recorded.let(Uri::parse), song.videoId, recorded) {
+        value = Downloads.savedUri(context, song.videoId)
+    }
+    if (file == null) return
+    ActionRow(
+        icon = SfIcons.Downloaded,
+        label = stringResource(R.string.saved_to_downloads),
+        value = stringResource(R.string.delete),
+        tint = palette.accent,
+        accent = palette.accent,
+    ) { scope.launch { Downloads.delete(context, song.videoId) } }
+}

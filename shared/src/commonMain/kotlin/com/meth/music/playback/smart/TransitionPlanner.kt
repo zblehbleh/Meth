@@ -247,6 +247,18 @@ data class TransitionPlan(
     val echoSeconds: Double = 0.0,
     /** Why the policy landed where it did, when it declined to be more ambitious. */
     val policyReasons: List<String> = emptyList(),
+    /**
+     * METH Edit AutoMix: the listener's own fader shape, as fractions 0..1 of the blend. The
+     * outgoing track is whole until [userOutFrom] and gone at [userOutTo]; the incoming one
+     * silent until [userInFrom] and whole at [userInTo]. Negative: AutoMix's own curves.
+     */
+    val userOutFrom: Float = -1f,
+    val userOutTo: Float = -1f,
+    val userInFrom: Float = -1f,
+    val userInTo: Float = -1f,
+    /** METH Edit AutoMix: a sound effect on each side (`TransitionFx` codes); 0 for none. */
+    val outFx: Int = 0,
+    val inFx: Int = 0,
 ) {
     /** Convenience for the engine, which schedules in milliseconds. */
     val fadeMs: Long get() = (fadeSeconds * 1000).roundToLong()

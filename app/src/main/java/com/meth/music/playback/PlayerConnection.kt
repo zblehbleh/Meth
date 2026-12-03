@@ -557,6 +557,10 @@ fun rememberPlayerState(controller: MediaController?): PlayerState {
             delay(500)
         }
     }
+    // METH: the queue for screens outside the player (the AutoMix page's "Coming up").
+    val queueNow = state.queue
+    val indexNow = state.queueIndex
+    androidx.compose.runtime.SideEffect { UpNext.publish(queueNow, indexNow) }
     return state
 }
 
@@ -1063,3 +1067,14 @@ suspend fun MediaController.playSongs(songs: List<Song>, startIndex: Int) {
  */
 internal fun queueStartIndex(requestedIndex: Int, itemCount: Int, shuffled: Boolean): Int =
     if (shuffled) 0 else requestedIndex.coerceIn(0, itemCount - 1)
+
+/** METH: the queue and where playback is in it, for screens that are not handed the player state. */
+object UpNext {
+    private val _queue = kotlinx.coroutines.flow.MutableStateFlow<Pair<List<Song>, Int>>(emptyList<Song>() to 0)
+    val queue: kotlinx.coroutines.flow.StateFlow<Pair<List<Song>, Int>> = _queue
+
+    fun publish(queue: List<Song>, index: Int) {
+        val now = _queue.value
+        if (now.first !== queue || now.second != index) _queue.value = queue to index
+    }
+}

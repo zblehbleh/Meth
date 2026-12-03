@@ -75,6 +75,9 @@ class TransitionFilterProcessor : BaseAudioProcessor() {
      */
     val loop = com.meth.music.playback.loopmix.LoopMixPort()
 
+    /** METH Edit AutoMix: the listener's sound effect on this side of a transition. Idle unless set. */
+    val fx = TransitionFx()
+
     // ---- Echo out ------------------------------------------------------------
     //
     // A feedback delay after the filters, for Advanced Automix's echo out: the
@@ -124,7 +127,7 @@ class TransitionFilterProcessor : BaseAudioProcessor() {
     fun open() = setCutoffs(OPEN_HZ, OFF_HZ)
 
     /** Whether the feedback delay is currently adding wet signal. */
-    val isEchoing: Boolean get() = echoEngaged
+    val isEchoing: Boolean get() = echoEngaged || fx.isActive
 
     val isFiltering: Boolean
         get() = targetLowPassHz < OPEN_HZ || targetHighPassHz > OFF_HZ ||
@@ -187,6 +190,7 @@ class TransitionFilterProcessor : BaseAudioProcessor() {
         echoFormatRate = sampleRate
         echoFormatChannels = channelCount
         echoSeenGeneration = echoGeneration - 1
+        fx.configure(sampleRate, channelCount)
     }
 
     /**
@@ -198,6 +202,7 @@ class TransitionFilterProcessor : BaseAudioProcessor() {
         if (frameCount == 0 || channelCount < 1 || sampleRate <= 0) return
         filter(block, frameCount)
         if (echoEngaged) echo(block, frameCount)
+        if (fx.isActive) fx.process(block)
     }
 
     private fun filter(block: AudioBlock, frameCount: Int) {
@@ -264,6 +269,7 @@ class TransitionFilterProcessor : BaseAudioProcessor() {
 
     override fun onReset() {
         parkEcho()
+        fx.park()
         echoSeenGeneration = echoGeneration - 1
         targetLowPassHz = OPEN_HZ
         targetHighPassHz = OFF_HZ
@@ -572,6 +578,10 @@ interface TransitionFilters {
 
     /** Drops any echo on either sink. Called whenever a transition ends, however it ended. */
     fun parkEchoes() = Unit
+
+    /** METH Edit AutoMix: a [TransitionFx] effect on each side's sink; parked with [parkEchoes]. */
+    fun incomingFx(mode: Int, amount: Float, beatSeconds: Float) = Unit
+    fun outgoingFx(mode: Int, amount: Float, beatSeconds: Float) = Unit
 
     /** Parks both. Called whenever a transition ends, however it ended. */
     fun open() {
