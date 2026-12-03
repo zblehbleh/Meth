@@ -560,7 +560,7 @@ fun rememberPlayerState(controller: MediaController?): PlayerState {
     // METH: the queue for screens outside the player (the AutoMix page's "Coming up").
     val queueNow = state.queue
     val indexNow = state.queueIndex
-    androidx.compose.runtime.SideEffect { UpNext.publish(queueNow, indexNow) }
+    androidx.compose.runtime.SideEffect { UpNext.publish(queueNow, indexNow); UpNext.position = state.position }
     return state
 }
 
@@ -1072,6 +1072,13 @@ internal fun queueStartIndex(requestedIndex: Int, itemCount: Int, shuffled: Bool
 object UpNext {
     private val _queue = kotlinx.coroutines.flow.MutableStateFlow<Pair<List<Song>, Int>>(emptyList<Song>() to 0)
     val queue: kotlinx.coroutines.flow.StateFlow<Pair<List<Song>, Int>> = _queue
+
+    /**
+     * The playhead, for the Transition editor's playing line. The stable object, never its value:
+     * only whoever reads [PlaybackPosition.positionMs] redraws as it moves.
+     */
+    @Volatile
+    var position: PlaybackPosition? = null
 
     fun publish(queue: List<Song>, index: Int) {
         val now = _queue.value

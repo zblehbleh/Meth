@@ -215,3 +215,11 @@ second mixer and no second overview page.
 When Spotify hears the song (Send listens) and the Discord account shows Spotify as its status,
 Discord already shows a Spotify card, so METH clears its own (`DiscordRPC.spotifyCardShows`, asked
 every 30 minutes). Otherwise METH's card shows as before.
+
+## D45 · Search moves like any tab; Save to playlist also removes (2026-12-03)
+
+Search is one of the nav bar's tabs in Settings → Nav bar, always shown, placed anywhere. The
+glass bar's own circle is kept for it only while it is last. Save to playlist for one song shows
+the playlists that already hold it, ticked and first ("Saved in"); unticking takes the song out the
+same way each playlist page's Remove does (Liked Songs: an un-like). There is no second sheet.
+A playlist that can't be read stays unknown, never "not in it".

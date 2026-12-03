@@ -150,6 +150,49 @@ object UserTransitions {
      */
     val hearAt = MutableStateFlow<Long?>(null)
 
+    /**
+     * Preview from the Mix page: once the song with this id is the one playing (the page has just
+     * started the playlist from it), jump to this moment of it, in ms. Cleared once done.
+     */
+    val hearSongAt = MutableStateFlow<Pair<String, Long>?>(null)
+
+    /**
+     * A whole song's waveform for the editor (bass, mids and highs, 0..1), [from]..[to] seconds of
+     * the song. Decoded by [PlaybackService] for the songs the editor asks for in [waveWanted], so
+     * any pair can be shaped with its waves, wherever its mix sits, not only the one AutoMix plans next.
+     */
+    class SongWave(val from: Double, val to: Double, val low: FloatArray, val mid: FloatArray, val high: FloatArray)
+
+    /** Songs the editor wants waves for: (song id, the song, its length in ms). */
+    val waveWanted = MutableStateFlow<List<Triple<String, com.meth.music.data.model.Song, Long>>>(emptyList())
+
+    private val _waves = MutableStateFlow<Map<String, SongWave>>(emptyMap())
+    /** Waves decoded so far, by song id; the last [WAVES_KEPT] are kept. */
+    val waves: StateFlow<Map<String, SongWave>> = _waves
+
+    private val _waveLoading = MutableStateFlow<Set<String>>(emptySet())
+    /** Songs whose waves are being decoded now. */
+    val waveLoading: StateFlow<Set<String>> = _waveLoading
+
+    /** Song ids whose decode found nothing (no audio to read), so the editor stops waiting. */
+    private val _waveFailed = MutableStateFlow<Set<String>>(emptySet())
+    val waveFailed: StateFlow<Set<String>> = _waveFailed
+
+    fun waveStarted(id: String) { _waveLoading.value = _waveLoading.value + id }
+
+    fun waveDone(id: String, wave: SongWave?) {
+        _waveLoading.value = _waveLoading.value - id
+        if (wave == null) {
+            _waveFailed.value = _waveFailed.value + id
+            return
+        }
+        _waveFailed.value = _waveFailed.value - id
+        val kept = (_waves.value - id).entries.toList().takeLast(WAVES_KEPT - 1).associate { it.key to it.value }
+        _waves.value = kept + (id to wave)
+    }
+
+    private const val WAVES_KEPT = 8
+
     fun init(context: Context) {
         this.context = context.applicationContext
         val text = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY, null) ?: return

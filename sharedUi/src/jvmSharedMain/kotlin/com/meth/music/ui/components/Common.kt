@@ -34,6 +34,7 @@ import kotlinx.coroutines.delay
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.DownloadDone
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -858,6 +859,8 @@ fun PullToRefresh(
 fun SignInBanner(
     onSignIn: () -> Unit,
     modifier: Modifier = Modifier,
+    /** METH: closes the card for good (a ✕ in its corner); null keeps it without one. */
+    onDismiss: (() -> Unit)? = null,
     /**
      * Whether the mesh may move. Off, it finishes the fade it is in and rests:
      * a blurred layer re-drawn every frame is not something to leave running
@@ -918,6 +921,20 @@ fun SignInBanner(
                     fontWeight = FontWeight.W700,
                     color = Color.Black,
                 )
+            }
+        }
+        if (onDismiss != null) {
+            Box(
+                Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(10.dp)
+                    .size(32.dp)
+                    .clip(CircleShape)
+                    .background(Color.Black.copy(alpha = 0.22f))
+                    .clickable(onClick = onDismiss),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(Icons.Rounded.Close, contentDescription = stringResource(Res.string.meth_close), tint = Color.White, modifier = Modifier.size(18.dp))
             }
         }
     }

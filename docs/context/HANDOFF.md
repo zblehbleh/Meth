@@ -6,6 +6,16 @@ Read the top 3 entries when you start.
 
 ---
 
+## 2026-12-03 · Claude Opus 5.5 · Saved in, Mix this playlist, editor waves + playing line, Search moves, Home sign-in card closes (APK meth-fixes-8)
+
+- Home sign-in card: a ✕ closes it for good (`AppSettings.homeSignInHidden`, `ui/HomeSignIn.kt`); Customise Home → On Home → Sign-in card brings it back. `SignInBanner(onDismiss)`.
+- Search can move: `NavTabs.KEYS` holds "search" (always shown). Orders saved before keep it last. The glass bar draws it as its own circle only while it is last (`BarTabs.searchLast`).
+- Transition editor waves: the editor had only AutoMix's preview (next pair, around AutoMix's planned spot, after analysis). Now `UserTransitions.waveWanted` → `PlaybackService` decodes each song whole (`TrackAnalyzer.songWaveform`, a source song through its YouTube match) → `UserTransitions.waves`. Any pair, wherever the mix sits; the overview bars show the whole song.
+- Playing line: `UpNext.position` (the stable `PlaybackPosition`) drives a red line on the deck and on the song's overview bar, read in draw only. Tap the deck to jump the playing song there. "Now 1:42 · song 1" under the deck.
+- Saved in (a listener's request): `PlaylistPickerSheet` for one song ticks the playlists that hold it (`ui/components/SavedIn.kt`: YouTube rows by `playlistEntries`, Spotify pages, Spotify Liked by `liked`), lists them first, untick removes (`MainViewModel.removeFromPlaylists`). Rows show a small spinner while checked.
+- Mix this playlist (Mochy's Mix It): row under a playlist's header → `ui/automix/MixPlaylist.kt`: songs in mix order with a transition chip between each two (tap: editor; ▶: plays that mix via `UserTransitions.hearSongAt`), drag to reorder, Play mix. Order kept per playlist (`MixOrders`); the listener's own YouTube playlist is reordered too. Spotify playlists keep their order on Spotify.
+- Not done: lyric lines in the editor (owner: leave it); voice/bass levels (no stems). Extension not changed.
+
 ## 2026-12-03 · Claude Opus 5.5 · Player menu order, AutoMix page + Transition editor, meter slider, New page, Discord one card (APK meth-fixes-7)
 
 - Mock first: `docs/design/meth-menu-automix-mock.html` (owner said OK, "sliders more creative", "do everything").

@@ -20,9 +20,10 @@ of each list. Each item says where it lives in the app.
 
 ## Next
 - **Spicy Lyrics:** no public API; the owner asks them for a key, then add it as a lyrics source.
-- **Transition editor, next:** lyric lines near the exit point; waveforms for later mixes, not only the next one; voice/bass levels need stems.
+- **Transition editor, next:** voice/bass levels need stems (owner: leave lyric lines).
+- **Phone test of meth-fixes-8:** Saved in sheet, Mix this playlist, editor waves and playing line, Search in the middle of the nav bar, closing the Home sign-in card.
 - **Phone test of meth-fixes-7:** new player menu, AutoMix page and editor (all ten presets), meter slider, New page, one Discord card.
-- To discuss: Spotify-only listeners (no YouTube Music sign-in) get the Spotify Home by default? Remove or allow closing the Home sign-in banner for them.
+- To discuss: Spotify-only listeners (no YouTube Music sign-in) get the Spotify Home by default? (The Home sign-in card can now be closed.)
 
 - **Owner's next list (from the METH Discord, 2026-11-29):**
   - Merge BitChord's newer fixes into METH (look at what changed upstream since the fork; keep METH's changes).
@@ -99,6 +100,8 @@ of each list. Each item says where it lives in the app.
 - **Send listens to Spotify** (history), a switch in Sources, off by default; YouTube Music history always on. **On hold (2026-11-25):** the owner will decide with the other developer. Options: Myspoti hidden Web Player (real plays + same queue, costs data/battery) or a play report (cheap, unproven).
 
 ## Done
+
+- 2026-12-03 (meth-fixes-8): Saved in sheet (tick, untick, remove); Mix this playlist (order, transitions, preview); editor waves for any pair and a playing line; Search can move anywhere in the nav bar; Home sign-in card closes.
 
 - **2026-12-03 batch 2 (APK meth-fixes-7):** player menu by use with one icon each, AutoMix page + Transition editor with DJ presets and six new effects (D43), meter slider on every Settings page, New page restyled without the duplicate Collaborative row, one Discord card when Spotify shows the song (D44), song story for every Spotify row, shuffle/repeat on again.
 

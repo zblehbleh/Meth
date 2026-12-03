@@ -1883,6 +1883,39 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /**
+     * METH "Saved in": [song] taken out of each of [playlists] from Save to playlist. A YouTube
+     * playlist needs the song's own row there ([rows], by playlist id: it carries the entry id);
+     * Liked Songs on either side is an un-like. Each goes the same way the playlist page's own
+     * Remove goes, so its open page and saved copy follow.
+     */
+    fun removeFromPlaylists(playlists: List<UserPlaylist>, song: Song, rows: Map<String, Song>, quiet: Boolean = false) {
+        if (playlists.isEmpty()) return
+        val editor = ExtensionCalls.editor()
+        var done = 0
+        playlists.forEach { playlist ->
+            com.meth.music.ui.components.SavedIn.forget(playlist.playlistId)
+            when {
+                playlist.provider == Provider.EXTENSION -> {
+                    if (editor == null) return@forEach
+                    val ref = ExtRef(editor.id, CardKind.PLAYLIST, playlist.playlistId)
+                    val row = rows[playlist.playlistId] ?: song
+                    removeFromExtensionPlaylist(ref, ref.browseId, row)
+                    done++
+                }
+                playlist.playlistId == "LM" -> {
+                    setLike(song.videoId, LikeStatus.INDIFFERENT, song)
+                    done++
+                }
+                else -> rows[playlist.playlistId]?.let { row ->
+                    removeFromPlaylist(playlist.browseId, row)
+                    done++
+                }
+            }
+        }
+        if (!quiet && done > 0) showLibraryNotice(R.string.meth_removed_from_playlists)
+    }
+
     /** Adds every distinct song in [songs] to each selected playlist, serially. */
     fun addSongsToPlaylists(
         playlists: List<UserPlaylist>,

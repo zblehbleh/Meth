@@ -397,4 +397,5 @@
     <string name="meth_comments_more">Show more</string>
     <string name="meth_comments_all">All comments</string>
     <string name="meth_comments_moments">Moments</string>
+    <string name="meth_close">Close</string>
 </resources>

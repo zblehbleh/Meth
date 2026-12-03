@@ -8949,6 +8949,45 @@ class PlaybackService : MediaLibraryService() {
                 UserTransitions.hearAt.value = null
             }
         }
+        // METH Mix page preview: wait for the song it started to be the one playing, then jump.
+        scope.launch {
+            UserTransitions.hearSongAt.collectLatest { target ->
+                if (target == null) return@collectLatest
+                val (id, ms) = target
+                var waited = 0L
+                while (player?.currentMediaItem?.mediaId != id && waited < HEAR_SONG_WAIT_MS) {
+                    delay(100)
+                    waited += 100
+                }
+                player?.takeIf { it.currentMediaItem?.mediaId == id }?.let { p ->
+                    p.seekTo(ms.coerceAtLeast(0L))
+                    if (!p.isPlaying) p.play()
+                }
+                UserTransitions.hearSongAt.value = null
+            }
+        }
+        // METH Transition editor: each song's whole waveform, for any pair the editor opens.
+        scope.launch {
+            UserTransitions.waveWanted.collectLatest { wanted ->
+                for ((id, song, durationMs) in wanted) {
+                    if (id in UserTransitions.waves.value || id in UserTransitions.waveFailed.value) continue
+                    val uri = runCatching { song.toMediaItem().localConfiguration?.uri }.getOrNull()
+                    val seconds = durationMs / 1000.0
+                    if (uri == null || seconds <= 1.0) {
+                        UserTransitions.waveDone(id, null)
+                        continue
+                    }
+                    UserTransitions.waveStarted(id)
+                    val bins = (seconds * SONG_WAVE_BINS_PER_SECOND).toInt().coerceIn(200, SONG_WAVE_MAX_BINS)
+                    val bands = withContext(Dispatchers.IO) {
+                        runCatching { trackAnalyzer.songWaveform(id, uri, seconds, bins) }
+                            .onFailure { TrackLog.d("BitChord", "Editor waves for $id failed: ${it.message}", about = id) }
+                            .getOrNull()
+                    }
+                    UserTransitions.waveDone(id, bands?.let { UserTransitions.SongWave(0.0, seconds, it.low, it.mid, it.high) })
+                }
+            }
+        }
         // METH: a made picture (logo, badge, rotating artwork) finished uploading: send it.
         com.meth.music.data.discord.PresencePictures.onReady = {
             scope.launch { refreshDiscordPresence() }
@@ -11480,3 +11519,9 @@ internal fun retireThenStart(oldActive: ExoPlayer, oldSpare: ExoPlayer, newActiv
     oldSpare.release()
     newActive.playWhenReady = playWhenReady
 }
+
+/** METH Transition editor: points per second of a song's whole waveform, and the most for one song. */
+private const val SONG_WAVE_BINS_PER_SECOND = 12.0
+private const val SONG_WAVE_MAX_BINS = 4_000
+/** How long the Mix page's preview waits for its song to start before it gives up. */
+private const val HEAR_SONG_WAIT_MS = 8_000L

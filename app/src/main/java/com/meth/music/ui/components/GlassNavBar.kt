@@ -124,6 +124,7 @@ fun GlassNavBar(
         tabs = bar.tabs,
         selectedIndex = bar.selected,
         onTabSelected = bar.select,
+        searchLast = bar.searchLast,
         scrollConnection = scrollConnection,
         song = song,
         isPlaying = isPlaying,
@@ -148,6 +149,8 @@ private fun GlassNavBarShown(
     tabs: List<BottomTab>,
     selectedIndex: Int,
     onTabSelected: (Int) -> Unit,
+    /** METH: Search is the last tab; moved elsewhere (Settings → Nav bar) it has no circle of its own. */
+    searchLast: Boolean = true,
     scrollConnection: FloatingTabBarScrollConnection,
     song: Song?,
     isPlaying: Boolean,
@@ -189,7 +192,8 @@ private fun GlassNavBarShown(
     // Search is the odd one out when collapsed: a circle of its own at the end
     // of the row. It is the last tab in BitChord's order, which is where the
     // shape wants it anyway. Expanded, it is folded back into the pill.
-    val standaloneIndex = tabs.lastIndex
+    // METH: only while Search is still last; moved into the row it is a tab like the others.
+    val standaloneIndex = if (searchLast) tabs.lastIndex else -1
 
     // A factory, not a value — see the note in FloatingTabBar's header. Each of
     // the three surfaces gets its own glass modifier and so its own shape cache.

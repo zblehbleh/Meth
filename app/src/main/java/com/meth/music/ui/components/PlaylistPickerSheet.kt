@@ -126,6 +126,33 @@ fun PlaylistPickerSheet(
     // By id rather than by value: the list is re-fetched under an open sheet, and a refreshed
     // row must stay ticked.
     var selected by remember { mutableStateOf(emptySet<String>()) }
+    // METH "Saved in": for one song, the playlists that already hold it come ticked, and an
+    // untick takes it out. [holds]: what each playlist was found to hold (absent: still looking);
+    // [rows]: a YouTube playlist's own row for the song, needed to take it out; [touched]: the
+    // playlists the listener tapped, which a late answer must not re-tick.
+    val savedInMode = song != null && songs.isEmpty() && headerTitle == null && createWith == null && viewModel != null
+    var holds by remember { mutableStateOf(emptyMap<String, Boolean>()) }
+    var rows by remember { mutableStateOf(emptyMap<String, Song>()) }
+    var touched by remember { mutableStateOf(emptySet<String>()) }
+    if (savedInMode && song != null && viewModel != null) {
+        val ids = remember(playlists) { playlists.map { it.playlistId } }
+        LaunchedEffect(song.videoId, ids) {
+            val todo = playlists.filter { it.playlistId !in holds }
+            com.meth.music.ui.components.SavedIn.check(
+                context = context,
+                song = song,
+                playlists = todo,
+                isLikedOnYouTube = { viewModel.likeStatusOf(it.videoId) == com.meth.music.data.model.LikeStatus.LIKE },
+            ) { id, holdsIt, row ->
+                holds = holds + (id to holdsIt)
+                if (row != null) rows = rows + (id to row)
+                if (holdsIt && id !in touched) selected = selected + id
+            }
+        }
+    }
+    val holding = holds.filterValues { it }.keys
+    val adding = if (savedInMode) selected - holding else selected
+    val removing = if (savedInMode) holding - selected else emptySet()
     // Find a playlist: narrows the list as it's typed. Ticks on playlists it hides are kept.
     var query by remember { mutableStateOf("") }
     var visible by remember { mutableStateOf(true) }
@@ -151,11 +178,22 @@ fun PlaylistPickerSheet(
         visible = visible,
         onDismiss = { if (creating && !startCreating) creating = false else closeAfter {} },
         // The main button, once something is ticked: kept in view under the list.
-        footer = if (!creating && selected.isNotEmpty()) {
+        footer = if (!creating && (adding.isNotEmpty() || removing.isNotEmpty())) {
             {
                 MethPill(
-                    pluralStringResource(R.plurals.add_to_playlists_count, selected.size, selected.size),
-                    onClick = { closeAfter { onAdd(playlists.filter { it.playlistId in selected }) } },
+                    when {
+                        removing.isEmpty() -> pluralStringResource(R.plurals.add_to_playlists_count, adding.size, adding.size)
+                        adding.isEmpty() -> pluralStringResource(R.plurals.meth_remove_from_playlists, removing.size, removing.size)
+                        else -> stringResource(R.string.meth_add_and_remove, adding.size, removing.size)
+                    },
+                    onClick = {
+                        closeAfter {
+                            if (adding.isNotEmpty()) onAdd(playlists.filter { it.playlistId in adding })
+                            if (removing.isNotEmpty() && song != null) {
+                                viewModel?.removeFromPlaylists(playlists.filter { it.playlistId in removing }, song, rows, quiet = adding.isNotEmpty())
+                            }
+                        }
+                    },
                     icon = SfIcons.Check,
                 )
             }
@@ -221,19 +259,27 @@ fun PlaylistPickerSheet(
             else -> {
                 val shown = remember(playlists, query) { filterPlaylists(playlists, query) { it.title } }
                 if (shown.isEmpty()) MethNote(stringResource(R.string.no_playlists_match, query.trim()))
-                MethGroup {
-                    shown.forEach { playlist ->
-                        val ticked = playlist.playlistId in selected
-                        PlaylistRow(
-                            playlist = playlist,
-                            selected = ticked,
-                            showService = !offline,
-                            onClick = {
-                                selected = if (ticked) selected - playlist.playlistId else selected + playlist.playlistId
-                            },
-                        )
-                    }
+                // "Saved in" first: the playlists that hold the song, then the rest.
+                val (savedIn, others) = if (savedInMode) shown.partition { holds[it.playlistId] == true } else emptyList<UserPlaylist>() to shown
+                val row: @Composable (UserPlaylist) -> Unit = { playlist ->
+                    val ticked = playlist.playlistId in selected
+                    PlaylistRow(
+                        playlist = playlist,
+                        selected = ticked,
+                        showService = !offline,
+                        checking = savedInMode && playlist.playlistId !in holds && playlist.playlistId !in touched,
+                        onClick = {
+                            touched = touched + playlist.playlistId
+                            selected = if (ticked) selected - playlist.playlistId else selected + playlist.playlistId
+                        },
+                    )
                 }
+                if (savedIn.isNotEmpty()) {
+                    PickerLabel(stringResource(R.string.meth_saved_in))
+                    MethGroup { savedIn.forEach { row(it) } }
+                    if (others.isNotEmpty()) PickerLabel(stringResource(R.string.meth_other_playlists))
+                }
+                if (others.isNotEmpty()) MethGroup { others.forEach { row(it) } }
             }
         }
     }
@@ -278,7 +324,12 @@ private fun PlaylistSearchField(query: String, onQueryChange: (String) -> Unit) 
 }
 
 @Composable
-private fun PlaylistRow(playlist: UserPlaylist, selected: Boolean, showService: Boolean, onClick: () -> Unit) {
+private fun PickerLabel(text: String) {
+    Text(text, color = methSheetColors().sub, fontSize = 13.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, modifier = Modifier.padding(start = 8.dp, top = 4.dp, bottom = 7.dp))
+}
+
+@Composable
+private fun PlaylistRow(playlist: UserPlaylist, selected: Boolean, showService: Boolean, checking: Boolean = false, onClick: () -> Unit) {
     val colors = methSheetColors()
     Row(
         modifier = Modifier
@@ -308,12 +359,19 @@ private fun PlaylistRow(playlist: UserPlaylist, selected: Boolean, showService: 
             com.meth.music.ui.components.SourceMark(playlist.provider, null, size = 20.dp)
             Spacer(Modifier.width(10.dp))
         }
-        Icon(
-            imageVector = if (selected) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
-            contentDescription = null,
-            tint = if (selected) colors.label else colors.sub.copy(alpha = 0.4f),
-            modifier = Modifier.size(24.dp),
-        )
+        if (checking && !selected) {
+            // METH Saved in: still looking whether this playlist holds the song.
+            Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(color = colors.sub.copy(alpha = 0.5f), strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
+            }
+        } else {
+            Icon(
+                imageVector = if (selected) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
+                contentDescription = null,
+                tint = if (selected) colors.label else colors.sub.copy(alpha = 0.4f),
+                modifier = Modifier.size(24.dp),
+            )
+        }
     }
 }
 

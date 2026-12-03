@@ -39,7 +39,7 @@ import com.meth.music.ui.icons.SfIcons
 
 /**
  * METH: Settings → Nav bar. Every tab as a row: a switch to show it (Home and Library always
- * show) and a handle to drag it into a new place. Search stays at the end. Saved at once.
+ * show) and a handle to drag it into a new place, Search too. Saved at once.
  * The bar itself reads the same settings through [com.meth.music.ui.components.rememberShownTabs].
  */
 @Composable
@@ -81,7 +81,11 @@ internal fun NavBarSettingsContent() {
                             SettingsRow(
                                 icon = icon,
                                 title = title,
-                                subtitle = if (fixed) stringResource(R.string.meth_navbar_always) else null,
+                                subtitle = when {
+                                    tab == "search" -> stringResource(R.string.meth_navbar_search_last)
+                                    fixed -> stringResource(R.string.meth_navbar_always)
+                                    else -> null
+                                },
                                 onClick = if (fixed) null else {
                                     { AppSettings.setNavTabHidden(if (on) hidden + tab else hidden - tab) }
                                 },
@@ -132,17 +136,11 @@ internal fun NavBarSettingsContent() {
                                     }
                                 },
                             )
-                            RowDivider()
+                            if (tab != list.last()) RowDivider()
                         }
                     }
                 }
             }
-            // Search: always there, always last (the glass bar draws it as its own circle).
-            SettingsRow(
-                icon = BitChordIcons.TabSearch,
-                title = stringResource(R.string.search),
-                subtitle = stringResource(R.string.meth_navbar_search_last),
-            )
         }
         Spacer(Modifier.height(32.dp))
     }
@@ -154,5 +152,6 @@ private fun navTabLook(tab: String): Pair<ImageVector, String> = when (tab) {
     "explore" -> BitChordIcons.TabExplore to stringResource(R.string.explore)
     "radio" -> BitChordIcons.TabRadio to stringResource(R.string.radio)
     "library" -> BitChordIcons.TabLibrary to stringResource(R.string.library)
+    "search" -> BitChordIcons.TabSearch to stringResource(R.string.search)
     else -> BitChordIcons.Home to stringResource(R.string.home)
 }

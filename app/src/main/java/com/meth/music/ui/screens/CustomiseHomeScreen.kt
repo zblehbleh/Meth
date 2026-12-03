@@ -291,6 +291,7 @@ private fun HomeOptions() {
     val hideMoods by AppSettings.hideHomeMoods.collectAsStateWithLifecycle()
     val hideVideos by AppSettings.hideHomeVideos.collectAsStateWithLifecycle()
     val hideRecents by AppSettings.hideRecents.collectAsStateWithLifecycle()
+    val hideSignIn by AppSettings.homeSignInHidden.collectAsStateWithLifecycle()
     // METH DJ and where it sits moved to Settings, Beta features (the owner's call); a line says so.
     SettingsGroup(
         header = stringResource(R.string.kilex_home_on_home),
@@ -310,6 +311,8 @@ private fun HomeOptions() {
         HomeOption(SfIcons.Sparkles, R.string.kilex_home_find_mood, null, !hideMoods) { AppSettings.setHideHomeMoods(!it) }
         RowDivider()
         HomeOption(SfIcons.Video, R.string.kilex_home_videos, null, !hideVideos) { AppSettings.setHideHomeVideos(!it) }
+        RowDivider()
+        HomeOption(SfIcons.Person, R.string.meth_home_sign_in_card, R.string.meth_home_sign_in_card_sub, !hideSignIn) { AppSettings.setHomeSignInHidden(!it) }
     }
 }
 

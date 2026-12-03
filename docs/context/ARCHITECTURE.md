@@ -169,3 +169,7 @@ add an `ExtensionFeature` if screens need to know; bump `VERSION` + `extensionVe
 - `app/.../playback/PlayerConnection.kt` `UpNext` — the queue for screens not handed the player state.
 - `app/.../ui/screens/SettingsParts.kt` `MeterSlider` — the one slider of every Settings page.
 - `app/.../extension/LocalSpotifyMatch.kt` — a local file's Spotify song picked by hand; read by `ListenMirror`, `CanvasRepository`, the lyrics lookup.
+- `app/.../ui/components/SavedIn.kt` — which playlists hold a song (Save to playlist's "Saved in").
+- `app/.../ui/automix/MixPlaylist.kt` — Mix this playlist page and `MixOrders` (mix order per playlist).
+- `app/.../playback/UserTransitions.kt` `waveWanted`/`waves` — whole-song waves for the editor, decoded in `PlaybackService` by `TrackAnalyzer.songWaveform`.
+- `app/.../ui/HomeSignIn.kt` — the Home sign-in card's ✕.

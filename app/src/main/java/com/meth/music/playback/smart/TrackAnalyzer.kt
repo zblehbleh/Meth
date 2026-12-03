@@ -1540,6 +1540,27 @@ class TrackAnalyzer(private val context: Context, private val cache: AudioCache)
         return bands
     }
 
+    /**
+     * METH: a whole song's waveform for the Transition editor, [bins] points over its length.
+     * A song played from a source (Spotify, an addon) is read through its YouTube match, as
+     * AutoMix's own analysis does; when that match is not found yet this starts the search and
+     * waits for it a short while. Blocking: call it off the main thread. Null when there is no
+     * audio to read.
+     */
+    fun songWaveform(trackId: String, uri: Uri, durationSeconds: Double, bins: Int): MixWaveform.Bands? {
+        if (durationSeconds <= 1.0) return null
+        if (uri.getQueryParameter("v") == null && uri.authority == "source") {
+            analysisUriFor(trackId, uri)
+            var waited = 0L
+            while (sourceAnalysisUris[trackId] == null && waited < SONG_WAVE_MATCH_WAIT_MS && !stopped) {
+                Thread.sleep(250)
+                waited += 250
+            }
+            if (sourceAnalysisUris[trackId] == null) return null
+        }
+        return mixWaveform(trackId, uri, durationSeconds, 0.0, durationSeconds, bins)
+    }
+
     fun release() {
         executor.shutdownNow()
         sourceResolutionScope.cancel()
@@ -1559,6 +1580,8 @@ class TrackAnalyzer(private val context: Context, private val cache: AudioCache)
     }
 
     private companion object {
+        /** How long the editor waits for a source song's YouTube match before showing no waves. */
+        const val SONG_WAVE_MATCH_WAIT_MS = 12_000L
         const val TAG = "BitChordTrackAnalyzer"
 
         /**

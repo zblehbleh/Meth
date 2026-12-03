@@ -801,7 +801,7 @@
     <string name="meth_navbar_tabs">Tabs</string>
     <string name="meth_navbar_tabs_footer">Hold the lines at the right and drag a tab up or down. Turn a tab off to hide it.</string>
     <string name="meth_navbar_always">Always shown</string>
-    <string name="meth_navbar_search_last">Always shown, always last</string>
+    <string name="meth_navbar_search_last">Always shown. Put it last to give it its own circle.</string>
     <string name="meth_set_keep_screen_on">Keep screen on</string>
     <string name="meth_set_keep_screen_on_sub">The screen stays awake while the player is open, like it does on lyrics.</string>
     <string name="meth_set_quality_label">Quality under the seek bar</string>
@@ -875,7 +875,8 @@
     <string name="meth_effect_on">Effect on %1$s</string>
     <string name="meth_editor_hint">Drag the round handles to shape each fade. Drag the box to move the mix, and its right edge to make it longer or shorter.</string>
     <string name="meth_waves_loading">Reading the songs…</string>
-    <string name="meth_waves_later">The waveform shows when this mix is the next one.</string>
+    <string name="meth_waves_none">The waves could not be read for one of these songs. You can still shape the mix.</string>
+    <string name="meth_now_at">Now %1$s · song %2$d</string>
     <string name="meth_effect_reverb">Reverb wash</string>
     <string name="meth_effect_lofi">Lo-fi</string>
     <string name="meth_effect_orbit">3D orbit</string>
@@ -914,4 +915,19 @@
     <string name="meth_menu_more">More</string>
     <string name="meth_row_playlist_friends">Alone or with friends: Collaborate is inside</string>
     <string name="meth_saved_to_friends">Saved to %1$s, alone or with friends</string>
+    <string name="meth_home_sign_in_card">Sign-in card</string>
+    <string name="meth_home_sign_in_card_sub">Shows "Sign in to YouTube Music" on Home while you are signed out.</string>
+    <string name="meth_saved_in">Saved in</string>
+    <string name="meth_other_playlists">Other playlists</string>
+    <string name="meth_removed_from_playlists">Removed from the playlist</string>
+    <string name="meth_add_and_remove">Add to %1$d · Remove from %2$d</string>
+    <plurals name="meth_remove_from_playlists">
+        <item quantity="one">Remove from %d playlist</item>
+        <item quantity="other">Remove from %d playlists</item>
+    </plurals>
+    <string name="meth_mix_playlist">Mix this playlist</string>
+    <string name="meth_mix_playlist_sub">Order the songs and shape each transition</string>
+    <string name="meth_play_mix">Play mix</string>
+    <string name="meth_mix_order_own">Hold the lines and drag a song to move it. This changes the playlist too.</string>
+    <string name="meth_mix_order_kept">Hold the lines and drag a song to move it. The new order is kept in METH. The playlist itself does not change.</string>
 </resources>

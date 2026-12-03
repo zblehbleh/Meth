@@ -643,6 +643,20 @@ fun DetailScreen(
                 }
             }
 
+            // METH: Mix this playlist (order the songs, shape each transition, hear them).
+            if (page.type == BrowseType.PLAYLIST && folder == null && select?.selecting != true && rawSongs.size >= 2) {
+                item(key = "meth-mix") {
+                    com.meth.music.ui.automix.MixPlaylistEntry(
+                        browseId = page.browseId,
+                        title = page.title,
+                        songs = rawSongs,
+                        ink = palette.onBackground,
+                        soft = palette.onBackgroundVariant,
+                        onPlayFrom = onSongClick,
+                    )
+                }
+            }
+
             // METH: whose page this is (the service's logo and name), then the service's badges
             // under the name (verified, monthly listeners, your rank) — see ServiceArtistExtras.
             if (isArtist && page.serviceArtist == null && page.provider == com.meth.music.data.model.Provider.YOUTUBE_MUSIC) {

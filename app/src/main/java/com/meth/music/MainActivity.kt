@@ -3695,7 +3695,8 @@ private fun BitChordApp(
                                 isPlaying = player.isPlaying,
                                 title = stringResource(R.string.listen_now),
                                 signedIn = signedIn,
-                                onSignIn = { webSession = WebSessionMode.SIGN_IN },
+                                onSignIn = com.meth.music.ui.HomeSignIn.action { webSession = WebSessionMode.SIGN_IN },
+                                onDismissSignIn = com.meth.music.ui.HomeSignIn::hide,
                                 onItemClick = { item, shelfTitle ->
                                     val song = shelfSong(item)
                                     // Hoisted because ShelfItem lives in :shared, and

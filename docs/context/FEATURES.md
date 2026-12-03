@@ -227,3 +227,8 @@ issue #331 text in `archive/USER_REQUESTS.md` (Nov 24) and `HISTORY.md`.
 - Settings sliders: a meter that follows the finger and snaps per level, every level named.
 - New page: plain icons; Collaborate lives in Playlist.
 - Discord: one card when Spotify already shows the song.
+- Save to playlist: "Saved in" ticks the playlists that already hold the song; untick to remove.
+- Mix this playlist: under a playlist's header; songs in mix order, a transition between each two (edit, hear), drag to reorder, Play mix.
+- Transition editor: each song's whole waveform for any pair; a red playing line; tap the deck to jump.
+- Nav bar: Search can sit anywhere.
+- Home: the sign-in card has a ✕ (Customise Home brings it back).
