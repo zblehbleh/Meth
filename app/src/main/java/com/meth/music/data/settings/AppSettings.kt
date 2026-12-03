@@ -408,6 +408,9 @@ object AppSettings {
     /** METH: the line under the controls that says where the sound plays ("This phone"). */
     val showOutputCaption = MutableStateFlow(true)
     fun setShowOutputCaption(value: Boolean) { showOutputCaption.value = value; prefs.edit().putBoolean(KEY_SHOW_OUTPUT_CAPTION, value).apply() }
+    /** METH: shuffle and repeat beside the skip buttons on the player (they stay under the queue too). */
+    val showShuffleRepeat = MutableStateFlow(true)
+    fun setShowShuffleRepeat(value: Boolean) { showShuffleRepeat.value = value; prefs.edit().putBoolean(KEY_SHOW_SHUFFLE_REPEAT, value).apply() }
 
     /** METH: whether the Quick tiles show at the top of Settings at all. */
     val quickPanelShown = MutableStateFlow(true)
@@ -1302,6 +1305,7 @@ object AppSettings {
         showQualityLabel.value = prefs.getBoolean(KEY_SHOW_QUALITY_LABEL, true)
         showStoryButton.value = prefs.getBoolean(KEY_SHOW_STORY_BUTTON, true)
         showOutputCaption.value = prefs.getBoolean(KEY_SHOW_OUTPUT_CAPTION, true)
+        showShuffleRepeat.value = prefs.getBoolean(KEY_SHOW_SHUFFLE_REPEAT, true)
         navTabOrder.value = prefs.getString(KEY_NAV_TAB_ORDER, "").orEmpty().split(",").filter { it.isNotBlank() }
         navTabHidden.value = prefs.getString(KEY_NAV_TAB_HIDDEN, "").orEmpty().split(",").filter { it.isNotBlank() }.toSet()
         quickPanelShown.value = prefs.getBoolean(KEY_QUICK_PANEL_SHOWN, true)
@@ -2969,6 +2973,7 @@ object AppSettings {
     private const val KEY_SHOW_QUALITY_LABEL = "meth_show_quality_label"
     private const val KEY_SHOW_STORY_BUTTON = "meth_show_story_button"
     private const val KEY_SHOW_OUTPUT_CAPTION = "meth_show_output_caption"
+    private const val KEY_SHOW_SHUFFLE_REPEAT = "meth_show_shuffle_repeat"
     private const val KEY_NAV_TAB_HIDDEN = "meth_nav_tab_hidden"
     private const val KEY_QUICK_TILES = "meth_quick_tiles"
     private const val KEY_QUICK_PANEL_SHOWN = "meth_quick_panel_shown"

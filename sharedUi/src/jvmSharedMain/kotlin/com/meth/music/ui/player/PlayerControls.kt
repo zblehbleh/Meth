@@ -676,7 +676,14 @@ internal fun TransportRow(
     onNext: () -> Unit,
     compact: Boolean = false,
     animationsActive: Boolean = true,
+    /** METH: shuffle and repeat at the row's two ends (Settings can hide them). Null: not shown. */
+    shuffleEnabled: Boolean = false,
+    repeatMode: Int = RepeatModes.OFF,
+    onToggleShuffle: (() -> Unit)? = null,
+    onCycleRepeat: (() -> Unit)? = null,
 ) {
+    val showModes by PlayerSettings.showShuffleRepeat.collectAsStateWithLifecycle()
+    val modes = showModes && onToggleShuffle != null && onCycleRepeat != null
     val playSize = if (compact) 58.dp else 74.dp
     val playTouch = if (compact) 76.dp else 92.dp
     val skipSize = if (compact) 44.dp else PLAYER_SKIP_ICON_SIZE
@@ -697,6 +704,14 @@ internal fun TransportRow(
         horizontalArrangement = Arrangement.SpaceAround,
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        if (modes) ModeGlyph(
+            icon = BitChordIcons.Shuffle,
+            label = null,
+            on = shuffleEnabled,
+            contentDescription = stringResource(if (shuffleEnabled) Res.string.shuffle_on else Res.string.shuffle_off),
+            haptic = if (shuffleEnabled) Haptic.ToggleOff else Haptic.ToggleOn,
+            onClick = onToggleShuffle!!,
+        )
         TransportGlyph(
             icon = Res.drawable.ic_player_previous,
             contentDescription = stringResource(Res.string.widget_previous),
@@ -740,6 +755,60 @@ internal fun TransportRow(
             enabled = nextEnabled,
             haptic = Haptic.SkipNext,
             skipMotion = nextMotion,
+        )
+        if (modes) ModeGlyph(
+            icon = BitChordIcons.Repeat,
+            label = if (repeatMode == RepeatModes.ONE) "1" else null,
+            on = repeatMode != RepeatModes.OFF,
+            contentDescription = when (repeatMode) {
+                RepeatModes.ONE -> stringResource(Res.string.repeat_one)
+                RepeatModes.ALL -> stringResource(Res.string.repeat_all)
+                else -> stringResource(Res.string.repeat_off)
+            },
+            haptic = when (repeatMode) {
+                RepeatModes.OFF -> Haptic.ToggleOn
+                RepeatModes.ONE -> Haptic.ToggleOff
+                else -> Haptic.Select
+            },
+            onClick = onCycleRepeat!!,
+        )
+    }
+}
+
+/**
+ * METH: shuffle or repeat beside the skip buttons, as most players have them: small, white when
+ * on and faded when off, with a dot under it when on (and "1" for repeat one).
+ */
+@Composable
+private fun ModeGlyph(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String?,
+    on: Boolean,
+    contentDescription: String,
+    haptic: Haptic,
+    onClick: () -> Unit,
+) {
+    val haptics = rememberHaptics()
+    Box(
+        Modifier
+            .size(44.dp)
+            .clip(androidx.compose.foundation.shape.CircleShape)
+            .clickable { haptics.play(haptic); onClick() }
+            .semantics { this.contentDescription = contentDescription },
+        contentAlignment = Alignment.Center,
+    ) {
+        val tint = Color.White.copy(alpha = if (on) 1f else 0.5f)
+        Icon(icon, null, tint = tint, modifier = Modifier.size(22.dp))
+        if (label != null) Text(
+            label,
+            color = tint,
+            fontSize = 9.sp,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.align(Alignment.Center).padding(top = 1.dp),
+        )
+        if (on) Box(
+            Modifier.align(Alignment.BottomCenter).padding(bottom = 4.dp).size(4.dp)
+                .background(Color.White, androidx.compose.foundation.shape.CircleShape),
         )
     }
 }

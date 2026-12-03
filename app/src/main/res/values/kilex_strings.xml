@@ -836,4 +836,6 @@
     <string name="meth_match_clear">Remove this match</string>
     <string name="meth_match_searching">Searching Spotify…</string>
     <string name="meth_match_none">Nothing found. Try other words.</string>
+    <string name="meth_set_shuffle_repeat">Shuffle and repeat on player</string>
+    <string name="meth_set_shuffle_repeat_sub">Beside the skip buttons, so they are easy to find. They stay under the queue too.</string>
 </resources>

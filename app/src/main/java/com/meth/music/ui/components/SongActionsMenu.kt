@@ -652,6 +652,7 @@ private fun ShowOnPlayerPage(onBack: () -> Unit) {
     }
     MethGroup {
         row(SfIcons.Sparkles, R.string.show_best_part, AppSettings.showBestPart, AppSettings::setShowBestPart)
+        row(SfIcons.Tune, R.string.meth_set_shuffle_repeat, AppSettings.showShuffleRepeat, AppSettings::setShowShuffleRepeat)
         row(SfIcons.Quote, R.string.meth_show_comments, AppSettings.showComments, AppSettings::setShowComments)
         row(SfIcons.Info, R.string.meth_set_story_button, AppSettings.showStoryButton, AppSettings::setShowStoryButton)
         row(SfIcons.TextAlign, R.string.meth_show_lyrics_line, AppSettings.hideLyricsPreview, AppSettings::setHideLyricsPreview, inverted = true)
