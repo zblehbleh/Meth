@@ -3840,13 +3840,22 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         )
         if (genius && known == null) prefetchMeaning(song)
         songStoryJob = viewModelScope.launch {
+            // METH: Related and the details are YouTube Music's. A Spotify song (it plays from
+            // Spotify, with a Spotify id) is asked about with its YouTube Music copy, looked up
+            // once here; the song itself keeps playing from Spotify.
+            val youtube = async {
+                if (com.meth.music.data.sources.ExtensionPlayback.isDirect(song)) {
+                    runCatching { com.meth.music.data.sources.ExtensionPlayback.youtubeCopy(song) }.getOrNull()
+                } else song
+            }
             launch {
-                val related = YtMusicRepository.related(song.videoId)
-                    .fold({ UiState.Success(it) }, { UiState.Error(it.friendly()) })
+                val ytId = youtube.await()?.videoId
+                val related = if (ytId == null) UiState.Success(com.meth.music.data.model.RelatedPage(emptyList()))
+                else YtMusicRepository.related(ytId).fold({ UiState.Success(it) }, { UiState.Error(it.friendly()) })
                 updateStory(song.videoId) { it.copy(related = related) }
             }
             launch {
-                val info = runCatching { SongInfoRepository.load(song) }.getOrNull()
+                val info = runCatching { SongInfoRepository.load(youtube.await() ?: song) }.getOrNull()
                 updateStory(song.videoId) { it.copy(info = info) }
             }
             // METH: the song's play count on the extension's service, when it is matched there.

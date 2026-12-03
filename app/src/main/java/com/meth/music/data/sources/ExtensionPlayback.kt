@@ -49,8 +49,9 @@ object ExtensionPlayback {
 
     /**
      * METH: the YouTube Music copy of a Spotify song ([isDirect]), searched now. Used only where
-     * YouTube's copy is needed: the listener picks YouTube in "Play from", or downloads the song
-     * (Spotify's audio is locked to Spotify). Null when YouTube Music has no copy.
+     * YouTube's copy is needed: the listener picks YouTube in "Play from", downloads the song
+     * (Spotify's audio is locked to Spotify), or opens its story (Related is YouTube Music's).
+     * Null when YouTube Music has no copy.
      */
     suspend fun youtubeCopy(song: Song): Song? {
         val id = song.externalId ?: return null
