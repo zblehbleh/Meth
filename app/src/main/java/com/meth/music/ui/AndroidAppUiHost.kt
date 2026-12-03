@@ -2,6 +2,7 @@ package com.meth.music.ui
 
 import com.meth.music.ui.components.lightweightLiquidGlass
 import com.meth.music.playback.byBlockedArtist as isByBlockedArtist
+import com.meth.music.playback.isBlockedSong as isBlockedSongHere
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -38,6 +39,8 @@ object AndroidAppUiHost : AppUiHost {
         androidx.compose.ui.Modifier.lightweightLiquidGlass(shape, fallback)
     override val blockedArtists = AppSettings.blockedArtists
     override fun byBlockedArtist(song: com.meth.music.data.model.Song) = song.isByBlockedArtist()
+    override val blockedSongs = AppSettings.blockedSongs
+    override fun isBlockedSong(song: com.meth.music.data.model.Song) = song.isBlockedSongHere()
     override val exploreOrder = AppSettings.exploreOrder
     override fun setExploreOrder(titles: List<String>) = AppSettings.setExploreOrder(titles)
     override val exploreHidden = AppSettings.exploreHidden

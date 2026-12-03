@@ -227,6 +227,41 @@ private fun SendListensRows(extension: InstalledExtension) {
             },
         )
     }
+    SentListensRows(extension)
+}
+
+/** METH: the plain list of songs METH sent to the service's history. Tap to show or hide it. */
+@Composable
+private fun SentListensRows(extension: InstalledExtension) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    LaunchedEffect(Unit) {
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { com.meth.music.extension.SentListens.load(context) }
+    }
+    val sent by com.meth.music.extension.SentListens.entries.collectAsStateWithLifecycle()
+    var open by remember { mutableStateOf(false) }
+    SettingsRow(
+        icon = SfIcons.History,
+        title = stringResource(R.string.meth_sent_listens, extension.name),
+        subtitle = stringResource(R.string.meth_sent_listens_sub, extension.name),
+        onClick = { open = !open },
+    )
+    if (!open) return
+    if (sent.isEmpty()) {
+        SettingsRow(icon = SfIcons.Info, title = stringResource(R.string.meth_sent_listens_empty))
+        return
+    }
+    sent.take(100).forEach { entry ->
+        SettingsRow(
+            icon = SfIcons.Radio,
+            title = entry.title,
+            subtitle = entry.artist + " · " + android.text.format.DateUtils.getRelativeTimeSpanString(entry.atMs),
+        )
+    }
+    SettingsRow(
+        icon = SfIcons.Trash,
+        title = stringResource(R.string.meth_sent_listens_clear),
+        onClick = { com.meth.music.extension.SentListens.clear(context) },
+    )
 }
 
 /** METH: one added extension as a big card: its logo, name and version, a dot that says if it works. */

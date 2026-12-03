@@ -319,6 +319,12 @@ interface PlayerSettingsSource {
     val showBestPart: StateFlow<Boolean>
     /** Meth: whether song comments and their moments show on the player. */
     val showComments: StateFlow<Boolean> get() = kotlinx.coroutines.flow.MutableStateFlow(false)
+    /** METH: keep the phone's screen on the whole time the player is open. */
+    val keepPlayerScreenOn: StateFlow<Boolean> get() = MutableStateFlow(false)
+    /** METH: whether the quality line under the seek bar ("Standard", "Lossless"…) shows. */
+    val showQualityLabel: StateFlow<Boolean> get() = MutableStateFlow(true)
+    /** METH: whether the arrow after the title, into the song's story, shows. */
+    val showStoryButton: StateFlow<Boolean> get() = MutableStateFlow(true)
     /** Whether the output / Listen Together pill sits under the transport. */
     val showListenTogetherButton: StateFlow<Boolean>
     val smartAnalysis: StateFlow<SmartAnalysis>

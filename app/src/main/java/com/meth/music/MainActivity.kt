@@ -274,6 +274,7 @@ import com.meth.music.playback.rememberMediaController
 import com.meth.music.playback.rememberPlayerState
 import com.meth.music.playback.setQueueDragActive
 import com.meth.music.ui.MainViewModel
+import com.meth.music.ui.PageStackWatch
 import com.meth.music.ui.SearchSource
 import com.meth.music.ui.components.BottomFadeScrim
 import com.meth.music.ui.components.TopFadeBlur
@@ -1430,6 +1431,7 @@ private fun BitChordApp(
     val localFolderStates = remember { mutableMapOf<String, LocalFolderState>() }
     LaunchedEffect(detailStack.map { it.browseId }) {
         val open = detailStack.mapTo(HashSet()) { it.browseId }
+        if (PageStackWatch.grew(detailStack.size) && showNowPlaying) dismissPlayer()
         detailListStates.keys.retainAll(open)
         localFolderStates.keys.retainAll(open)
     }
@@ -3497,6 +3499,7 @@ private fun BitChordApp(
                                     },
                                     onDownload = if (isCache) downloadFromCache else null,
                                     onRemoveFromCache = if (isCache) removeFromCache else null,
+                                    onAddToQueue = addSongsToQueue,
                                     tabs = if (isDevice) LocalFolderTab.DEVICE else LocalFolderTab.BASIC,
                                     playlists = if (isDevice) offlinePlaylistGroups else emptyList(),
                                     onCreatePlaylist = if (isDevice) ({ creatingOfflinePlaylist = true }) else null,

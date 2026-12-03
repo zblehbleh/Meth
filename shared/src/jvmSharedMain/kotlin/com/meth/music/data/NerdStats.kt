@@ -274,6 +274,12 @@ object NerdStats {
      */
     val racingLossless = MutableStateFlow<Set<String>>(emptySet())
 
+    /**
+     * METH: what is sent to the extension's service history (Spotify) for the song playing, as one
+     * line ("Spotify: this play goes to your history"), or null when no extension sends listens.
+     */
+    val listenLine = MutableStateFlow<String?>(null)
+
     fun onLosslessRaceStart(videoId: String) {
         // Upgrade lookups also run for read-ahead items, so two loader threads
         // can arrive here together. Assigning `value += videoId` is a

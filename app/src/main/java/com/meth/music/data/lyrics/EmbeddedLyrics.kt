@@ -102,6 +102,8 @@ object EmbeddedLyrics {
     private fun read(context: Context, uri: Uri): String? =
         sidecar(uri.path.takeIf { uri.scheme == "file" })
             ?: open(context, uri)?.use { fromBytes(it.readAtMost(MAX_TAG_BYTES)) }
+            // METH: an MP3 or OGG download keeps its lyrics beside it, in the app's own storage.
+            ?: LyricsSidecar.read(context, uri.toString())
 
     /**
      * The `lyrics.lrc` written next to the offline package playlist at [path].

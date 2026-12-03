@@ -1022,6 +1022,7 @@ fun SettingsScreen(
                             titleMaxLines = 2,
                             subtitleEndPadding = 12.dp,
                         )
+                        AutomixWifiOnlyRow()
                     }
                 }
             }
@@ -1344,6 +1345,14 @@ fun SettingsScreen(
                     onClick = { AppSettings.setHideSongStatus(!hideSongStatus) },
                 )
             }
+            val qualityLabelTitle = stringResource(R.string.meth_set_quality_label)
+            row(qualityLabelTitle, "quality", "standard", "lossless", "stereo", "seek bar") {
+                MethSettingSwitch(SfIcons.Waveform, qualityLabelTitle, R.string.meth_set_quality_label_sub, AppSettings.showQualityLabel, AppSettings::setShowQualityLabel)
+            }
+            val storyButtonTitle = stringResource(R.string.meth_set_story_button)
+            row(storyButtonTitle, "story", "arrow", "title", "song story") {
+                MethSettingSwitch(SfIcons.Info, storyButtonTitle, R.string.meth_set_story_button_sub, AppSettings.showStoryButton, AppSettings::setShowStoryButton)
+            }
             val listenTogetherButtonTitle = stringResource(R.string.show_listen_together_button)
             row(listenTogetherButtonTitle, "party", "jam", "output", "headphones", "player") {
                 SettingsRow(
@@ -1436,6 +1445,10 @@ fun SettingsScreen(
                     },
                     onClick = { AppSettings.setHideStatusBarInPlayer(!hideStatusBarInPlayer) },
                 )
+            }
+            val keepScreenOnTitle = stringResource(R.string.meth_set_keep_screen_on)
+            row(keepScreenOnTitle, "screen", "awake", "timeout", "sleep", "player") {
+                MethSettingSwitch(SfIcons.Brightness, keepScreenOnTitle, R.string.meth_set_keep_screen_on_sub, AppSettings.keepPlayerScreenOn, AppSettings::setKeepPlayerScreenOn)
             }
         }
 

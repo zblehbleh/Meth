@@ -258,6 +258,14 @@ object AppSettings {
     val blockedArtists = MutableStateFlow<Set<String>>(emptySet())
 
     /**
+     * METH: songs the listener said not to play ("Don't play this song"). Each song is kept as
+     * two keys: its id ("id:…") and its plain title and main artist ("t:title|artist"), so the
+     * same song from YouTube Music or Spotify is caught either way. Greyed out in lists and
+     * skipped like a Don't-play artist's songs.
+     */
+    val blockedSongs = MutableStateFlow<Set<String>>(emptySet())
+
+    /**
      * Keep ordinary downloads in Music/METH where other music apps can see
      * them. Off (the default) keeps downloads in this app's private storage.
      * HLS downloads always stay private because they are a playlist package,
@@ -385,6 +393,18 @@ object AppSettings {
         navTabHidden.value = keys
         prefs.edit().putString(KEY_NAV_TAB_HIDDEN, keys.joinToString(",")).apply()
     }
+
+    /** METH: Settings → Player: the screen stays on while the player is open. */
+    val keepPlayerScreenOn = MutableStateFlow(false)
+    fun setKeepPlayerScreenOn(value: Boolean) { keepPlayerScreenOn.value = value; prefs.edit().putBoolean(KEY_KEEP_PLAYER_SCREEN_ON, value).apply() }
+
+    /** METH: Settings → Player: the quality line under the seek bar. */
+    val showQualityLabel = MutableStateFlow(true)
+    fun setShowQualityLabel(value: Boolean) { showQualityLabel.value = value; prefs.edit().putBoolean(KEY_SHOW_QUALITY_LABEL, value).apply() }
+
+    /** METH: Settings → Player: the arrow after the song's name, into its story. */
+    val showStoryButton = MutableStateFlow(true)
+    fun setShowStoryButton(value: Boolean) { showStoryButton.value = value; prefs.edit().putBoolean(KEY_SHOW_STORY_BUTTON, value).apply() }
 
     /** METH: whether the Quick tiles show at the top of Settings at all. */
     val quickPanelShown = MutableStateFlow(true)
@@ -1257,6 +1277,7 @@ object AppSettings {
         downloadQuality.value = readDownloadQuality()
         wifiOnlyDownloads.value = prefs.getBoolean(KEY_WIFI_ONLY_DOWNLOADS, true)
         blockedArtists.value = prefs.getStringSet(KEY_BLOCKED_ARTISTS, null)?.toSet().orEmpty()
+        blockedSongs.value = prefs.getStringSet(KEY_BLOCKED_SONGS, null)?.toSet().orEmpty()
         exportDownloads.value = prefs.getBoolean(KEY_EXPORT_DOWNLOADS, false)
         syncDownloadedPlaylists.value = prefs.getBoolean(KEY_SYNC_DOWNLOADED_PLAYLISTS, false)
         downloadLikedSongs.value = prefs.getBoolean(KEY_DOWNLOAD_LIKED_SONGS, false)
@@ -1264,6 +1285,7 @@ object AppSettings {
         downloadMoveDismissed.value = prefs.getString(KEY_DOWNLOAD_MOVE_DISMISSED, "") ?: ""
         crossfadeSeconds.value = prefs.getInt(KEY_CROSSFADE, 0)
         smartFadeEnabled.value = prefs.getBoolean(KEY_SMART_FADE, false)
+        automixWifiOnly.value = prefs.getBoolean(KEY_AUTOMIX_WIFI_ONLY, false)
         singOnLyrics.value = prefs.getBoolean(KEY_SING_ON_LYRICS, false)
         singEnabled.value = prefs.getBoolean(KEY_SING_ENABLED, false)
         extensionAutoUpdate.value = prefs.getBoolean(KEY_EXTENSION_AUTO_UPDATE, true)
@@ -1271,6 +1293,9 @@ object AppSettings {
         libraryStartKind.value = prefs.getString(KEY_LIBRARY_START_KIND, "") ?: ""
         libraryStartSource.value = prefs.getString(KEY_LIBRARY_START_SOURCE, "both") ?: "both"
         libraryHidden.value = prefs.getString(KEY_LIBRARY_HIDDEN, "").orEmpty().split("\n").filter { it.isNotBlank() }.toSet()
+        keepPlayerScreenOn.value = prefs.getBoolean(KEY_KEEP_PLAYER_SCREEN_ON, false)
+        showQualityLabel.value = prefs.getBoolean(KEY_SHOW_QUALITY_LABEL, true)
+        showStoryButton.value = prefs.getBoolean(KEY_SHOW_STORY_BUTTON, true)
         navTabOrder.value = prefs.getString(KEY_NAV_TAB_ORDER, "").orEmpty().split(",").filter { it.isNotBlank() }
         navTabHidden.value = prefs.getString(KEY_NAV_TAB_HIDDEN, "").orEmpty().split(",").filter { it.isNotBlank() }.toSet()
         quickPanelShown.value = prefs.getBoolean(KEY_QUICK_PANEL_SHOWN, true)
@@ -1647,6 +1672,37 @@ object AppSettings {
         prefs.edit().putStringSet(KEY_BLOCKED_ARTISTS, next).apply()
     }
 
+    /** METH: the keys a song is known by in [blockedSongs]. */
+    fun songBlockKeys(id: String, title: String, mainArtist: String): Set<String> {
+        val plain = title.lowercase()
+            .replace(SONG_TITLE_EXTRA, " ")
+            .replace(Regex("""\s+"""), " ")
+            .trim()
+        val artist = mainArtist.trim().lowercase()
+        return buildSet {
+            if (id.isNotBlank()) add("id:$id")
+            if (plain.isNotEmpty() && artist.isNotEmpty()) add("t:$plain|$artist")
+        }
+    }
+
+    /** METH: whether the song with this id, title and main artist is one not to play. */
+    fun isSongBlocked(id: String, title: String, mainArtist: String): Boolean {
+        val saved = blockedSongs.value
+        return saved.isNotEmpty() && songBlockKeys(id, title, mainArtist).any { it in saved }
+    }
+
+    /** METH: Don't play this song (true) or play it again (false). */
+    fun setSongBlocked(id: String, title: String, mainArtist: String, blocked: Boolean) {
+        val keys = songBlockKeys(id, title, mainArtist).takeIf { it.isNotEmpty() } ?: return
+        val next = if (blocked) blockedSongs.value + keys else blockedSongs.value - keys
+        blockedSongs.value = next
+        prefs.edit().putStringSet(KEY_BLOCKED_SONGS, next).apply()
+    }
+
+    /** "(Official Video)", "[Lyrics]" and the like: not part of a song's name. */
+    private val SONG_TITLE_EXTRA =
+        Regex("""[(\[][^)\]]*\b(official|video|audio|lyrics?|visuali[sz]er|explicit|clean|hd|4k)\b[^)\]]*[)\]]""")
+
     fun setWifiOnlyDownloads(value: Boolean) {
         wifiOnlyDownloads.value = value
         prefs.edit().putBoolean(KEY_WIFI_ONLY_DOWNLOADS, value).apply()
@@ -1656,6 +1712,21 @@ object AppSettings {
         crossfadeSeconds.value = value
         prefs.edit().putInt(KEY_CROSSFADE, value).apply()
     }
+
+    /** METH: AutoMix only on Wi-Fi. On mobile data the songs then play with a plain crossfade. */
+    val automixWifiOnly = MutableStateFlow(false)
+
+    fun setAutomixWifiOnly(value: Boolean) {
+        automixWifiOnly.value = value
+        prefs.edit().putBoolean(KEY_AUTOMIX_WIFI_ONLY, value).apply()
+    }
+
+    /**
+     * METH: whether AutoMix mixes the next change of song: switched on, and not on mobile data
+     * while [automixWifiOnly] is on. What playback reads; the switch itself stays as picked.
+     */
+    fun automixNow(): Boolean =
+        smartFadeEnabled.value && !(automixWifiOnly.value && meteredConnection.value == true)
 
     fun setSmartFadeEnabled(value: Boolean) {
         if (smartFadeEnabled.value != value) {
@@ -2870,6 +2941,7 @@ object AppSettings {
     private const val KEY_QUALITY_DOWNLOAD = "audio_quality_download"
     private const val KEY_WIFI_ONLY_DOWNLOADS = "wifi_only_downloads"
     private const val KEY_BLOCKED_ARTISTS = "kilex_blocked_artists"
+    private const val KEY_BLOCKED_SONGS = "meth_blocked_songs"
     private const val KEY_EXPORT_DOWNLOADS = "export_downloads"
     private const val KEY_SYNC_DOWNLOADED_PLAYLISTS = "sync_downloaded_playlists"
     private const val KEY_DOWNLOAD_LIKED_SONGS = "download_liked_songs"
@@ -2885,6 +2957,10 @@ object AppSettings {
     private const val KEY_LIBRARY_START_SOURCE = "meth_library_start_source"
     private const val KEY_LIBRARY_HIDDEN = "meth_library_hidden"
     private const val KEY_NAV_TAB_ORDER = "meth_nav_tab_order"
+    private const val KEY_AUTOMIX_WIFI_ONLY = "meth_automix_wifi_only"
+    private const val KEY_KEEP_PLAYER_SCREEN_ON = "meth_keep_player_screen_on"
+    private const val KEY_SHOW_QUALITY_LABEL = "meth_show_quality_label"
+    private const val KEY_SHOW_STORY_BUTTON = "meth_show_story_button"
     private const val KEY_NAV_TAB_HIDDEN = "meth_nav_tab_hidden"
     private const val KEY_QUICK_TILES = "meth_quick_tiles"
     private const val KEY_QUICK_PANEL_SHOWN = "meth_quick_panel_shown"

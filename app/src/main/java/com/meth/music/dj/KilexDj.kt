@@ -1,5 +1,6 @@
 package com.meth.music.dj
 
+import com.meth.music.playback.isBlockedSong
 import android.content.Context
 import com.meth.music.data.TrackLog
 import com.meth.music.data.YtMusicRepository
@@ -124,6 +125,7 @@ object KilexDj {
             val newness = chip.newness ?: DjMemory.state.value.newness
             val request = DjRequest(chip.request, chip.language, newness)
             val collected = withTimeoutOrNull(COLLECT_TIMEOUT_MS) { collect(chip, playingNow) }.orEmpty()
+                .filterNot { it.song.isBlockedSong() }
             val list = DjPicker.shortlist(
                 collected, request,
                 blockedSongs = DjMemory.blockedSongs(),

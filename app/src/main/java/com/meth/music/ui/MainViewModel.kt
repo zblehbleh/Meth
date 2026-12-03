@@ -3176,19 +3176,31 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * state — a refresh that swapped the page for a spinner would be a worse
      * experience than the stale content it replaces.
      */
+    private val REFRESH_SPINNER_LIMIT_MS = 20_000L
+
     fun refresh(feed: Feed) {
         if (feed in _refreshing.value) return
         if ((feed == Feed.LIBRARY || feed == Feed.MIXES) && !_signedIn.value) return
         val identity = listenerKey()
         _refreshing.value = _refreshing.value + feed
         viewModelScope.launch {
-            when (feed) {
-                Feed.HOME -> refreshHome(identity)
-                Feed.EXPLORE -> fetchExplore()
-                Feed.LIBRARY -> fetchLibrary(identity)
-                Feed.MIXES -> fetchMixes(identity)
+            // METH: the spinner always stops: on an error, and after a time limit on a slow network.
+            try {
+                withTimeoutOrNull(REFRESH_SPINNER_LIMIT_MS) {
+                    when (feed) {
+                        Feed.HOME -> refreshHome(identity)
+                        Feed.EXPLORE -> fetchExplore()
+                        Feed.LIBRARY -> fetchLibrary(identity)
+                        Feed.MIXES -> fetchMixes(identity)
+                    }
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                com.meth.music.data.TrackLog.w("Kilex", "refresh of $feed failed: ${e.message}")
+            } finally {
+                _refreshing.value = _refreshing.value - feed
             }
-            _refreshing.value = _refreshing.value - feed
         }
     }
 
@@ -3725,7 +3737,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         // picks, unless the hour has already turned over.
         if (topPicksJob?.isActive != true) loadTopPicks(identity, rebuild = false)
         YtMusicRepository.forgetMoodHomes()
-        _selectedMood.value?.let { mood -> launch { fetchMoodHome(mood) } }
+        // The chosen mood's page loads on its own: the pull's spinner doesn't wait for it.
+        _selectedMood.value?.let { mood -> viewModelScope.launch { fetchMoodHome(mood) } }
         YtMusicRepository.home().onSuccess { feed ->
             if (identity != listenerKey()) return@onSuccess
             homeContinuation = feed.continuation
@@ -5412,6 +5425,25 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         goToServiceRadio(CardKind.SONG, id, serviceOf(song)?.id)
     }
 
+    /**
+     * METH: "Go to album" for a song from the service: its album there, found by name and artist.
+     * Not found: YouTube Music's album ([fallback]) if the song has one.
+     */
+    fun openServiceAlbumOf(song: Song, fallback: (() -> Unit)?) {
+        val extension = serviceOf(song)
+        val album = song.albumName?.takeIf { it.isNotBlank() }
+        if (extension == null || album == null) { fallback?.invoke(); return }
+        val artist = song.artists.firstOrNull()?.name ?: song.artist.split(",", "&").first().trim()
+        viewModelScope.launch {
+            val cards = ExtensionCalls.searchOne(extension, "$album $artist", com.meth.music.extension.SearchKind.ALBUMS)
+                ?.cards.orEmpty().filter { it.kind == CardKind.ALBUM }
+            val found = cards.firstOrNull { it.title.equals(album, ignoreCase = true) && it.subtitle.contains(artist, ignoreCase = true) }
+                ?: cards.firstOrNull { it.title.equals(album, ignoreCase = true) }
+            if (found != null) openExtensionPage(ExtRef(extension.id, CardKind.ALBUM, found.id), found.title, found.subtitle, found.imageUrl)
+            else fallback?.invoke()
+        }
+    }
+
     /** Opens a song's artist as its service shows it: [name] (else the first artist), found by name there. */
     fun openServiceArtistOf(song: Song, name: String? = null) {
         val extension = serviceOf(song) ?: return
@@ -5597,6 +5629,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun openExtensionPage(ref: ExtRef, title: String, subtitle: String, thumbnailUrl: String?) {
         val browseId = ref.browseId
+        // METH: tapped twice (Go to song radio), the page is already on top: don't stack a copy.
+        if (_detailStack.value.lastOrNull()?.browseId == browseId) return
         _detailStack.value += DetailPage(
             browseId = browseId,
             title = title,
@@ -5753,8 +5787,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             SpotifyMatchCache.Lookup.Unknown -> asPendingSong()
         }
 
+    // METH: the album stays Spotify's. The YouTube match can sit on another release (an a cappella
+    // or live upload), so its album link is kept only when the names agree.
     private fun Song.forSpotifyRow(track: SpotifyTrack) =
-        copy(thumbnailUrl = thumbnailUrl ?: track.imageUrl, externalId = track.id, origin = Provider.EXTENSION)
+        copy(
+            thumbnailUrl = thumbnailUrl ?: track.imageUrl,
+            externalId = track.id,
+            origin = Provider.EXTENSION,
+            albumName = track.album?.takeIf { it.isNotBlank() } ?: albumName,
+            albumId = albumId?.takeIf { track.album.isNullOrBlank() || albumName.equals(track.album, ignoreCase = true) },
+        )
 
     private fun SpotifyTrack.asMissingSong() =
         asPendingSong().copy(videoId = SPOTIFY_MISSING_PREFIX + id)

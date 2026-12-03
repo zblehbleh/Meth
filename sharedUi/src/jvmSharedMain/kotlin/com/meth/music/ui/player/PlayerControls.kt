@@ -464,10 +464,22 @@ private fun NerdStatsLines(song: Song) {
             blurRadius = 4f,
         ),
     )
+    val listenLine by NerdStats.listenLine.collectAsStateWithLifecycle()
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         nerdStats?.describe()?.let { stats ->
             Text(
                 text = stats,
+                style = nerdStyle,
+                color = Color.White.copy(alpha = 0.65f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center,
+            )
+        }
+        // METH: what goes to Spotify's history for this song.
+        listenLine?.let { line ->
+            Text(
+                text = line,
                 style = nerdStyle,
                 color = Color.White.copy(alpha = 0.65f),
                 maxLines = 1,
@@ -2156,6 +2168,9 @@ private fun LosslessOrStats(
     nerdStats: NerdStats.Snapshot?,
     modifier: Modifier = Modifier,
 ) {
+    // METH: Settings → Player can take this line off the player.
+    val shown by PlayerSettings.showQualityLabel.collectAsStateWithLifecycle()
+    if (!shown) return
     // Meth: where it plays from, after the quality: "Lossless · Confih". YouTube's own
     // stream says nothing extra unless it has a badge of its own.
     val from = nerdStats?.sourceName?.trim()?.takeIf { it.isNotEmpty() && it != "Source" }

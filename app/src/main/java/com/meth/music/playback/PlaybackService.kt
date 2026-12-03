@@ -2249,7 +2249,7 @@ class PlaybackService : MediaLibraryService() {
     private var autoMixArtworkGeneration: Long? = null
 
     private fun allowsAutoMixArtwork(generation: Long, mini: Boolean = false): Boolean =
-        AppSettings.autoMixArtwork.value.allows(AppSettings.smartFadeEnabled.value, generation, mini)
+        AppSettings.autoMixArtwork.value.allows(AppSettings.automixNow(), generation, mini)
 
     private fun allowsAnyAutoMixArtwork(generation: Long): Boolean =
         allowsAutoMixArtwork(generation) || allowsAutoMixArtwork(generation, mini = true)
@@ -4573,11 +4573,11 @@ class PlaybackService : MediaLibraryService() {
         val moved = reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO ||
             (reason == Player.MEDIA_ITEM_TRANSITION_REASON_SEEK && (step == 1 || step == -1))
         val skip = mediaItem != null && moved &&
-            AppSettings.blockedArtists.value.isNotEmpty() &&
+            (AppSettings.blockedArtists.value.isNotEmpty() || AppSettings.blockedSongs.value.isNotEmpty()) &&
             mediaItem.queueTier != QueueTier.USER_QUEUE &&
             !ListenTogether.state.value.inParty &&
             blockedSkipsInARow < exoPlayer.mediaItemCount &&
-            mediaItem.toSong().byBlockedArtist()
+            mediaItem.toSong().notToPlay()
         if (!skip) {
             blockedSkipsInARow = 0
             return false
@@ -4585,7 +4585,7 @@ class PlaybackService : MediaLibraryService() {
         val back = reason == Player.MEDIA_ITEM_TRANSITION_REASON_SEEK && step == -1
         if (if (back) !exoPlayer.hasPreviousMediaItem() else !exoPlayer.hasNextMediaItem()) return false
         blockedSkipsInARow++
-        TrackLog.i("Kilex", "skipping ${mediaItem!!.mediaMetadata.artist}: you chose not to play this artist", about = mediaItem.mediaId)
+        TrackLog.i("Kilex", "skipping ${mediaItem!!.mediaMetadata.artist}: you chose not to play it", about = mediaItem.mediaId)
         scope.launch {
             if (player !== exoPlayer || exoPlayer.currentMediaItem?.mediaId != mediaItem.mediaId) return@launch
             if (back) exoPlayer.seekToPreviousMediaItem() else exoPlayer.seekToNextMediaItem()
@@ -5817,7 +5817,7 @@ class PlaybackService : MediaLibraryService() {
         // With crossfade the next song starts before it is heard, and a marked song waits to be
         // heard unless it loads ahead (1.20): those listeners keep the swap after the start instead.
         if (!com.meth.music.data.sources.ExtensionPlayback.loadsAhead() &&
-            (AppSettings.crossfadeSeconds.value > 0 || AppSettings.smartFadeEnabled.value)
+            (AppSettings.crossfadeSeconds.value > 0 || AppSettings.automixNow())
         ) return
         val player = player ?: return
         val index = player.nextMediaItemIndex.takeIf { it != C.INDEX_UNSET } ?: return

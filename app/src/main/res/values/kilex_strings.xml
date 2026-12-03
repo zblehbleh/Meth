@@ -802,4 +802,22 @@
     <string name="meth_navbar_tabs_footer">Hold the lines at the right and drag a tab up or down. Turn a tab off to hide it.</string>
     <string name="meth_navbar_always">Always shown</string>
     <string name="meth_navbar_search_last">Always shown, always last</string>
+    <string name="meth_set_keep_screen_on">Keep screen on</string>
+    <string name="meth_set_keep_screen_on_sub">The screen stays awake while the player is open, like it does on lyrics.</string>
+    <string name="meth_set_quality_label">Quality under the seek bar</string>
+    <string name="meth_set_quality_label_sub">Shows Standard, High quality or Lossless under the seek bar.</string>
+    <string name="meth_set_story_button">Song story button</string>
+    <string name="meth_set_story_button_sub">The arrow after the song\'s name. Off: the name no longer opens the story.</string>
+    <string name="meth_automix_wifi_only">AutoMix only on Wi-Fi</string>
+    <string name="meth_automix_wifi_only_sub">On mobile data, songs change with a plain fade and no data is used to study them.</string>
+    <string name="meth_dont_play_song">Don\'t play this song</string>
+    <string name="meth_play_song_again">Play this song again</string>
+    <string name="meth_nerd_listen_sending">%1$s: this play goes to your history</string>
+    <string name="meth_nerd_listen_paused">%1$s: paused, nothing sent now</string>
+    <string name="meth_nerd_listen_off">%1$s: not sent (Send listens is off)</string>
+    <string name="meth_nerd_listen_mobile">%1$s: not sent on mobile data</string>
+    <string name="meth_sent_listens">Sent to %1$s</string>
+    <string name="meth_sent_listens_sub">The songs METH sent to your %1$s history</string>
+    <string name="meth_sent_listens_empty">Nothing sent yet.</string>
+    <string name="meth_sent_listens_clear">Clear list</string>
 </resources>

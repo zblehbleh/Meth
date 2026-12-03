@@ -61,6 +61,10 @@ interface AppUiHost {
     val blockedArtists: StateFlow<Set<String>> get() = NO_HIDDEN
     fun byBlockedArtist(song: com.meth.music.data.model.Song): Boolean = false
 
+    /** METH: the Don't-play songs (Don't play this song); greyed out in lists the same way. */
+    val blockedSongs: StateFlow<Set<String>> get() = NO_HIDDEN
+    fun isBlockedSong(song: com.meth.music.data.model.Song): Boolean = false
+
     /** METH: Explore's Customise: its sections' order and the ones turned off, by title. */
     val exploreOrder: StateFlow<List<String>> get() = NO_ORDER
     fun setExploreOrder(titles: List<String>) {}

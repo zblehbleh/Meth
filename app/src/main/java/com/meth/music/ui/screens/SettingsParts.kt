@@ -27,6 +27,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -355,4 +356,39 @@ internal object BrandColors {
     val ListenBrainz = Color(0xFFEB743B)
     val Spotify = Color(0xFF1ED760)
     val YouTube = Color(0xFFFF0033)
+}
+
+/**
+ * METH: one on/off setting as a row with METH's switch, reading and writing [value] itself. Kept
+ * out of the settings page's own body, which is near the size a single method may have.
+ */
+@androidx.compose.runtime.Composable
+internal fun MethSettingSwitch(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    title: String,
+    @androidx.annotation.StringRes subtitle: Int,
+    value: kotlinx.coroutines.flow.StateFlow<Boolean>,
+    onChange: (Boolean) -> Unit,
+) {
+    val on by value.collectAsStateWithLifecycle()
+    SettingsRow(
+        icon = icon,
+        title = title,
+        subtitle = androidx.compose.ui.res.stringResource(subtitle),
+        trailing = { com.meth.music.ui.components.IosSwitch(checked = on, onCheckedChange = onChange) },
+        onClick = { onChange(!on) },
+    )
+}
+
+/** METH: AutoMix's "Only on Wi-Fi", under its switch. On mobile data songs crossfade plainly. */
+@androidx.compose.runtime.Composable
+internal fun AutomixWifiOnlyRow() {
+    val on by com.meth.music.data.settings.AppSettings.automixWifiOnly.collectAsStateWithLifecycle()
+    SettingsSubRow(
+        title = androidx.compose.ui.res.stringResource(com.meth.music.R.string.meth_automix_wifi_only),
+        subtitle = androidx.compose.ui.res.stringResource(com.meth.music.R.string.meth_automix_wifi_only_sub),
+        checked = on,
+        onCheckedChange = com.meth.music.data.settings.AppSettings::setAutomixWifiOnly,
+        subtitleEndPadding = 12.dp,
+    )
 }

@@ -98,8 +98,14 @@ data class SourceConfig(
             bitchordAuth = other.bitchordAuth,
         )
 
-    /** What the sources screen and the player show. Never blank. */
+    /**
+     * What the sources screen and the player show. Never blank. METH: only the name: an add-on
+     * that puts its whole status in its name ("Name · 636/750 today · 29 days") shows "Name".
+     */
     val displayName: String
+        get() = shortSourceName(fullName)
+
+    private val fullName: String
         get() = if (kind == SourceKind.EXTENSION) label.ifBlank { ExtensionSource.serviceName() ?: kind.label }
         else if (kind == SourceKind.MONOCHROME) label.ifBlank { kind.label } else label.ifBlank {
             baseUrl.takeIf { it.isNotBlank() }
@@ -655,4 +661,10 @@ object SourceRegistry {
     private const val KEY_JIOSAAVN_OPT_IN_V1 = "jiosaavn_opt_in_v1"
     private const val PREFIX = "src:"
     private const val SEPARATOR = "::"
+}
+
+/** METH: a source's name without the status some add-ons add after it, and never very long. */
+internal fun shortSourceName(name: String): String {
+    val first = name.split(" · ", " | ", " — ").first().trim().ifBlank { name.trim() }
+    return if (first.length <= 28) first else first.take(27).trimEnd() + "…"
 }

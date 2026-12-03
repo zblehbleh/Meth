@@ -102,7 +102,7 @@ suspend fun loadAutoplayTracks(
     existing: List<Song>,
     seedSong: Song,
     limit: Int = MAX_QUEUED_AUTOPLAY,
-): Result<List<Song>> = loadAutoplayBatch(existing, seedSong, limit).map { songs -> songs.filterNot { it.byBlockedArtist() } }
+): Result<List<Song>> = loadAutoplayBatch(existing, seedSong, limit).map { songs -> songs.filterNot { it.notToPlay() } }
 
 /** METH: the song's main artist as written ("Post Malone" of "Post Malone, Swae Lee"). */
 fun Song.mainArtistName(): String =
@@ -112,6 +112,14 @@ fun Song.mainArtistName(): String =
 fun Song.byBlockedArtist(): Boolean =
     com.meth.music.data.settings.AppSettings.blockedArtists.value.isNotEmpty() &&
         com.meth.music.data.settings.AppSettings.isArtistBlocked(com.meth.music.data.dj.DjPicker.mainArtist(this))
+
+/** METH: whether [this] song is one the listener said not to play (Don't play this song). */
+fun Song.isBlockedSong(): Boolean =
+    com.meth.music.data.settings.AppSettings.blockedSongs.value.isNotEmpty() &&
+        com.meth.music.data.settings.AppSettings.isSongBlocked(videoId, title, mainArtistName())
+
+/** METH: a song not to play: by a Don't-play artist, or a Don't-play song itself. */
+fun Song.notToPlay(): Boolean = byBlockedArtist() || isBlockedSong()
 
 private suspend fun loadAutoplayBatch(
     existing: List<Song>,

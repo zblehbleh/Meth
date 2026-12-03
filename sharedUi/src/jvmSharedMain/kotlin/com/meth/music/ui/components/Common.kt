@@ -510,9 +510,12 @@ private fun SongRowContent(
     // has no match: shown, but not something a tap or a menu can act on.
     val matching = song.isMatchPending
     val unavailable = song.isMatchMissing
-    // METH: a song by a Don't-play artist is greyed out (still there, but it won't be played next).
+    // METH: a Don't-play song, or one by a Don't-play artist, is greyed out (still there, but it won't be played next).
     val blockedArtists by com.meth.music.ui.AppUi.host.blockedArtists.collectAsState()
-    val blocked = blockedArtists.isNotEmpty() && remember(song, blockedArtists) { com.meth.music.ui.AppUi.host.byBlockedArtist(song) }
+    val blockedSongs by com.meth.music.ui.AppUi.host.blockedSongs.collectAsState()
+    val blocked = (blockedArtists.isNotEmpty() || blockedSongs.isNotEmpty()) && remember(song, blockedArtists, blockedSongs) {
+        com.meth.music.ui.AppUi.host.byBlockedArtist(song) || com.meth.music.ui.AppUi.host.isBlockedSong(song)
+    }
     Row(
         modifier = modifier
             .fillMaxWidth()

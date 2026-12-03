@@ -72,6 +72,19 @@ internal object SpotifyRows {
         imageUrl = album.images.best(CARD_PX)?.url,
     )
 
+    /** METH: a release on an artist's page: its year and kind under the name ("2023 · Album"), as Spotify shows it. */
+    fun releaseCard(album: Album) = albumCard(album).copy(
+        subtitle = listOfNotNull(
+            album.releaseDate?.take(4)?.takeIf { it.length == 4 && it.all(Char::isDigit) },
+            when (album.type.uppercase()) {
+                "SINGLE" -> "Single"
+                "EP" -> "EP"
+                "COMPILATION" -> "Compilation"
+                else -> "Album"
+            },
+        ).joinToString(" · "),
+    )
+
     fun artistCard(artist: Artist) = ExtCard(
         id = artist.uri,
         kind = CardKind.ARTIST,

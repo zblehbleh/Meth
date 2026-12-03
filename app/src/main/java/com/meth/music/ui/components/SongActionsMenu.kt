@@ -218,9 +218,21 @@ fun SongActionsMenu(
     val mainArtist = song.mainArtistName()
     val blocked by AppSettings.blockedArtists.collectAsStateWithLifecycle()
     val artistOff = mainArtist.isNotBlank() && blocked.any { it.equals(mainArtist, ignoreCase = true) }
+    val blockedSongs by AppSettings.blockedSongs.collectAsStateWithLifecycle()
+    val songOff = blockedSongs.isNotEmpty() && remember(song, blockedSongs) {
+        AppSettings.isSongBlocked(song.videoId, song.title, mainArtist)
+    }
 
     @Composable
     fun albumRow() {
+        // METH: a Spotify song's album is Spotify's own, not the YouTube match's release.
+        if (serviceName != null && !song.albumName.isNullOrBlank()) {
+            ActionRow(SfIcons.Album, stringResource(R.string.meth_go_to_album), accent = palette.accent, description = song.albumName) {
+                methVm.openServiceAlbumOf(song, song.albumId?.let { id -> { onOpenAlbum(id) } })
+                onCloseMenu?.invoke()
+            }
+            return
+        }
         when (val id = song.albumId) {
             null -> if (resolvingLinks) LoadingActionRow(SfIcons.Album, stringResource(R.string.meth_go_to_album), palette)
             else -> ActionRow(SfIcons.Album, stringResource(R.string.meth_go_to_album), accent = palette.accent, description = song.albumName) { onOpenAlbum(id) }
@@ -444,6 +456,14 @@ fun SongActionsMenu(
         // Red, last.
         MethGroup {
             onRemoveFromPlaylist?.let { ActionRow(SfIcons.RemoveFromPlaylist, stringResource(R.string.meth_remove_from_this_playlist), red = true, onClick = it) }
+            if (song.title.isNotBlank()) {
+                ActionRow(
+                    if (songOff) SfIcons.Play else SfIcons.VisibilityOff,
+                    stringResource(if (songOff) R.string.meth_play_song_again else R.string.meth_dont_play_song),
+                    red = !songOff,
+                    accent = palette.accent,
+                ) { AppSettings.setSongBlocked(song.videoId, song.title, mainArtist, !songOff) }
+            }
             if (mainArtist.isNotBlank()) {
                 ActionRow(
                     if (artistOff) SfIcons.Play else SfIcons.VisibilityOff,

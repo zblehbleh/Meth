@@ -1359,7 +1359,9 @@ fun NowPlayingScreen(
     // recomposition: this is a piece of state on the window, not a per-frame
     // value, and the panel now outlives a track change (see above), so there is
     // no longer a whole-player recomposition standing behind it as a backstop.
-    KeepScreenOn(enabled = lyricsOpen)
+    // METH: or the whole time the player is up, when Settings → Player says so.
+    val keepAwake by PlayerSettings.keepPlayerScreenOn.collectAsStateWithLifecycle()
+    KeepScreenOn(enabled = lyricsOpen || keepAwake)
 
     // Back out of full screen to the player, as its corner button does, rather
     // than past it to the mini player: with the phone lying flat no sensor
@@ -4260,6 +4262,10 @@ fun NowPlayingScreen(
                                     var titleOverflowing by remember { mutableStateOf(false) }
                                     val scrolling = scrolls()
                                     val artistColor = chromeWhite(0.55f)
+                                    // METH: Settings → Player can take the story arrow (and the
+                                    // title's tap into the story) off the player.
+                                    val storyOn by PlayerSettings.showStoryButton.collectAsStateWithLifecycle()
+                                    val onOpenStory = onOpenStory.takeIf { storyOn }
                                     Column {
                                         MarqueeText(
                                             text = song.title,

@@ -1368,7 +1368,9 @@ object Downloads {
                 // download it was only meant to decorate.
                 // HLS has no tag container, but its private offline package has
                 // sidecars for exactly the same lyrics and full-resolution cover.
-                if (route.taggable && (route.offlineHls != null || MediaTagger.carriesTags(route.extension))) {
+                // METH: every kind of file gets them, not only the ones with a tagger: an MP3 or
+                // OGG keeps its lyrics in a sidecar and its cover in the artwork folder.
+                if (route.taggable) {
                     lyrics = async { LyricsTag.forTrack(track) }
                     artwork = async { MediaTagger.artworkFor(context, track) }
                 }
@@ -1450,6 +1452,9 @@ object Downloads {
                 val artworkUri = MediaTagger.persistArtwork(context, track.thumbnailUrl, cover)
                 val savedUri = destination.commit()
                 pending = null
+                if (!MediaTagger.carriesTags(route.extension)) {
+                    com.meth.music.data.lyrics.LyricsSidecar.save(context, savedUri.toString(), words?.let { it.enhanced ?: it.plain })
+                }
                 remember(song, track, savedUri, route.downloadFormat, artworkUri)
                 DownloadSession.done(id)
                 clear(id)

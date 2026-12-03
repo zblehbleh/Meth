@@ -3,6 +3,8 @@ package com.meth.music.extension
 import android.content.Context
 import android.net.ConnectivityManager
 import androidx.media3.common.Player
+import com.meth.music.R
+import com.meth.music.data.NerdStats
 import com.meth.music.data.model.Provider
 import com.meth.music.data.settings.AppSettings
 import com.meth.music.playback.toSong
@@ -25,6 +27,8 @@ object ListenMirror {
     private val wanted = MutableStateFlow<ListenState?>(null)
     @Volatile private var raw: ListenState? = null
     @Volatile private var context: Context? = null
+    /** The song last put on the Sent list, so one play is listed once. */
+    @Volatile private var lastListed: String? = null
 
     /** METH: the id of the song the heard player is on, for [com.meth.music.data.sources.ExtensionPlayback.awaitHeard]. */
     val current = MutableStateFlow<String?>(null)
@@ -34,6 +38,12 @@ object ListenMirror {
             wanted.collect { state ->
                 val extension = ExtensionHost.serving(ExtensionFeature.LISTENS).firstOrNull() ?: return@collect
                 ExtensionCalls.listen(extension, state)
+                // METH: the Sent list: a song is listed once, the first time it is sent playing.
+                val ctx = context
+                if (state != null && state.playing && ctx != null && state.key != lastListed) {
+                    lastListed = state.key
+                    SentListens.add(ctx, state.title, state.artist)
+                }
             }
         }
     }
@@ -44,6 +54,7 @@ object ListenMirror {
         val item = player.currentMediaItem
         current.value = item?.mediaId
         val song = item?.toSong()
+        if (item?.mediaId != raw?.key) lastListed = null
         raw = song?.let {
             ListenState(
                 key = it.videoId,
@@ -79,6 +90,22 @@ object ListenMirror {
         val allowed = heard || AppSettings.sendListens.value &&
             !(AppSettings.sendListensWifiOnly.value && metered())
         wanted.value = if (allowed) state else null
+        NerdStats.listenLine.value = lineFor(state, allowed)
+    }
+
+    /** METH: Stats for nerds' line: what goes to the service's history for this song, and why not. */
+    private fun lineFor(state: ListenState?, allowed: Boolean): String? {
+        val ctx = context ?: return null
+        val extension = ExtensionHost.serving(ExtensionFeature.LISTENS).firstOrNull() ?: return null
+        state ?: return null
+        val name = extension.name
+        val id = when {
+            !AppSettings.sendListens.value && !allowed -> R.string.meth_nerd_listen_off
+            !allowed -> R.string.meth_nerd_listen_mobile
+            !state.playing -> R.string.meth_nerd_listen_paused
+            else -> R.string.meth_nerd_listen_sending
+        }
+        return ctx.getString(id, name)
     }
 
     private fun metered(): Boolean {

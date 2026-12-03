@@ -45,6 +45,10 @@ internal object SpotifyPeople {
     private const val TOP_TTL_MS = 30 * 60_000L
     private const val PLAYS_TTL_MS = 6 * 60 * 60_000L
     private const val CARD_PX = 300
+    private const val DISCOGRAPHY_PAGE = 50
+    private const val DISCOGRAPHY_MAX = 150
+    /** The page doesn't wait longer for the whole list: the overview's few releases show instead. */
+    private const val DISCOGRAPHY_WAIT_MS = 8_000L
     private val json = Json { ignoreUnknownKeys = true; isLenient = true }
 
     private fun uri(kind: String, id: String) = if (id.startsWith("spotify:")) id else "spotify:$kind:$id"
@@ -60,6 +64,12 @@ internal object SpotifyPeople {
         }
         val rank = async { runCatching { rankOf(artistUri) }.getOrNull() }
         val following = async { runCatching { inCollection("artist", listOf(artistUri)).firstOrNull() == true }.getOrDefault(false) }
+        // METH: the whole discography, newest first (the overview holds only a few of each).
+        val everything = async {
+            runCatching { kotlinx.coroutines.withTimeoutOrNull(DISCOGRAPHY_WAIT_MS) { discography(artistUri) } }
+                .onFailure { TrackLog.w(SpotifyEdits.TAG, "Spotify discography $id: ${it.message}") }
+                .getOrNull()
+        }
         val a = runCatching { overview.await() }
             .onFailure { TrackLog.w(SpotifyEdits.TAG, "Spotify artist $id: ${it.message}") }
             .getOrNull() ?: return@coroutineScope null
@@ -67,7 +77,10 @@ internal object SpotifyPeople {
         val tops = a.list("discography.topTracks.items").mapNotNull { row ->
             track(row.at("track"), row.str("uid"))?.let { it to (row.long("track.playcount") ?: -1L) }
         }
-        fun releases(path: String) = a.list("$path.items").mapNotNull(::release).map(SpotifyRows::albumCard)
+        fun releases(path: String) = a.list("$path.items").mapNotNull(::release).map(SpotifyRows::releaseCard)
+        val all = everything.await().orEmpty()
+        fun ofKind(path: String, vararg kinds: String): List<ExtCard> =
+            all.filter { it.type.uppercase() in kinds }.map(SpotifyRows::releaseCard).takeIf { it.isNotEmpty() } ?: releases(path)
         val (place, window) = rank.await() ?: (null to null)
         ExtArtist(
             id = artistUri,
@@ -79,16 +92,32 @@ internal object SpotifyPeople {
             about = a.str("profile.biography.text")?.let(::plainText)?.takeIf { it.isNotBlank() },
             topSongs = tops.map { SpotifyRows.song(it.first) },
             plays = tops.map { it.second },
-            latest = album(a.at("discography.latest"))?.let(SpotifyRows::albumCard),
-            albums = releases("discography.albums"),
-            singles = releases("discography.singles"),
-            compilations = releases("discography.compilations"),
+            latest = album(a.at("discography.latest"))?.let(SpotifyRows::releaseCard),
+            albums = ofKind("discography.albums", "ALBUM"),
+            singles = ofKind("discography.singles", "SINGLE", "EP"),
+            compilations = ofKind("discography.compilations", "COMPILATION"),
             appearsOn = releases("relatedContent.appearsOn"),
             related = a.list("relatedContent.relatedArtists.items").mapNotNull(::artist).map(SpotifyRows::artistCard),
             rank = place,
             rankWindow = window,
             following = following.await(),
         )
+    }
+
+    /** METH: every release of the artist, newest first, in pages of [DISCOGRAPHY_PAGE], up to [DISCOGRAPHY_MAX]. */
+    private suspend fun discography(artistUri: String): List<app.myspoti.api.Album> {
+        val out = mutableListOf<app.myspoti.api.Album>()
+        var offset = 0
+        while (offset < DISCOGRAPHY_MAX) {
+            val items = SpotifyGql.query(
+                "queryArtistDiscographyAll",
+                vars("uri" to artistUri, "offset" to offset, "limit" to DISCOGRAPHY_PAGE, "order" to "DATE_DESC"),
+            ).entity("data.artistUnion", "queryArtistDiscographyAll").list("discography.all.items")
+            out += items.mapNotNull(::release)
+            if (items.size < DISCOGRAPHY_PAGE) break
+            offset += DISCOGRAPHY_PAGE
+        }
+        return out.distinctBy { it.uri }
     }
 
     private val topLock = Mutex()
