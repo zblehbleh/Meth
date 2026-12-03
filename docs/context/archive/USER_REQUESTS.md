@@ -2444,3 +2444,6 @@ Okay, there's something that I've noted here. The first is like the cheap choice
 - 2026-12-03: "Why are you writing a mark? If it was not there, do not do that, please."
 - 2026-12-03: "That's what I was meaning... So continue fixing everything."
 
+
+- 2026-12-03: "spotify is working fine Okay, Spotify works well, but why is it that I'm playing from YouTube Music, um, but it's sometimes it's routing to Spotify again. Everything now is start playing from Spotify while I'm in a YouTube Music playlist. ... when you start the playlist from me, it will start well, but it will go again to Spotify, where it was supposed to stick to music." Also: "the icon has to be a star, not a love."
+- 2026-12-03: "find a better way to fix that ... check at the logs ... Then after that, we will come to fix. We find a better place to place buttons for, or a better way to do this repeat, sing one or shuffle that are underneath the player when I open the queue ... people are complaining they were so hidden. So you research ... You do not have to build now, fix this first."

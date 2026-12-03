@@ -186,3 +186,10 @@ Replaces D38's Free path (Spotify starts the song first so its ads play). Like M
 song is handed to METH's player at once at 128 kbit/s, the file Spotify allows Free. No ads are played.
 The old Free path (`SpotifyMirror.freeAudio`) is only used when the file can't be found.
 
+## D41 · "Play from" changes the song playing now only (2026-12-03)
+
+Replaces D38's sticky pick. Before, one tap on Spotify in Play from was saved, and every next YouTube
+song was looked up on Spotify and swapped in, so YouTube Music playlists turned into Spotify songs one
+by one ("upgrading"). Now the pick changes only the song playing now and is never saved; a saved old
+pick is cleared at start-up. YouTube songs play from YouTube, Spotify songs from Spotify (D38). The
+look-ahead swap (`keepPlayingFromExtension`, `lookAheadOnExtension`) was removed.

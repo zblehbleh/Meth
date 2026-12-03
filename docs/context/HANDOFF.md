@@ -6,6 +6,14 @@ Read the top 3 entries when you start.
 
 ---
 
+## 2026-12-03 · Claude Opus 5.5 · YouTube Music playlists stay on YouTube (APK meth-fixes-5)
+
+- Owner: Spotify works, but a YouTube Music playlist started well then switched song by song to Spotify ("upgrading").
+- Cause: the phone had Play from Spotify picked (`kilex_sources_play_from=EXTENSION`); `keepPlayingFromExtension` and `lookAheadOnExtension` moved every next YouTube song to Spotify. On Free this used to fail, so nobody saw it; after D40 it worked.
+- Confirmed in the phone's logs: "next song found on Spotify ahead" then "playing from Spotify as picked".
+- Fix (D41): Play from changes only the song playing now and is never saved; the old saved pick is cleared at start-up; the look-ahead swap was removed. Extension not changed.
+- Next (owner asked, research only, no build yet): a better place for repeat and shuffle; today they sit under the queue and people can't find them.
+
 ## 2026-12-03 · Claude Opus 5.5 · Free Spotify plays directly (Melo way); likes; star (APK meth-fixes-4)
 
 - Owner's phone (Free account): Spotify songs fell back to YouTube ("Spotify didn't start the song"), likes failed, Don't play this song not found, wanted a star not a heart.

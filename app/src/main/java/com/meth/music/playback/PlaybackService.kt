@@ -4603,7 +4603,6 @@ class PlaybackService : MediaLibraryService() {
         if (skipBlockedArtist(exoPlayer, mediaItem, reason)) return
         SongSound.onTrack(mediaItem?.mediaId)
         PlayFrom.onTrack(mediaItem?.mediaId)
-        keepPlayingFromExtension(mediaItem)
         prepareNextSpotifySong(exoPlayer)
         syncBoundedContextCursor(exoPlayer, mediaItem)
         if (boundedContextWindow != null && !ListenTogether.state.value.inParty) {
@@ -5651,12 +5650,11 @@ class PlaybackService : MediaLibraryService() {
      * up on that source alone for [PlayFrom.TRY_MS], then swapped in with the usual audition,
      * so a failed try is never heard.
      */
-    private fun playFromSource(configId: String, remember: Boolean = true) {
-        // METH: picking Spotify keeps every next song on Spotify until the listener picks
-        // another source; any other pick turns that off. Saved, so it outlives a restart.
+    private fun playFromSource(configId: String) {
+        // METH: the pick is for the song playing now only (D41). YouTube songs stay YouTube songs:
+        // the next song is never moved to Spotify, and an old saved "every song" pick is cleared.
+        com.meth.music.data.sources.ExtensionPlayback.playFromExtension(false)
         val kind = SourceRegistry.config(configId)?.kind
-        if (remember) com.meth.music.data.sources.ExtensionPlayback.playFromExtension(kind == SourceKind.EXTENSION)
-        if (remember && kind == SourceKind.EXTENSION) scope.launch { lookAheadOnExtension() }
         val player = player ?: return
         val item = player.currentMediaItem ?: return
         val mediaId = item.mediaId
@@ -5776,26 +5774,6 @@ class PlaybackService : MediaLibraryService() {
         }
     }
 
-    /**
-     * METH: a Premium listener who picked Spotify hears each new song from Spotify too: it is
-     * looked up there and swapped in (the same swap "Play from" uses). A song Spotify doesn't have
-     * keeps playing from YouTube. Free accounts never get here ([ExtensionPlayback.stickToExtension]).
-     */
-    private fun keepPlayingFromExtension(mediaItem: MediaItem?) {
-        val item = mediaItem ?: return
-        if (!com.meth.music.data.sources.ExtensionPlayback.stickToExtension()) return
-        // The next song is found on Spotify now, while this one plays, so it starts from Spotify.
-        lookAheadOnExtension()
-        // Found ahead: it opens from Spotify by itself.
-        item.localConfiguration?.uri?.let { if (com.meth.music.data.sources.ExtensionPlayback.pickIn(it) != null) return }
-        if (com.meth.music.data.sources.ExtensionPlayback.isHeard(item.mediaId)) return
-        val song = item.toSong()
-        if (song.isVideo || song.localUri != null) return
-        val config = SourceRegistry.extensionAudio() ?: return
-        TrackLog.i("Kilex", "playing from Spotify as picked: ${song.title}", about = item.mediaId)
-        playFromSource(config.id, remember = false)
-    }
-
     /** METH: whether [item] plays source [configId]'s copy right now (its own song, marked, or swapped in). */
     private fun playsFromSource(item: MediaItem, configId: String): Boolean {
         val uri = item.localConfiguration?.uri ?: return false
@@ -5804,52 +5782,6 @@ class PlaybackService : MediaLibraryService() {
             return source == configId && com.meth.music.data.sources.ExtensionPlayback.stickToExtension()
         }
         return QualityUpgrade.forcedStream(uri)?.sourceConfigId == configId
-    }
-
-    private var lookAheadJob: Job? = null
-
-    /**
-     * METH: finds the next song on Spotify (search only, and the file looked up, so nothing plays
-     * there yet) and marks it in the queue, so when it starts it opens Spotify's copy from the
-     * first second. Not found: it stays a YouTube song. A queue changed meanwhile is left alone.
-     */
-    private fun lookAheadOnExtension() {
-        // With crossfade the next song starts before it is heard, and a marked song waits to be
-        // heard unless it loads ahead (1.20): those listeners keep the swap after the start instead.
-        if (!com.meth.music.data.sources.ExtensionPlayback.loadsAhead() &&
-            (AppSettings.crossfadeSeconds.value > 0 || AppSettings.automixNow())
-        ) return
-        val player = player ?: return
-        val index = player.nextMediaItemIndex.takeIf { it != C.INDEX_UNSET } ?: return
-        val next = player.getMediaItemAt(index)
-        val uri = next.localConfiguration?.uri ?: return
-        if (com.meth.music.data.sources.ExtensionPlayback.pickIn(uri) != null) return
-        if (com.meth.music.data.sources.ExtensionPlayback.isHeard(next.mediaId)) return
-        if (uri.getQueryParameter("v") == null) return
-        val song = next.toSong()
-        if (song.isVideo || song.localUri != null) return
-        val config = SourceRegistry.extensionAudio() ?: return
-        lookAheadJob?.cancel()
-        lookAheadJob = scope.launch(TrackLog.about(next.mediaId)) {
-            val match = withTimeoutOrNull(LOOK_AHEAD_MS) {
-                withContext(Dispatchers.IO) { SourceResolver.findOn(config.id, TrackMatcher.targetOf(song)) }
-            }
-            val trackId = match?.videoId?.let(SourceRegistry::parseTrackKey)?.second
-            if (trackId == null) {
-                TrackLog.i("Kilex", "next song not on Spotify, it plays from YouTube: ${song.title}", about = next.mediaId)
-                return@launch
-            }
-            com.meth.music.data.sources.ExtensionPlayback.prepare(trackId)
-            val p = this@PlaybackService.player ?: return@launch
-            if (!com.meth.music.data.sources.ExtensionPlayback.stickToExtension()) return@launch
-            // Still the same song in the same place, and not playing yet.
-            if (index >= p.mediaItemCount || p.getMediaItemAt(index).mediaId != next.mediaId || p.currentMediaItemIndex == index) return@launch
-            val current = p.getMediaItemAt(index)
-            val currentUri = current.localConfiguration?.uri ?: return@launch
-            val marked = com.meth.music.data.sources.ExtensionPlayback.mark(currentUri, next.mediaId, config.id, trackId)
-            p.replaceMediaItem(index, current.buildUpon().setUri(marked).build())
-            TrackLog.i("Kilex", "next song found on Spotify ahead: ${song.title}", about = next.mediaId)
-        }
     }
 
     private fun upgradeQualityNow() {

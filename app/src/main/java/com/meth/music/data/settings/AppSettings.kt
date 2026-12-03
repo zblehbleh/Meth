@@ -1454,7 +1454,8 @@ object AppSettings {
         listenBrainzToken.value = secret(KEY_LISTENBRAINZ_TOKEN)
         listenBrainzPrimaryArtistOnly.value = prefs.getBoolean(KEY_LISTENBRAINZ_PRIMARY_ARTIST_ONLY, false)
         spotifySpdcToken.value = secret(KEY_SPOTIFY_SPDC_TOKEN)
-        sourceSettings.value = readSourceSettings().let { it.copy(sendListens = sendListens.value) }
+        // METH: "Play from" is for one song only (D41); an old saved "every song from Spotify" is cleared.
+        sourceSettings.value = readSourceSettings().let { it.copy(sendListens = sendListens.value, playFrom = PlayFrom.YOUTUBE) }
         homeLayout.value = readHomeLayout()
         replayGenres.value = prefs.getBoolean(KEY_REPLAY_GENRES, true)
         filterNonMusicAudio.value = prefs.getBoolean(KEY_FILTER_NON_MUSIC_AUDIO, true)

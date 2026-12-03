@@ -133,7 +133,7 @@ object ExtensionPlayback {
 
     private const val PREMIUM_ASK_MS = 5 * 60_000L
 
-    /** Whether the listener picked Spotify as the source for every song (kept until changed). */
+    /** Always false since D41 ("Play from" is for one song); kept so old marked queue items fall back to YouTube. */
     fun playsFromExtension(): Boolean =
         com.meth.music.data.settings.AppSettings.sourceSettings.value.playFrom == com.meth.music.data.settings.PlayFrom.EXTENSION
 

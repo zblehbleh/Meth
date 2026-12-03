@@ -159,7 +159,7 @@ private fun PlayFromContent(onOpenPipeline: () -> Unit) {
 private fun SourceRow(config: SourceConfig, playing: Boolean, status: PlayFrom.Status?, allowed: Boolean, busy: Boolean) {
     val trying = status == PlayFrom.Status.TRYING
     val settings by com.meth.music.data.settings.AppSettings.sourceSettings.collectAsStateWithLifecycle()
-    // METH: Spotify, once picked, stays the source for the next songs.
+    // METH: "Play from" is for the song playing now only (D41), so nothing is kept.
     val kept = config.kind == SourceKind.EXTENSION && settings.playFrom == com.meth.music.data.settings.PlayFrom.EXTENSION
     // A picked Spotify can be tapped again for a song that stayed on YouTube.
     val picked = settings.playFrom == com.meth.music.data.settings.PlayFrom.EXTENSION
