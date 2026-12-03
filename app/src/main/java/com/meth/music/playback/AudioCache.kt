@@ -1884,6 +1884,26 @@ object AudioCache {
         )
     }
 
+    /**
+     * METH Transition editor: the whole analysis copy of [videoId] (its Opus, under the same
+     * pinned key AutoMix's analysis reads), so the editor can draw the song's waves before it has
+     * ever been played. True once all of it is on disk.
+     */
+    suspend fun fetchWholeForWaves(videoId: String): Boolean {
+        if (!::cache.isInitialized || upstreamFactory == null) return false
+        val total = runCatching { StreamResolver.contentLength(videoId) }
+            .onFailure { TrackLog.w(TAG, "editor waves: contentLength failed for $videoId: ${it.message}", videoId) }
+            .getOrNull() ?: 0L
+        if (total <= 0L) return false
+        if (cache.getCachedBytes(videoId, 0, total) < total) {
+            fetch(cacheKey = videoId, uri = Uri.parse(AutomixAnalysisSource.opusUri(videoId)), position = 0, length = total, pinKey = true)
+        }
+        recordContentLength(videoId, total)
+        val held = cache.getCachedBytes(videoId, 0, total)
+        TrackLog.w(TAG, "editor waves: $videoId holds $held of $total bytes", videoId)
+        return held >= total
+    }
+
     fun requestAnalysisHead(uri: Uri) {
         // Each of these gates used to stop a head dead with nothing in the
         // log to show for it: an unwired cache or upstream looked from the

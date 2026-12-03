@@ -288,8 +288,22 @@ fun TransitionEditorPage(
     var step by remember { mutableStateOf(EditorStep.EDIT) }
     var snap by remember { mutableStateOf(true) }
     val beatMs = planned?.beatMs ?: 0.0
-    val fromDuration = (planned?.fromDurationMs ?: pair.fromDurationMs).coerceAtLeast(draft.outStartMs + draft.lengthMs)
-    val toDuration = (planned?.toDurationMs ?: pair.toDurationMs).coerceAtLeast(draft.inStartMs + 1_000L)
+    // Each song's whole waveform, read for this editor: any pair, wherever its mix sits.
+    DisposableEffect(pair.fromId, pair.toId) {
+        UserTransitions.waveWanted.value = listOfNotNull(
+            pair.fromSong?.let { Triple(pair.fromId, it, planned?.fromDurationMs ?: pair.fromDurationMs) },
+            pair.toSong?.let { Triple(pair.toId, it, planned?.toDurationMs ?: pair.toDurationMs) },
+        )
+        onDispose { UserTransitions.waveWanted.value = emptyList() }
+    }
+    val waves by UserTransitions.waves.collectAsStateWithLifecycle()
+    val waveLoading by UserTransitions.waveLoading.collectAsStateWithLifecycle()
+    val waveFailed by UserTransitions.waveFailed.collectAsStateWithLifecycle()
+    // A song's length: AutoMix's plan, else the list's, else what its audio said when its waves were read.
+    fun lengthOf(planned: Long?, listed: Long, id: String): Long =
+        planned?.takeIf { it > 1_000L } ?: listed.takeIf { it > 1_000L } ?: waves[id]?.let { (it.to * 1000).toLong() } ?: 0L
+    val fromDuration = lengthOf(planned?.fromDurationMs, pair.fromDurationMs, pair.fromId).coerceAtLeast(draft.outStartMs + draft.lengthMs)
+    val toDuration = lengthOf(planned?.toDurationMs, pair.toDurationMs, pair.toId).coerceAtLeast(draft.inStartMs + 1_000L)
 
     // The waveforms come with the mix preview, which AutoMix only lays out while someone looks.
     if (pair.isNext) {
@@ -301,17 +315,6 @@ fun TransitionEditorPage(
     val preview by AppSettings.smartMixPreview.collectAsStateWithLifecycle()
     val view = preview.takeIf { pair.isNext }
 
-    // Each song's whole waveform, read for this editor: any pair, wherever its mix sits.
-    DisposableEffect(pair.fromId, pair.toId, fromDuration > 0, toDuration > 0) {
-        UserTransitions.waveWanted.value = listOfNotNull(
-            pair.fromSong?.let { Triple(pair.fromId, it, planned?.fromDurationMs ?: pair.fromDurationMs) },
-            pair.toSong?.let { Triple(pair.toId, it, planned?.toDurationMs ?: pair.toDurationMs) },
-        )
-        onDispose { UserTransitions.waveWanted.value = emptyList() }
-    }
-    val waves by UserTransitions.waves.collectAsStateWithLifecycle()
-    val waveLoading by UserTransitions.waveLoading.collectAsStateWithLifecycle()
-    val waveFailed by UserTransitions.waveFailed.collectAsStateWithLifecycle()
     val outWave = waves[pair.fromId]?.let { Wave(it.from, it.to, it.low, it.mid, it.high) } ?: view?.outgoing?.toWave()
     val inWave = waves[pair.toId]?.let { Wave(it.from, it.to, it.low, it.mid, it.high) } ?: view?.incoming?.toWave()
 
@@ -329,14 +332,22 @@ fun TransitionEditorPage(
         // A frame clock, read only by the drawing: the line glides between the player's readings.
         LaunchedEffect(side) { while (true) withFrameNanos { frame.longValue = it } }
     }
+    // Runs on between the player's readings (twice a second) and never steps back for a reading
+    // that is only a little late, so the line glides instead of jumping.
+    val shown = remember(side) { longArrayOf(-1L) }
     val ownTime: () -> Long? = remember(side, position) {
         {
             if (side == 0 || position == null) {
                 null
             } else {
                 frame.longValue
-                val ahead = if (position.isPlaying == true) ((System.nanoTime() - position.sampledAtNanos) / 1_000_000L).coerceIn(0L, 1_500L) else 0L
-                position.positionMs + ahead
+                val playing = position.isPlaying != false
+                val ahead = if (playing) ((System.nanoTime() - position.sampledAtNanos) / 1_000_000L).coerceIn(0L, 1_500L) else 0L
+                val now = position.positionMs + ahead
+                val last = shown[0]
+                val smooth = if (playing && last >= 0L && now < last && last - now < 600L) last else now
+                shown[0] = smooth
+                smooth
             }
         }
     }

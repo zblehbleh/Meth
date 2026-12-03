@@ -1541,24 +1541,67 @@ class TrackAnalyzer(private val context: Context, private val cache: AudioCache)
     }
 
     /**
-     * METH: a whole song's waveform for the Transition editor, [bins] points over its length.
-     * A song played from a source (Spotify, an addon) is read through its YouTube match, as
-     * AutoMix's own analysis does; when that match is not found yet this starts the search and
-     * waits for it a short while. Blocking: call it off the main thread. Null when there is no
-     * audio to read.
+     * METH: a whole song's waveform for the Transition editor, [binsPerSecond] points a second
+     * (at most [maxBins]), with the song's length in seconds. A song played from a source
+     * (Spotify, an addon) is read through its YouTube match, as AutoMix's own analysis does; a
+     * song not on the phone yet is downloaded first (its analysis copy). The length is taken from
+     * [durationSeconds], else AutoMix's analysis, else the audio file itself. Null when there is
+     * no audio to read.
      */
-    fun songWaveform(trackId: String, uri: Uri, durationSeconds: Double, bins: Int): MixWaveform.Bands? {
-        if (durationSeconds <= 1.0) return null
-        if (uri.getQueryParameter("v") == null && uri.authority == "source") {
+    suspend fun songWaveform(trackId: String, uri: Uri, durationSeconds: Double, binsPerSecond: Double, maxBins: Int): Pair<MixWaveform.Bands, Double>? {
+        val analysisUri = if (uri.getQueryParameter("v") != null || uri.authority != "source") {
+            uri
+        } else {
             analysisUriFor(trackId, uri)
             var waited = 0L
             while (sourceAnalysisUris[trackId] == null && waited < SONG_WAVE_MATCH_WAIT_MS && !stopped) {
-                Thread.sleep(250)
+                kotlinx.coroutines.delay(250)
                 waited += 250
             }
-            if (sourceAnalysisUris[trackId] == null) return null
+            sourceAnalysisUris[trackId] ?: return null.also { Log.d(TAG, "Editor waves $trackId: no YouTube match") }
         }
-        return mixWaveform(trackId, uri, durationSeconds, 0.0, durationSeconds, bins)
+        val known = durationSeconds.takeIf { it > 1.0 } ?: results[trackId]?.duration?.takeIf { it > 1.0 } ?: 0.0
+        var copy = runCatching { copyToRead(trackId, analysisUri, known) }.getOrNull()
+        if (copy == null && !LocalAudioSource.isLocal(analysisUri)) {
+            val videoId = analysisUri.getQueryParameter("v")
+            if (videoId != null && cache.fetchWholeForWaves(videoId)) {
+                copy = runCatching { copyToRead(trackId, Uri.parse(AutomixAnalysisSource.opusUri(videoId)), known) }.getOrNull()
+                    ?: runCatching { copyToRead(trackId, analysisUri, known) }.getOrNull()
+            }
+        }
+        if (copy == null) {
+            Log.d(TAG, "Editor waves $trackId: no copy to read")
+            return null
+        }
+        val seconds = known.takeIf { it > 1.0 } ?: copy.open()?.use { lengthOf(it) } ?: 0.0
+        if (seconds <= 1.0) {
+            Log.d(TAG, "Editor waves $trackId: length unknown")
+            return null
+        }
+        val bins = (seconds * binsPerSecond).toInt().coerceIn(200, maxBins)
+        val began = SystemClock.elapsedRealtime()
+        val bands = copy.open()?.use { source -> MixWaveform.build(source, 0.0, seconds, bins) { stopped } }
+        Log.d(TAG, "Editor waves $trackId: ${if (bands == null) "none" else "ok"} for ${"%.0f".format(Locale.ROOT, seconds)}s in ${SystemClock.elapsedRealtime() - began}ms")
+        return bands?.let { it to seconds }
+    }
+
+    /** The length of the audio in [source], in seconds; null when the file doesn't say. */
+    private fun lengthOf(source: android.media.MediaDataSource): Double? {
+        val extractor = android.media.MediaExtractor()
+        return try {
+            extractor.setDataSource(source)
+            (0 until extractor.trackCount).firstNotNullOfOrNull { i ->
+                val format = extractor.getTrackFormat(i)
+                val mime = format.getString(android.media.MediaFormat.KEY_MIME).orEmpty()
+                if (mime.startsWith("audio/") && format.containsKey(android.media.MediaFormat.KEY_DURATION)) {
+                    format.getLong(android.media.MediaFormat.KEY_DURATION) / 1_000_000.0
+                } else null
+            }
+        } catch (_: Exception) {
+            null
+        } finally {
+            extractor.release()
+        }
     }
 
     fun release() {

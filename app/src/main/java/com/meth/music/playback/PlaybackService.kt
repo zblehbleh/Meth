@@ -8970,21 +8970,23 @@ class PlaybackService : MediaLibraryService() {
         scope.launch {
             UserTransitions.waveWanted.collectLatest { wanted ->
                 for ((id, song, durationMs) in wanted) {
-                    if (id in UserTransitions.waves.value || id in UserTransitions.waveFailed.value) continue
+                    if (id in UserTransitions.waves.value) continue
                     val uri = runCatching { song.toMediaItem().localConfiguration?.uri }.getOrNull()
-                    val seconds = durationMs / 1000.0
-                    if (uri == null || seconds <= 1.0) {
+                    if (uri == null) {
                         UserTransitions.waveDone(id, null)
                         continue
                     }
+                    // The queue often carries no length; the player knows the one playing.
+                    val seconds = (durationMs.takeIf { it > 1_000L }
+                        ?: player?.takeIf { it.currentMediaItem?.mediaId == id }?.duration?.takeIf { it > 1_000L }
+                        ?: 0L) / 1000.0
                     UserTransitions.waveStarted(id)
-                    val bins = (seconds * SONG_WAVE_BINS_PER_SECOND).toInt().coerceIn(200, SONG_WAVE_MAX_BINS)
-                    val bands = withContext(Dispatchers.IO) {
-                        runCatching { trackAnalyzer.songWaveform(id, uri, seconds, bins) }
+                    val read = withContext(Dispatchers.IO) {
+                        runCatching { trackAnalyzer.songWaveform(id, uri, seconds, SONG_WAVE_BINS_PER_SECOND, SONG_WAVE_MAX_BINS) }
                             .onFailure { TrackLog.d("BitChord", "Editor waves for $id failed: ${it.message}", about = id) }
                             .getOrNull()
                     }
-                    UserTransitions.waveDone(id, bands?.let { UserTransitions.SongWave(0.0, seconds, it.low, it.mid, it.high) })
+                    UserTransitions.waveDone(id, read?.let { (bands, length) -> UserTransitions.SongWave(0.0, length, bands.low, bands.mid, bands.high) })
                 }
             }
         }
