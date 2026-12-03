@@ -9032,6 +9032,14 @@ class PlaybackService : MediaLibraryService() {
         discordUpdateJob?.cancel()
         discordPresenceUp = true
         discordUpdateJob = scope.launch(Dispatchers.IO) {
+            // METH: two cards. When Spotify hears this song (Send listens) and the account shows
+            // Spotify on its profile, Discord already draws a Spotify card for it; ours is cleared
+            // so people see one.
+            if (playing && com.meth.music.extension.ListenMirror.spotifyHearsNow() && runCatching { rpc.spotifyCardShows() }.getOrDefault(false)) {
+                runCatching { rpc.close() }
+                TrackLog.d("BitChord", "Discord presence: Spotify shows this song itself, ours cleared", about = song.videoId)
+                return@launch
+            }
             rpc.updateSong(
                 song = song,
                 currentPlaybackTimeMillis = positionMs,

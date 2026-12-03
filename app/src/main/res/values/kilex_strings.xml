@@ -864,7 +864,6 @@
     <string name="meth_queue_empty_mix">Add songs to the queue to see the coming mixes.</string>
     <string name="meth_next_mix_line">Next mix: %1$s</string>
     <string name="meth_transition_editor">Transition editor</string>
-    <string name="meth_beta">BETA</string>
     <string name="meth_presets">Presets</string>
     <string name="meth_hear_it">Hear it</string>
     <string name="meth_snap_beat">Snap to beat</string>
@@ -873,7 +872,6 @@
     <string name="meth_fx_line">%1$s · Fx: %2$s</string>
     <string name="meth_comes_in_at">comes in at %1$s</string>
     <string name="meth_reset">Reset</string>
-    <string name="meth_save">Save</string>
     <string name="meth_effect_on">Effect on %1$s</string>
     <string name="meth_editor_hint">Drag the round handles to shape each fade. Drag the box to move the mix, and its right edge to make it longer or shorter.</string>
     <string name="meth_waves_loading">Reading the songs…</string>

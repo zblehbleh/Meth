@@ -322,7 +322,7 @@ fun TransitionEditorPage(pair: MixPair, onBack: () -> Unit) {
         Column(Modifier.weight(1f)) {
             Text(stringResource(R.string.meth_transition_editor), color = colors.label, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1)
             Text(
-                stringResource(R.string.meth_beta),
+                stringResource(R.string.meth_beta).uppercase(),
                 color = colors.label,
                 fontSize = 10.sp,
                 fontWeight = FontWeight.Bold,

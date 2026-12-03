@@ -24,6 +24,7 @@ import io.ktor.client.request.header
 import io.ktor.client.statement.bodyAsText
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
@@ -160,6 +161,33 @@ open class KizzyRPC(
     }
 
     companion object {
+        /**
+         * METH: whether the account shows its Spotify listening on its profile (a Spotify
+         * connection with "Display Spotify as your status" on). Then Discord draws its own
+         * Spotify card whenever Spotify plays, next to ours.
+         */
+        suspend fun spotifyShowsActivity(
+            token: String,
+            userAgent: String = "Discord-Android/314013;RNA",
+            superPropertiesBase64: String? = null,
+        ): Result<Boolean> = runCatching {
+            val client = HttpClient()
+            try {
+                val response = client.get("https://discord.com/api/v9/users/@me/connections") {
+                    header("Authorization", token)
+                    header("User-Agent", userAgent)
+                    if (superPropertiesBase64 != null) header("X-Super-Properties", superPropertiesBase64)
+                }.bodyAsText()
+                Json { ignoreUnknownKeys = true }.parseToJsonElement(response).jsonArray.any { item ->
+                    val o = item.jsonObject
+                    o["type"]?.jsonPrimitive?.contentOrNull == "spotify" &&
+                        o["show_activity"]?.jsonPrimitive?.contentOrNull == "true"
+                }
+            } finally {
+                client.close()
+            }
+        }
+
         suspend fun getUserInfo(
             token: String,
             userAgent: String = "Discord-Android/314013;RNA",

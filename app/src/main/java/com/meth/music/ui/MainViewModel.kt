@@ -3846,7 +3846,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             // Spotify, with a Spotify id) is asked about with its YouTube Music copy, looked up
             // once here; the song itself keeps playing from Spotify.
             val youtube = async {
-                if (com.meth.music.data.sources.ExtensionPlayback.isDirect(song)) {
+                // Any Spotify row without a YouTube id: played direct, still pending ("sp:") or
+                // missed before ("sp-miss:"). A YouTube id is 11 letters, digits, - or _.
+                val youTubeId = Regex("[A-Za-z0-9_-]{11}").matches(song.videoId)
+                if (com.meth.music.data.sources.ExtensionPlayback.isDirect(song) || (!youTubeId && song.externalId != null)) {
                     runCatching { com.meth.music.data.sources.ExtensionPlayback.youtubeCopy(song) }.getOrNull()
                 } else song
             }

@@ -2973,7 +2973,7 @@ object AppSettings {
     private const val KEY_SHOW_QUALITY_LABEL = "meth_show_quality_label"
     private const val KEY_SHOW_STORY_BUTTON = "meth_show_story_button"
     private const val KEY_SHOW_OUTPUT_CAPTION = "meth_show_output_caption"
-    private const val KEY_SHOW_SHUFFLE_REPEAT = "meth_show_shuffle_repeat"
+    private const val KEY_SHOW_SHUFFLE_REPEAT = "meth_show_shuffle_repeat_v2"
     private const val KEY_NAV_TAB_HIDDEN = "meth_nav_tab_hidden"
     private const val KEY_QUICK_TILES = "meth_quick_tiles"
     private const val KEY_QUICK_PANEL_SHOWN = "meth_quick_panel_shown"

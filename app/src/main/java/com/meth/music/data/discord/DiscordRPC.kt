@@ -54,6 +54,20 @@ class DiscordRPC(
      * the wall-clock time left is not the media time left, and a presence that
      * ignored it would finish its countdown while the song was still playing.
      */
+    /** METH: [KizzyRPC.spotifyShowsActivity], asked once in a while (it rarely changes). */
+    private val token = token
+    @Volatile private var spotifyCard: Boolean? = null
+    @Volatile private var spotifyCardAt = 0L
+
+    suspend fun spotifyCardShows(): Boolean {
+        val now = System.currentTimeMillis()
+        spotifyCard?.takeIf { now - spotifyCardAt < SPOTIFY_CARD_TTL_MS }?.let { return it }
+        val shows = spotifyShowsActivity(token, SuperProperties.userAgent, SuperProperties.superPropertiesBase64).getOrNull()
+        spotifyCardAt = now
+        spotifyCard = shows ?: spotifyCard ?: false
+        return spotifyCard == true
+    }
+
     suspend fun updateSong(
         song: Song,
         currentPlaybackTimeMillis: Long,
@@ -124,6 +138,8 @@ class DiscordRPC(
         context.getString(R.string.app_name).removeSuffix(" Dev")
 
     companion object {
+        private const val SPOTIFY_CARD_TTL_MS = 30 * 60_000L
+
         fun watchUrl(song: Song): String =
             "https://music.youtube.com/watch?v=${song.videoId}"
 

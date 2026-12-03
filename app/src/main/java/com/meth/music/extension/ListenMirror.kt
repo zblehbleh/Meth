@@ -48,6 +48,13 @@ object ListenMirror {
         }
     }
 
+    /**
+     * METH: whether Spotify is hearing the song now (Send listens is sending it, playing). Spotify
+     * then shows it as played, and Discord as its own Spotify card ([com.meth.music.data.discord.DiscordRPC]).
+     */
+    fun spotifyHearsNow(): Boolean =
+        wanted.value?.playing == true && ExtensionHost.serving(ExtensionFeature.LISTENS).isNotEmpty()
+
     /** Main thread: reads [player] (the one heard). */
     fun onPlayer(context: Context, player: Player) {
         this.context = context.applicationContext
