@@ -288,6 +288,17 @@ fun SongActionsMenu(
                 artistRow()
                 onOpenStory?.let { ActionRow(SfIcons.Quote, stringResource(R.string.meth_song_story), onClick = it) }
             }
+            // METH: Don't play this song, here too (not only at the end of the full sheet).
+            if (song.title.isNotBlank()) {
+                MethGroup {
+                    ActionRow(
+                        if (songOff) SfIcons.Play else SfIcons.VisibilityOff,
+                        stringResource(if (songOff) R.string.meth_play_song_again else R.string.meth_dont_play_song),
+                        red = !songOff,
+                        accent = palette.accent,
+                    ) { AppSettings.setSongBlocked(song.videoId, song.title, mainArtist, !songOff); onCloseMenu?.invoke() }
+                }
+            }
             onMore?.let {
                 MethGroup { ActionRow(SfIcons.Miscellaneous, stringResource(R.string.meth_more_actions), onClick = it) }
             }

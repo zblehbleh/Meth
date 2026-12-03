@@ -454,6 +454,8 @@ object AppSettings {
     fun setSendListens(value: Boolean) {
         sendListens.value = value
         prefs.edit().putBoolean(KEY_SEND_LISTENS, value).apply()
+        // METH: one switch: the Sources settings' copy always says the same.
+        if (sourceSettings.value.sendListens != value) setSourceSettings(sourceSettings.value.copy(sendListens = value))
         com.meth.music.extension.ListenMirror.publish()
     }
 
@@ -1452,7 +1454,7 @@ object AppSettings {
         listenBrainzToken.value = secret(KEY_LISTENBRAINZ_TOKEN)
         listenBrainzPrimaryArtistOnly.value = prefs.getBoolean(KEY_LISTENBRAINZ_PRIMARY_ARTIST_ONLY, false)
         spotifySpdcToken.value = secret(KEY_SPOTIFY_SPDC_TOKEN)
-        sourceSettings.value = readSourceSettings()
+        sourceSettings.value = readSourceSettings().let { it.copy(sendListens = sendListens.value) }
         homeLayout.value = readHomeLayout()
         replayGenres.value = prefs.getBoolean(KEY_REPLAY_GENRES, true)
         filterNonMusicAudio.value = prefs.getBoolean(KEY_FILTER_NON_MUSIC_AUDIO, true)

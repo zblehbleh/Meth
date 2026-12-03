@@ -367,7 +367,7 @@ fun rememberMiniLike(song: Song): MiniLike {
     }
 }
 
-/** METH: the mini player's heart button, filled when the song is liked. */
+/** METH: the mini player's star (like) button, filled when the song is liked. */
 @Composable
 internal fun MiniHeartButton(like: MiniLike, tint: Color, slot: androidx.compose.ui.unit.Dp, glyph: androidx.compose.ui.unit.Dp) {
     val haptics = rememberHaptics()
@@ -379,7 +379,7 @@ internal fun MiniHeartButton(like: MiniLike, tint: Color, slot: androidx.compose
         modifier = Modifier.size(slot),
     ) {
         androidx.compose.material3.Icon(
-            if (like.liked) com.meth.music.ui.icons.SfIcons.HeartFill else com.meth.music.ui.icons.SfIcons.Heart,
+            if (like.liked) com.meth.music.ui.icons.SfIcons.StarFill else com.meth.music.ui.icons.SfIcons.Star,
             contentDescription = stringResource(if (like.liked) R.string.remove_from_liked else R.string.like),
             tint = if (like.liked) MaterialTheme.colorScheme.primary else tint,
             modifier = Modifier.size(glyph),

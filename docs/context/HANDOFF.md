@@ -6,6 +6,15 @@ Read the top 3 entries when you start.
 
 ---
 
+## 2026-12-03 · Claude Opus 5.5 · Free Spotify plays directly (Melo way); likes; star (APK meth-fixes-4)
+
+- Owner's phone (Free account): Spotify songs fell back to YouTube ("Spotify didn't start the song"), likes failed, Don't play this song not found, wanted a star not a heart.
+- Studied Melo (github.com/aarush-io/melo, protocol/07 and 08): Free plays directly at 128 kbit/s, no Connect start, no ads. Revera not found; ask the owner for its link.
+- Done (D40): Free loads Spotify files ahead like Premium (`ExtensionPlayback.loadsAhead`, extension `SpotifyMirror.premiumStart/file`; `freeAudio` stays the fallback). Tested on the owner's phone over adb: Free songs decode Widevine AAC 128, first audio in under 0.5 s.
+- Likes: a Spotify song played from Spotify (no YouTube id) likes on Spotify whatever "Liked songs go to" says (`setLike`, `noYouTube`); before, YouTube got a `src:` id and refused it.
+- Mini-player like is a star. Don't play this song is in the hold menu too. Send listens: the Sources copy follows the Extensions switch.
+- Watch: the mirror showed "at 0s (paused)" while METH played; check that listens reach Spotify's history (Send listens is Wi-Fi only by default).
+
 ## 2026-12-03 · Claude Opus 5.5 · Owner's fix list: settings, nav bar, BitChord 1.10.1, Discord fixes (branch kilex/fixes-navbar-heart)
 
 - Commits 1170370e (Spotify songs play from: Spotify or YouTube, `SourceSettings.spotifySongsDirect`), 06ab10d9 (Settings → Nav bar: hide Explore/Radio, reorder tabs, `NavTabs.kt`; heart before play in the mini player, `rememberMiniLike`), 60d1fced (BitChord 1.10.1 fixes, package names fixed; skipped 98a19ae7, 5e29ae49, 3e28c490 and the Musixmatch removal), 1a835bd3 (Send listens wording), c021bce4 + the next commit (the Discord list).

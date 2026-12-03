@@ -179,3 +179,10 @@ Don't play this song works like Don't play this artist: the song stays where it 
 playback steps over it unless the listener tapped or queued it. A song is kept by two keys (its id, and
 its plain title + main artist) so the same song from YouTube Music or Spotify is caught. See
 `AppSettings.blockedSongs`, `Song.notToPlay()`, `PlaybackService.skipBlockedArtist`.
+
+## D40 · Free Spotify plays directly, like Premium (2026-12-03)
+
+Replaces D38's Free path (Spotify starts the song first so its ads play). Like Melo, a Free account's
+song is handed to METH's player at once at 128 kbit/s, the file Spotify allows Free. No ads are played.
+The old Free path (`SpotifyMirror.freeAudio`) is only used when the file can't be found.
+

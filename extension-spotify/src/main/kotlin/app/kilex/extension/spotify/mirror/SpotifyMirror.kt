@@ -172,12 +172,12 @@ internal object SpotifyMirror {
     }
 
     /**
-     * METH: a Premium account has no ads to wait for, so a prepared song is handed to METH's
-     * player at once and the device is told to play it alongside (its listen still counts).
-     * Free accounts keep the full load first, so an ad Spotify wants is never skipped.
+     * METH: a prepared song is handed to METH's player at once and the device is told to play it
+     * alongside (its listen still counts). Free accounts too, as Melo does: the file picked for
+     * them is the 128 kbit/s one Spotify allows Free ([Resolver.chooseFile]). Only when the file
+     * can't be found does a Free song fall back to [freeAudio].
      */
     private suspend fun premiumStart(id: String): com.meth.music.extension.ExtAudio? {
-        if (app.kilex.extension.spotify.SpotifyEdits.premium() != true) return null
         val uri = "spotify:track:$id"
         val media = prepared(uri) ?: return null
         heardIds += id
@@ -195,7 +195,7 @@ internal object SpotifyMirror {
             }
         }
         status = "Playing from Spotify"
-        TrackLog.i(TAG, "audio: $uri to METH's player at once (Premium, ${media.format})")
+        TrackLog.i(TAG, "audio: $uri to METH's player at once (${if (app.kilex.extension.spotify.SpotifyEdits.premium() == true) "Premium" else "Free"}, ${media.format})")
         return com.meth.music.extension.ExtAudio(
             urls = media.cdnUrls,
             headers = media.cdnHeaders,
@@ -215,11 +215,10 @@ internal object SpotifyMirror {
      * so the full load (and any ad Spotify wants) still comes first.
      */
     suspend fun file(id: String): com.meth.music.extension.ExtAudio? {
-        if (app.kilex.extension.spotify.SpotifyEdits.premium() != true) return null
         val uri = "spotify:track:$id"
         val media = prepared(uri) ?: return null
         heardIds += id
-        TrackLog.i(TAG, "file: $uri to METH ahead (Premium, nothing played yet, ${media.format})")
+        TrackLog.i(TAG, "file: $uri to METH ahead (nothing played yet, ${media.format})")
         return com.meth.music.extension.ExtAudio(
             urls = media.cdnUrls,
             headers = media.cdnHeaders,

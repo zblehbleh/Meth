@@ -1244,8 +1244,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val likesTo = AppSettings.sourceSettings.value.likesTo
         // METH: with YouTube Music not signed in, Spotify takes the like whatever the setting says
         // (a fallback, not a new meaning: YouTube Music can't take it).
+        // METH: a Spotify song played from Spotify has no YouTube Music copy, so YouTube Music
+        // can't take its like: it goes to Spotify (a fallback, as when YouTube isn't signed in).
+        val noYouTube = song != null && com.meth.music.data.sources.ExtensionPlayback.isDirect(song)
         val toSpotify = song != null && status != LikeStatus.DISLIKE &&
-            (likesTo != com.meth.music.data.settings.ServiceChoice.YOUTUBE_MUSIC || !_signedIn.value) &&
+            (likesTo != com.meth.music.data.settings.ServiceChoice.YOUTUBE_MUSIC || !_signedIn.value || noYouTube) &&
             ExtensionCalls.editor() != null
         if (!toSpotify && !requireSignIn()) return
         val previous = likeStatusOf(videoId)
@@ -1258,7 +1261,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val spotifyTook = spotify == com.meth.music.extension.KilexSpotify.Like.TOOK || spotify == com.meth.music.extension.KilexSpotify.Like.KEPT_FOR_LATER
             if (spotifyTook && spotifyId != null) syncExtensionLikedSongs(song!!, spotifyId, liked)
             if (spotify == com.meth.music.extension.KilexSpotify.Like.KEPT_FOR_LATER) showLibraryNotice(R.string.kilex_spotify_kept)
-            val onlySpotify = likesTo == com.meth.music.data.settings.ServiceChoice.EXTENSION
+            val onlySpotify = likesTo == com.meth.music.data.settings.ServiceChoice.EXTENSION || noYouTube
             // Spotify refused (not a missing song): the heart goes back, unless YouTube Music takes it too.
             if (spotify == com.meth.music.extension.KilexSpotify.Like.REFUSED) {
                 showLibraryNotice(R.string.kilex_spotify_failed)
@@ -1279,6 +1282,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     showLibraryNotice(R.string.meth_like_not_found)
                 }
                 LikeState.set(videoId, previous)
+                return@launch
+            }
+            // A Spotify-only song never goes to YouTube Music: its id isn't one YouTube knows.
+            if (noYouTube) {
+                if (!spotifyTook) LikeState.set(videoId, previous)
                 return@launch
             }
             YtMusicRepository.rate(videoId, status).fold(

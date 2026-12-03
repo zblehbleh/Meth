@@ -107,7 +107,7 @@ object ExtensionPlayback {
     private val _premium = kotlinx.coroutines.flow.MutableStateFlow<Boolean?>(null)
     /**
      * METH: whether the listener's Spotify is Premium (asked of the extension, never set by hand);
-     * null until known. Premium songs load ahead ([loadsAhead]); Free songs start on Spotify first.
+     * null until known. Premium and Free songs both load ahead ([loadsAhead]).
      */
     val premium: kotlinx.coroutines.flow.StateFlow<Boolean?> = _premium
 
@@ -115,7 +115,7 @@ object ExtensionPlayback {
 
     /**
      * Asks the extension again (at most every few minutes). Premium loads Spotify songs ahead;
-     * Free plays them too, each started on Spotify's side first, so its ads are heard.
+     * Free loads them ahead too, at 128 kbit/s.
      */
     fun refreshPremium(force: Boolean = false) {
         val now = System.currentTimeMillis()
@@ -189,10 +189,10 @@ object ExtensionPlayback {
     /**
      * Whether Spotify songs load ahead like any other (Premium, and an extension that hands over
      * the file without playing it: 1.20 on). Then nothing waits to be heard: the song starts on
-     * Spotify's side when ListenMirror says it is heard. Free accounts wait, so ads still come first.
+     * Spotify's side when ListenMirror says it is heard. Free accounts too (128 kbit/s).
      */
     fun loadsAhead(): Boolean {
-        if (_premium.value != true) return false
+        // METH: Free too (as Melo does): the extension hands Free accounts the 128 kbit/s file.
         val version = ExtensionSource.audioExtension()?.info?.version ?: return false
         // Since the extension took the app's number (0.0.2 and on) it is newer than 1.20, not older.
         return version.startsWith("0.") || versionAtLeast(version, 1, 20)
