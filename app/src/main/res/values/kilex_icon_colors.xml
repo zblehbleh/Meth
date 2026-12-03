@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- METH: background colours of the skull app icons (taken from each picture's edge). -->
+<resources>
+    <color name="ic_skull_blue_bg">#5865F2</color>
+    <color name="ic_skull_purple_bg">#6A3FB0</color>
+    <color name="ic_skull_black_bg">#020202</color>
+    <color name="ic_skull_grey_bg">#38373D</color>
+    <color name="ic_skull_white_bg">#FFFFFF</color>
+    <color name="ic_skull_pixel_bg">#060609</color>
+    <color name="ic_skull_bricks_bg">#1F2124</color>
+    <color name="ic_skull_liquid_bg">#2A2931</color>
+</resources>

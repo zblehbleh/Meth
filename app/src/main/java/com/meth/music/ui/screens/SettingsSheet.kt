@@ -1941,9 +1941,7 @@ fun SettingsScreen(
                                 .padding(vertical = 6.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
-                            // A glass foreground holds the finished icon in its own shape on the
-                            // central 72 of 108 dp: scaled 1.5× it fills the tile as designed.
-                            // Only the default goes through an adaptive mask.
+                            // METH: every skull icon is an adaptive icon, drawn through the mask.
                             val preview = option.previewRes
                             if (preview == null) {
                                 AndroidView(

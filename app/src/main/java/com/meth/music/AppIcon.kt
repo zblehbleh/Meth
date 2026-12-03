@@ -8,41 +8,37 @@ import android.content.pm.PackageManager
  * The home-screen icon choices. Each is an `<activity-alias>` in the manifest
  * carrying the launcher intent filter; exactly one is enabled at a time.
  *
- * The glass icons are adaptive icons whose foreground already holds the finished
- * icon in its own shape (Apple squircle, Samsung squircle or Pixel circle), so
- * [previewRes] — that foreground — shows the variant as designed rather than
- * through the device's launcher mask. The first two keep yesterday's alias
- * names so a choice made before the update stays enabled.
+ * METH: the skull icons (Default is the blue one). The old Glass and Neon icons are gone; their
+ * aliases stay in the manifest ([RETIRED]) so a phone that had one picked keeps a launcher entry
+ * until [migrate] moves it to Default.
  */
 enum class AppIcon(val alias: String, val iconRes: Int, val labelRes: Int, val previewRes: Int? = null) {
     Default("LauncherDefault", R.mipmap.ic_launcher, R.string.app_icon_default),
-    Monochrome("LauncherMonochrome", R.mipmap.ic_monochrome, R.string.app_icon_monochrome),
-    LiquidGlass("LauncherGlassLight", R.mipmap.ic_liquid_glass, R.string.app_icon_liquid_glass),
-    LiquidGlassDark("LauncherGlassDark", R.mipmap.ic_liquid_glass_dark, R.string.app_icon_liquid_glass_dark),
-    LiquidGlassClear("LauncherGlassClear", R.mipmap.ic_liquid_glass_clear, R.string.app_icon_liquid_glass_clear),
-    LiquidGlassClearDark("LauncherGlassClearDark", R.mipmap.ic_liquid_glass_clear_dark, R.string.app_icon_liquid_glass_clear_dark),
-    SamsungGlass("LauncherSamsungGlass", R.mipmap.ic_samsung_glass, R.string.app_icon_samsung_glass),
-    SamsungGlassDark("LauncherSamsungGlassDark", R.mipmap.ic_samsung_glass_dark, R.string.app_icon_samsung_glass_dark),
-    SamsungGlassClear("LauncherSamsungGlassClear", R.mipmap.ic_samsung_glass_clear, R.string.app_icon_samsung_glass_clear),
-    SamsungGlassClearDark("LauncherSamsungGlassClearDark", R.mipmap.ic_samsung_glass_clear_dark, R.string.app_icon_samsung_glass_clear_dark),
-    PixelGlass("LauncherPixelGlass", R.mipmap.ic_pixel_glass, R.string.app_icon_pixel_glass),
-    PixelGlassDark("LauncherPixelGlassDark", R.mipmap.ic_pixel_glass_dark, R.string.app_icon_pixel_glass_dark),
-    PixelGlassClear("LauncherPixelGlassClear", R.mipmap.ic_pixel_glass_clear, R.string.app_icon_pixel_glass_clear),
-    PixelGlassClearDark("LauncherPixelGlassClearDark", R.mipmap.ic_pixel_glass_clear_dark, R.string.app_icon_pixel_glass_clear_dark),
-    NeonSilver("LauncherNeonSilver", R.mipmap.ic_neon_silver, R.string.app_icon_neon_silver),
-    NeonCyan("LauncherNeonCyan", R.mipmap.ic_neon_cyan, R.string.app_icon_neon_cyan),
-    NeonViolet("LauncherNeonViolet", R.mipmap.ic_neon_violet, R.string.app_icon_neon_violet),
-    SamsungNeonSilver("LauncherSamsungNeonSilver", R.mipmap.ic_samsung_neon_silver, R.string.app_icon_samsung_neon_silver),
-    SamsungNeonCyan("LauncherSamsungNeonCyan", R.mipmap.ic_samsung_neon_cyan, R.string.app_icon_samsung_neon_cyan),
-    SamsungNeonViolet("LauncherSamsungNeonViolet", R.mipmap.ic_samsung_neon_violet, R.string.app_icon_samsung_neon_violet),
-    PixelNeonSilver("LauncherPixelNeonSilver", R.mipmap.ic_pixel_neon_silver, R.string.app_icon_pixel_neon_silver),
-    PixelNeonCyan("LauncherPixelNeonCyan", R.mipmap.ic_pixel_neon_cyan, R.string.app_icon_pixel_neon_cyan),
-    PixelNeonViolet("LauncherPixelNeonViolet", R.mipmap.ic_pixel_neon_violet, R.string.app_icon_pixel_neon_violet);
+    Black("LauncherMonochrome", R.mipmap.ic_skull_black, R.string.meth_icon_black),
+    Grey("LauncherSkullGrey", R.mipmap.ic_skull_grey, R.string.meth_icon_grey),
+    White("LauncherSkullWhite", R.mipmap.ic_skull_white, R.string.meth_icon_white),
+    Purple("LauncherSkullPurple", R.mipmap.ic_skull_purple, R.string.meth_icon_purple),
+    Pixel("LauncherSkullPixel", R.mipmap.ic_skull_pixel, R.string.meth_icon_pixel),
+    Bricks("LauncherSkullBricks", R.mipmap.ic_skull_bricks, R.string.meth_icon_bricks),
+    Liquid("LauncherSkullLiquid", R.mipmap.ic_skull_liquid, R.string.meth_icon_liquid);
 
     private fun component(context: Context) =
         ComponentName(context.packageName, "com.meth.music.$alias")
 
     companion object {
+        /** Aliases of the retired Glass and Neon icons (see the manifest). */
+        private val RETIRED = listOf("LauncherGlassLight", "LauncherGlassDark", "LauncherGlassClear", "LauncherGlassClearDark", "LauncherSamsungGlass", "LauncherSamsungGlassDark", "LauncherSamsungGlassClear", "LauncherSamsungGlassClearDark", "LauncherPixelGlass", "LauncherPixelGlassDark", "LauncherPixelGlassClear", "LauncherPixelGlassClearDark", "LauncherNeonSilver", "LauncherNeonCyan", "LauncherNeonViolet", "LauncherSamsungNeonSilver", "LauncherSamsungNeonCyan", "LauncherSamsungNeonViolet", "LauncherPixelNeonSilver", "LauncherPixelNeonCyan", "LauncherPixelNeonViolet")
+
+        /** METH: a phone still on a retired icon moves to Default (run once at every start; cheap). */
+        fun migrate(context: Context) {
+            val pm = context.packageManager
+            val onRetired = RETIRED.any {
+                pm.getComponentEnabledSetting(ComponentName(context.packageName, "com.meth.music.$it")) ==
+                    PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+            }
+            if (onRetired) apply(context, Default)
+        }
+
         fun current(context: Context): AppIcon {
             val pm = context.packageManager
             return entries.firstOrNull {
@@ -62,6 +58,14 @@ enum class AppIcon(val alias: String, val iconRes: Int, val labelRes: Int, val p
             entries.filter { it != icon }.forEach {
                 pm.setComponentEnabledSetting(
                     it.component(context),
+                    PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                    PackageManager.DONT_KILL_APP,
+                )
+            }
+            // METH: and the retired icons, so a phone never shows two METH icons.
+            RETIRED.forEach {
+                pm.setComponentEnabledSetting(
+                    ComponentName(context.packageName, "com.meth.music.$it"),
                     PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
                     PackageManager.DONT_KILL_APP,
                 )

@@ -822,4 +822,11 @@
     <string name="meth_sent_listens_clear">Clear list</string>
     <string name="meth_set_output_caption">Where it plays</string>
     <string name="meth_set_output_caption_sub">The line under the controls (This phone, your headphones). Off: tap the output button instead.</string>
+    <string name="meth_icon_black">Black</string>
+    <string name="meth_icon_grey">Grey</string>
+    <string name="meth_icon_white">White</string>
+    <string name="meth_icon_purple">Purple</string>
+    <string name="meth_icon_pixel">Pixel</string>
+    <string name="meth_icon_bricks">Bricks</string>
+    <string name="meth_icon_liquid">Liquid</string>
 </resources>
