@@ -160,7 +160,7 @@ internal object SpotifyMirror {
                 val e = engine ?: lock.withLock { engine() } ?: return@async null
                 val t0 = System.currentTimeMillis()
                 runCatching { e.prepare(uri) }
-                    .onSuccess { TrackLog.i(TAG, "prepared $uri in ${System.currentTimeMillis() - t0} ms") }
+                    .onSuccess { TrackLog.i(TAG, if (it != null) "prepared $uri in ${System.currentTimeMillis() - t0} ms" else "prepare $uri: no file") }
                     .onFailure { TrackLog.w(TAG, "prepare $uri: ${it.message}") }
                     .getOrNull()
             }

@@ -45,7 +45,17 @@ internal class Resolver(
     suspend fun lookup(uri: String): SmTrack? {
         val q = EngineConfig.MANIFEST_FORMATS.joinToString("&") { "manifestFileFormat=$it" }
         val r = sp.send("GET", "$spclient/track-playback/v1/media/$uri?$q", HeaderProfile.PLAYER)
-        return EngineJson.decodeFromString(MediaResponse.serializer(), r.text()).media[uri]?.item
+        val media = EngineJson.decodeFromString(MediaResponse.serializer(), r.text()).media
+        // METH: a song Spotify relinks (another release of it plays in this country) comes back
+        // under the other song's id; it is still this song, so it is taken. An empty answer means
+        // Spotify has no copy to play here.
+        media[uri]?.let { return it.item }
+        val other = media.entries.firstOrNull()
+        com.meth.music.data.TrackLog.i(
+            "KilexSpotify",
+            if (other != null) "lookup: $uri plays as ${other.key} (relinked)" else "lookup: Spotify has no playable copy of $uri here",
+        )
+        return other?.value?.item
     }
 
     companion object {

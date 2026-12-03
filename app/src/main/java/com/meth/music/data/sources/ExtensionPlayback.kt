@@ -30,7 +30,16 @@ object ExtensionPlayback {
      * default) and the extension can play. Off, they are matched to YouTube Music first.
      */
     fun playsDirect(): Boolean =
-        com.meth.music.data.settings.AppSettings.sourceSettings.value.spotifySongsDirect && available()
+        com.meth.music.data.settings.AppSettings.sourceSettings.value.spotifySongsDirect && installed()
+
+    /**
+     * METH: a Spotify extension is added and its source is on, connected right now or not. Rows are
+     * made Spotify songs on this alone, so a list drawn while the extension is (re)connecting is
+     * never matched to YouTube Music and greyed; its first play just waits for the extension.
+     */
+    fun installed(): Boolean =
+        SourceRegistry.extensionAudio()?.enabled == true &&
+            com.meth.music.extension.ExtensionHost.extensions.value.any { it.has(com.meth.music.extension.ExtensionFeature.AUDIO) }
 
     /** Whether [song] is a Spotify song that plays Spotify's own audio ([direct]). */
     fun isDirect(song: Song): Boolean {
@@ -65,7 +74,9 @@ object ExtensionPlayback {
         if (!song.isMatchMissing && !noMatch) return null
         val id = song.externalId ?: return null
         val config = SourceRegistry.extensionAudio()?.takeIf { it.enabled } ?: return null
-        if (ExtensionSource.audioExtension() == null) return null
+        // A direct row only needs the extension added (see [installed]); a matched one that missed
+        // plays from Spotify only when it can right now.
+        if (if (noMatch) !installed() else ExtensionSource.audioExtension() == null) return null
         return song.copy(videoId = SourceRegistry.trackKey(config.id, id))
     }
 
@@ -81,7 +92,7 @@ object ExtensionPlayback {
         return songs.mapNotNull { song ->
             when {
                 !song.isUnresolvedSpotify -> song
-                on -> playable(song, noMatch = direct)
+                on || direct -> playable(song, noMatch = direct)
                 else -> null
             }
         }

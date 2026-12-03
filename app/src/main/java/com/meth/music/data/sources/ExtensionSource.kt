@@ -1,5 +1,6 @@
 package com.meth.music.data.sources
 
+import kotlinx.coroutines.flow.first
 import com.meth.music.data.model.Song
 import com.meth.music.extension.ExtensionCalls
 import com.meth.music.extension.ExtensionFeature
@@ -61,7 +62,12 @@ class ExtensionSource(
     }
 
     override suspend fun stream(trackId: String, request: StreamRequest): SourceStream? {
-        val extension = audioExtension() ?: return null
+        // METH: a Spotify song can be queued while the extension is (re)connecting; it waits a
+        // moment for it rather than failing over to YouTube.
+        val extension = audioExtension() ?: kotlinx.coroutines.withTimeoutOrNull(CONNECT_WAIT_MS) {
+            ExtensionHost.extensions.first { list -> list.any { it.connected && it.has(ExtensionFeature.AUDIO) } }
+            audioExtension()
+        } ?: return null
         // METH: Premium: the file alone, nothing played on Spotify (it starts there when heard,
         // through ListenMirror), so METH's player can load it ahead like any next song.
         val audio = if (ExtensionPlayback.loadsAhead()) {
@@ -84,6 +90,9 @@ class ExtensionSource(
     }
 
     companion object {
+        /** How long a Spotify song waits for the extension to connect before it gives up. */
+        private const val CONNECT_WAIT_MS = 6_000L
+
         /** The connected extension that plays its service's audio, if any. */
         fun audioExtension(): InstalledExtension? =
             ExtensionHost.serving(ExtensionFeature.AUDIO).firstOrNull { it.connected }
