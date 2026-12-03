@@ -1918,7 +1918,8 @@ fun NowPlayingScreen(
         // a phone on its side: its left column is only a phone's width tall,
         // and the sleeve needs that room more than the caption does. A
         // tablet's landscape has room for both.
-        if (!(sideways && !fullscreenInPlace)) {
+        val outputCaptionOn by PlayerSettings.showOutputCaption.collectAsStateWithLifecycle()
+        if (outputCaptionOn && !(sideways && !fullscreenInPlace)) {
             Spacer(Modifier.height(18.dp))
             Box(
                 modifier = Modifier.fillMaxWidth().height(20.dp),

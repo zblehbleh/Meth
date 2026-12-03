@@ -105,6 +105,7 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
         override val keepPlayerScreenOn get() = AppSettings.keepPlayerScreenOn
         override val showQualityLabel get() = AppSettings.showQualityLabel
         override val showStoryButton get() = AppSettings.showStoryButton
+        override val showOutputCaption get() = AppSettings.showOutputCaption
         override val showComments get() = AppSettings.showComments
         override val showListenTogetherButton get() = AppSettings.showListenTogetherButton
         override val smartAnalysis get() = AppSettings.smartAnalysis

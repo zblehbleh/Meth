@@ -820,4 +820,6 @@
     <string name="meth_sent_listens_sub">The songs METH sent to your %1$s history</string>
     <string name="meth_sent_listens_empty">Nothing sent yet.</string>
     <string name="meth_sent_listens_clear">Clear list</string>
+    <string name="meth_set_output_caption">Where it plays</string>
+    <string name="meth_set_output_caption_sub">The line under the controls (This phone, your headphones). Off: tap the output button instead.</string>
 </resources>

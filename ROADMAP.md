@@ -7,6 +7,8 @@ of each list. Each item says where it lives in the app.
 
 ## Now
 
+- **Owner's fix list + Discord list, built 2026-12-03** (branch `kilex/fixes-navbar-heart`, see HANDOFF): Spotify songs play from setting, nav bar editor, mini-player heart, BitChord 1.10.1 fixes, player hide switches, AutoMix Wi-Fi only, Don't play this song, radio in front, Spotify album/discography, refresh spinner, download lyrics/covers, Downloads Add to queue, Sent to Spotify list. Waiting: APK when the owner says the fixes are final; Copy log for the pausing bug.
+
 - **Spotify direct, no matching, Free too, built 2026-12-03** (APK `apk-test/meth-spotify-direct.apk` + `apk-test/spotify-direct.kxt`, D38). Waiting for the phone test on Free and Premium. Next: show "Ad" in the player while a Spotify ad plays.
 - **Onboarding: built 2026-11-30; made lighter and sign-in saves by itself (same day). Waiting for the owner's phone test.** Owner will send full-size screen recordings (Home, lyrics, song story) to replace the 392 px phone-frame clips. Ask: keep the 0.8 MB background or use the sharper 1080p clips (about 2–3 MB)?
 - **Fixes from the phone test built 2026-11-30** (APK `apk-test/meth-fixes-2.apk`, mock `docs/design/meth-fixes-mock.html`; Customise Home put back whole, page in Settings + same screen as a sheet from Home): Song story back as it was, account sheet, Customise Home tabs, grouped New sheet, Play all, New playlist keeps the keyboard, clearer Don't play note, light sheets. Waiting for the phone test and for screenshots of what is still broken in light theme.

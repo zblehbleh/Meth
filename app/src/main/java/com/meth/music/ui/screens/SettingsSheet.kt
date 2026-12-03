@@ -1353,6 +1353,10 @@ fun SettingsScreen(
             row(storyButtonTitle, "story", "arrow", "title", "song story") {
                 MethSettingSwitch(SfIcons.Info, storyButtonTitle, R.string.meth_set_story_button_sub, AppSettings.showStoryButton, AppSettings::setShowStoryButton)
             }
+            val outputCaptionTitle = stringResource(R.string.meth_set_output_caption)
+            row(outputCaptionTitle, "this phone", "output", "device", "speaker", "bluetooth") {
+                MethSettingSwitch(SfIcons.SpeakerWave, outputCaptionTitle, R.string.meth_set_output_caption_sub, AppSettings.showOutputCaption, AppSettings::setShowOutputCaption)
+            }
             val listenTogetherButtonTitle = stringResource(R.string.show_listen_together_button)
             row(listenTogetherButtonTitle, "party", "jam", "output", "headphones", "player") {
                 SettingsRow(

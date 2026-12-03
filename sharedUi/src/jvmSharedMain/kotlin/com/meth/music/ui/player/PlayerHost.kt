@@ -325,6 +325,8 @@ interface PlayerSettingsSource {
     val showQualityLabel: StateFlow<Boolean> get() = MutableStateFlow(true)
     /** METH: whether the arrow after the title, into the song's story, shows. */
     val showStoryButton: StateFlow<Boolean> get() = MutableStateFlow(true)
+    /** METH: whether the "This phone" line (where the sound plays) shows under the controls. */
+    val showOutputCaption: StateFlow<Boolean> get() = MutableStateFlow(true)
     /** Whether the output / Listen Together pill sits under the transport. */
     val showListenTogetherButton: StateFlow<Boolean>
     val smartAnalysis: StateFlow<SmartAnalysis>

@@ -172,3 +172,10 @@ cookie, like BitChord's token field. — Owner.
 - A Spotify song is matched to YouTube Music only when YouTube's copy is needed: the listener picks YouTube in Play from (`playSpotifySongFromYouTube`), downloads it (Spotify's audio is locked), adds it to a YouTube Music playlist, or YouTube's radio needs a seed (`youtubeCopy`).
 - Free and Premium both see Spotify in Play from. Premium loads the next song ahead (no ads). Free: each song starts on Spotify first; an ad Spotify puts first plays aloud in full (`NativeEngine.playAds`, `SilentPlayer.runAd`), then the song. If Spotify still holds the heard ad, the device starts afresh. An ad is never skipped unheard. (Replaces D4 for Spotify songs.) — Owner, 2026-12-03 ("even if we keep ads, it's fine").
 - A Spotify song with Lossless quality on goes straight to Spotify (no lossless search on other sources first).
+
+## D39 · Blocked songs stay in lists, greyed, and are skipped (2026-12-03)
+
+Don't play this song works like Don't play this artist: the song stays where it is, drawn at 40%, and
+playback steps over it unless the listener tapped or queued it. A song is kept by two keys (its id, and
+its plain title + main artist) so the same song from YouTube Music or Spotify is caught. See
+`AppSettings.blockedSongs`, `Song.notToPlay()`, `PlaybackService.skipBlockedArtist`.

@@ -6,6 +6,13 @@ Read the top 3 entries when you start.
 
 ---
 
+## 2026-12-03 · Claude Opus 5.5 · Owner's fix list: settings, nav bar, BitChord 1.10.1, Discord fixes (branch kilex/fixes-navbar-heart)
+
+- Commits 1170370e (Spotify songs play from: Spotify or YouTube, `SourceSettings.spotifySongsDirect`), 06ab10d9 (Settings → Nav bar: hide Explore/Radio, reorder tabs, `NavTabs.kt`; heart before play in the mini player, `rememberMiniLike`), 60d1fced (BitChord 1.10.1 fixes, package names fixed; skipped 98a19ae7, 5e29ae49, 3e28c490 and the Musixmatch removal), 1a835bd3 (Send listens wording), c021bce4 + the next commit (the Discord list).
+- Discord list done: keep screen on in Now Playing; hide quality label / story arrow / "This phone" line (Best Part, volume, comments already had switches); AutoMix Only on Wi-Fi (`AppSettings.automixNow()`); short add-on names (`shortSourceName`); Don't play this song (greyed + skipped, `AppSettings.blockedSongs`, D39); pages opened from the player close it (`PageStackWatch`), radio not stacked; Spotify Go to album opens Spotify's album (`openServiceAlbumOf`, YouTube album kept only when names agree); Spotify artist page has the whole discography with years (extension `SpotifyPeople.discography`, `SpotifyRows.releaseCard`); refresh spinner always stops (20 s limit); downloads of every type get lyrics and cover, MP3/OGG lyrics in `LyricsSidecar`; Downloads select bar has Add to queue; Sent to Spotify list under Extensions (`SentListens`) and a Spotify line in Stats for nerds (`NerdStats.listenLine`).
+- Not done: the pausing bug (need a Copy log from the phone); no APK yet (owner asked for it after the last fixes). MP3/OGG lyric sidecars are keyed by the file address, so a download moved to Music/METH loses them.
+- Extension changed (discography), still 0.0.2.
+
 ## 2026-12-03 · Claude Opus 5.5 · Spotify songs play from Spotify, no matching; Free too (APK meth-spotify-direct)
 
 - Commit 529122de. Built with tests; APK `apk-test/meth-spotify-direct.apk`, extension `apk-test/spotify-direct.kxt` (extension changed, still 0.0.2). Not tested on a phone.
