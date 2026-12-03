@@ -163,5 +163,9 @@ add an `ExtensionFeature` if screens need to know; bump `VERSION` + `extensionVe
 - METH (2026-11-27): `app/…/playback/AiSing.kt` (AI Sing voice maps, fed by `PlaybackService.onMediaItemTransition`), AI engine in `playback/audio/VocalProcessor.kt`; `app/…/dj/LivingMixes.kt` (daily rebuild of saved Mixes, started from `MainViewModel` init).
 - METH (2026-11-27): `app/…/dj/YouTubeMix.kt` builds and saves YouTube Music radio-builder mixes; `app/…/ui/ExtensionExploreStore.kt` keeps Spotify's Explore on the phone.
 
-- `app/.../playback/UserTransitions.kt` — Edit AutoMix: the listener's transition per song pair; applied in `CrossfadeController.considerSmartTransition`.
+- `app/.../playback/UserTransitions.kt` — Edit AutoMix: the listener's transition per song pair (curves, effects, DJ presets); applied in `CrossfadeController.considerSmartTransition`.
+- `app/.../playback/TransitionFx.kt` — the six Mix It effects, inside each sink's `TransitionFilterProcessor`.
+- `app/.../ui/automix/AutoMixPages.kt` — AutoMix page (coming mixes) and Transition editor, opened from the player menu.
+- `app/.../playback/PlayerConnection.kt` `UpNext` — the queue for screens not handed the player state.
+- `app/.../ui/screens/SettingsParts.kt` `MeterSlider` — the one slider of every Settings page.
 - `app/.../extension/LocalSpotifyMatch.kt` — a local file's Spotify song picked by hand; read by `ListenMirror`, `CanvasRepository`, the lyrics lookup.

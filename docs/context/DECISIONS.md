@@ -201,3 +201,17 @@ song was looked up on Spotify and swapped in, so YouTube Music playlists turned 
 by one ("upgrading"). Now the pick changes only the song playing now and is never saved; a saved old
 pick is cleared at start-up. YouTube songs play from YouTube, Spotify songs from Spotify (D38). The
 look-ahead swap (`keepPlayingFromExtension`, `lookAheadOnExtension`) was removed.
+
+## D43 · AutoMix is one place; the listener's transition rides AutoMix's own engine (2026-12-03)
+
+The player menu has one AutoMix row: the coming mixes, each opening the Transition editor. A saved
+transition (`UserTransitions`, per pair) replaces AutoMix's plan: its fade curves override every
+style's faders, its filter/echo/bass swap use AutoMix's own filters, and the six new effects run in
+`TransitionFx` inside each sink's transition processor (idle, untouched, unless a mix asks). No
+second mixer and no second overview page.
+
+## D44 · One Discord card (2026-12-03)
+
+When Spotify hears the song (Send listens) and the Discord account shows Spotify as its status,
+Discord already shows a Spotify card, so METH clears its own (`DiscordRPC.spotifyCardShows`, asked
+every 30 minutes). Otherwise METH's card shows as before.

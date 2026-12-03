@@ -20,7 +20,8 @@ of each list. Each item says where it lives in the app.
 
 ## Next
 - **Spicy Lyrics:** no public API; the owner asks them for a key, then add it as a lyrics source.
-- **Edit AutoMix, part 2:** waveforms, beat snap, voice and bass levels (Mochy's Mix It).
+- **Transition editor, next:** lyric lines near the exit point; waveforms for later mixes, not only the next one; voice/bass levels need stems.
+- **Phone test of meth-fixes-7:** new player menu, AutoMix page and editor (all ten presets), meter slider, New page, one Discord card.
 - To discuss: Spotify-only listeners (no YouTube Music sign-in) get the Spotify Home by default? Remove or allow closing the Home sign-in banner for them.
 
 - **Owner's next list (from the METH Discord, 2026-11-29):**
@@ -98,6 +99,8 @@ of each list. Each item says where it lives in the app.
 - **Send listens to Spotify** (history), a switch in Sources, off by default; YouTube Music history always on. **On hold (2026-11-25):** the owner will decide with the other developer. Options: Myspoti hidden Web Player (real plays + same queue, costs data/battery) or a play report (cheap, unproven).
 
 ## Done
+
+- **2026-12-03 batch 2 (APK meth-fixes-7):** player menu by use with one icon each, AutoMix page + Transition editor with DJ presets and six new effects (D43), meter slider on every Settings page, New page restyled without the duplicate Collaborative row, one Discord card when Spotify shows the song (D44), song story for every Spotify row, shuffle/repeat on again.
 
 - **2026-12-03 batch (APK meth-fixes-6):** skull app icons, no ring on the Home profile, grey Spotify songs fixed (D42), Show on player page, song story for Spotify songs, Match on Spotify for local files, shuffle and repeat on the player, Edit AutoMix (first version), YouTube lists stay on YouTube (D41). Phone test left.
 

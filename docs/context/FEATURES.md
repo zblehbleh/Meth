@@ -222,3 +222,8 @@ issue #331 text in `archive/USER_REQUESTS.md` (Nov 24) and `HISTORY.md`.
 - Player menu: Show on player (the player's switches), Edit transition (Edit AutoMix per song pair).
 - Player: shuffle and repeat beside the skip buttons (switch in Settings and Show on player).
 - Local files: Match on Spotify (hold menu) for listens, Canvas and lyrics.
+- Player menu by use: Save, Download, Story, Share on top; one icon per row.
+- AutoMix page (coming mixes) and Transition editor: fade curves, length, entry point, Fx per side, ten DJ presets (reverb, backspin, tape stop, loop roll, lo-fi, 3D orbit among them), Hear it.
+- Settings sliders: a meter that follows the finger and snaps per level, every level named.
+- New page: plain icons; Collaborate lives in Playlist.
+- Discord: one card when Spotify already shows the song.

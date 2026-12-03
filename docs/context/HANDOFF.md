@@ -6,6 +6,20 @@ Read the top 3 entries when you start.
 
 ---
 
+## 2026-12-03 · Claude Opus 5.5 · Player menu order, AutoMix page + Transition editor, meter slider, New page, Discord one card (APK meth-fixes-7)
+
+- Mock first: `docs/design/meth-menu-automix-mock.html` (owner said OK, "sliders more creative", "do everything").
+- Commits acd95852 (AutoMix page, Transition editor, six effects, player menu), ba851b71 (New page, meter slider), and the Discord / song story / shuffle commit after it.
+- Player menu (`SongActionsMenu`, player branch): tiles Save, Download, Story, Share; then Liked, artist, album, radio; Player (sleep timer, speed & pitch, equalizer, AutoMix, lyrics timing, Sing, Show on player); Queue; More; Don't play last. One icon per row. The Download tile never deletes; Delete stays a row in More.
+- AutoMix: `ui/automix/AutoMixPages.kt`. The menu's AutoMix row opens the coming mixes (queue from `UpNext`, published by `rememberPlayerState`); a mix opens the Transition editor (decks with the preview's waveforms for the next pair, draggable fade curves, length edge, overview bars, Fx per side, DJ presets, Hear it, Reset, Save). "Automix overview" is now "Watch the next mix" on that page.
+- Engine (D43): `TransitionPlan` carries the listener's curves and effects (`userOutFrom…`, `outFx`, `inFx`); `CrossfadeController.mixRise/mixFall` follow the curves; `rideUserFx` drives `TransitionFx` (reverb, lo-fi, 3D orbit, tape stop, backspin, loop roll) in each sink's `TransitionFilterProcessor` (Float32 route only).
+- Meter slider (`SettingsParts.MeterSlider`): every StepSlider/SliderRow and Discord's spin speed. The old dot slider's gesture restarted on each pick, so a drag stopped after one step.
+- New page: plain icons in soft circles; the "Collaborative playlist" row is gone (the Collaborate switch in Playlist does it).
+- Discord (D44): when Send listens makes Spotify hear the song and the account shows Spotify on its profile, METH clears its own card.
+- Song story: any Spotify row without a YouTube id (direct, `sp:`, `sp-miss:`) is asked about with its YouTube copy.
+- Shuffle/repeat switch key renamed (`meth_show_shuffle_repeat_v2`), so it is on again for everyone.
+- Not tested on the phone (not connected). Not done: lyric lines in the editor; Mochy's voice/bass/instrument levels (METH has no stems); waveforms only for the next mix. Extension not changed.
+
 ## 2026-12-03 · Claude Opus 5.5 · Icons, grey Spotify songs, player menu, local match, shuffle/repeat, Edit AutoMix (APK meth-fixes-6)
 
 - Commits 43c4eb36 (skull app icons; blue is Default; Glass/Neon aliases kept hidden and moved by `AppIcon.migrate`, so nobody loses the launcher icon), a709e3c2 (profile alone has no glass circle), eab4dd08 (grey Spotify songs), the Show on player page, 64304dec (song story for Spotify songs), 867fb665 (Match on Spotify for local files), f7cd0da2 (shuffle and repeat beside the skip buttons), Edit AutoMix.
