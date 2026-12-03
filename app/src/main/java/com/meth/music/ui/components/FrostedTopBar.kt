@@ -31,6 +31,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.layout.layoutId
 import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.material.icons.Icons
 import com.meth.music.ui.icons.SfIcons
@@ -410,9 +413,13 @@ private fun ArtworkPageActions(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
+    // METH: the profile on its own is drawn bare, with no glass circle around it (the owner
+    // found it read as a big ring); the pill comes back once another action joins it.
+    var profileAlone by remember { mutableStateOf(true) }
     ActionsRow(
+        onProfileAlone = { profileAlone = it },
         modifier = modifier
-            .then(artworkPageSurface(shape = CircleShape, hazeState = hazeState))
+            .then(if (profileAlone) Modifier else artworkPageSurface(shape = CircleShape, hazeState = hazeState))
             // Keep the right edge fixed while a new action opens room to its
             // left. The surface itself therefore grows instead of jumping to
             // its new width in a single frame.
@@ -445,9 +452,11 @@ private fun ArtworkPageActions(
  * jumping by a gap's width the frame it appears.
  */
 @Composable
-private fun ActionsRow(modifier: Modifier, content: @Composable () -> Unit) {
+private fun ActionsRow(modifier: Modifier, onProfileAlone: (Boolean) -> Unit = {}, content: @Composable () -> Unit) {
     Layout(content = content, modifier = modifier) { measurables, constraints ->
         val placeables = measurables.map { it.measure(constraints.copy(minWidth = 0, minHeight = 0)) }
+        val shown = measurables.indices.filter { placeables[it].width > 0 }
+        onProfileAlone(shown.size == 1 && measurables[shown[0]].layoutId == PROFILE_ACTION_ID)
         val target = TOP_CONTROL_SIZE.roundToPx()
         val gap = ACTION_GAP.toPx()
         val gaps = placeables.mapIndexed { index, placeable ->
@@ -564,6 +573,7 @@ fun TopBarAccountButton(
     IconButton(
         onClick = onClick,
         modifier = modifier
+            .layoutId(PROFILE_ACTION_ID)
             .graphicsLayer { translationY = translation.value }
             .pointerInput(onSwipeProfile) {
                 if (onSwipeProfile == null) return@pointerInput
@@ -592,21 +602,13 @@ fun TopBarAccountButton(
                     .clip(CircleShape),
             )
         } else {
-            Box(
-                modifier = Modifier
-                    .size(AVATAR_SIZE)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.surfaceVariant)
-                    .thumbnailBorder(CircleShape),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    Icons.Rounded.Person,
-                    contentDescription = stringResource(R.string.switch_account),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(18.dp),
-                )
-            }
+            // METH: a plain person icon, no filled circle or ring behind it.
+            Icon(
+                SfIcons.AccountPlaceholder,
+                contentDescription = stringResource(R.string.switch_account),
+                tint = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.size(AVATAR_SIZE),
+            )
         }
     }
 }
@@ -712,4 +714,7 @@ private val PUCK_OVERSHOOT = 20.dp
  * Smaller than an icon's 24dp box: a filled circle carries more weight than a
  * glyph does, and at 24 it sat heavier in the bar than the wordmark opposite it.
  */
-private val AVATAR_SIZE = 28.dp
+private val AVATAR_SIZE = 30.dp
+
+/** METH: marks the profile in the actions row, so it can be drawn without the pill when alone. */
+private const val PROFILE_ACTION_ID = "meth_profile"
