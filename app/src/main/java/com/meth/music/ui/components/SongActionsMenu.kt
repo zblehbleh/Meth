@@ -172,6 +172,7 @@ fun SongActionsMenu(
 ) {
     var showingSongInfo by remember(song.videoId) { mutableStateOf(false) }
     var pickingSleepTimer by remember { mutableStateOf(false) }
+    var pickingShowOnPlayer by remember { mutableStateOf(false) }
     // A menu has no pages to swap, so Song Info opens as a dialog.
     if (showingSongInfo) SongInfoDialog(song) { showingSongInfo = false }
     val palette = neutralMenuPalette()
@@ -312,6 +313,10 @@ fun SongActionsMenu(
             SleepTimerPage(onBack = { pickingSleepTimer = false })
             return@Column
         }
+        if (pickingShowOnPlayer) {
+            ShowOnPlayerPage(onBack = { pickingShowOnPlayer = false })
+            return@Column
+        }
         val close = onCloseMenu ?: {}
         MethItemHeader(
             artwork = song.artworkAt(ROW_ART_PX),
@@ -385,6 +390,8 @@ fun SongActionsMenu(
             onSaveQueueAsPlaylist?.let { ActionRow(SfIcons.AddToPlaylist, stringResource(R.string.meth_save_queue), accent = palette.accent, onClick = it) }
             onAutomixOverview?.let { ActionRow(SfIcons.GraphicEq, stringResource(R.string.automix_overview), accent = palette.accent, onClick = it) }
             onLyricsOffset?.let { ActionRow(SfIcons.Sliders, stringResource(R.string.meth_lyrics_timing), accent = palette.accent, onClick = it) }
+            // METH: the player's on/off switches (the same ones as in Settings), one tap away.
+            ActionRow(SfIcons.Tune, stringResource(R.string.meth_show_on_player), accent = palette.accent) { pickingShowOnPlayer = true }
         }
 
         // Play and keep.
@@ -547,6 +554,38 @@ private fun SleepTimerPage(onBack: () -> Unit) {
         if (chosen != null || afterTrack) {
             MethRow(SfIcons.Close, stringResource(R.string.turn_off_timer), red = true, onClick = { SleepTimer.cancel(); onBack() })
         }
+    }
+}
+
+/**
+ * METH: what the player shows, switched on and off right here. Each row is the very setting
+ * Settings shows (AppSettings), not a copy: a change here is a change there.
+ */
+@Composable
+private fun ShowOnPlayerPage(onBack: () -> Unit) {
+    MethItemHeader(artwork = null, title = stringResource(R.string.meth_show_on_player), subtitle = null, onClose = onBack)
+    @Composable
+    fun row(icon: androidx.compose.ui.graphics.vector.ImageVector, label: Int, state: kotlinx.coroutines.flow.StateFlow<Boolean>, set: (Boolean) -> Unit, inverted: Boolean = false) {
+        val raw by state.collectAsStateWithLifecycle()
+        val on = raw != inverted
+        MethRow(icon, stringResource(label), onClick = { set((!on) != inverted) }) {
+            IosSwitch(checked = on, onCheckedChange = { set(it != inverted) })
+        }
+    }
+    MethGroup {
+        row(SfIcons.Sparkles, R.string.show_best_part, AppSettings.showBestPart, AppSettings::setShowBestPart)
+        row(SfIcons.Quote, R.string.meth_show_comments, AppSettings.showComments, AppSettings::setShowComments)
+        row(SfIcons.Info, R.string.meth_set_story_button, AppSettings.showStoryButton, AppSettings::setShowStoryButton)
+        row(SfIcons.TextAlign, R.string.meth_show_lyrics_line, AppSettings.hideLyricsPreview, AppSettings::setHideLyricsPreview, inverted = true)
+    }
+    MethGroup {
+        row(SfIcons.Waveform, R.string.meth_set_quality_label, AppSettings.showQualityLabel, AppSettings::setShowQualityLabel)
+        row(SfIcons.VolumeUp, R.string.meth_show_volume_bar, AppSettings.hideVolumeBar, AppSettings::setHideVolumeBar, inverted = true)
+        row(SfIcons.SpeakerWave, R.string.meth_set_output_caption, AppSettings.showOutputCaption, AppSettings::setShowOutputCaption)
+        row(SfIcons.GraphicEq, R.string.show_nerd_stats, AppSettings.showNerdStats, AppSettings::setShowNerdStats)
+    }
+    MethGroup {
+        row(SfIcons.Brightness, R.string.meth_set_keep_screen_on, AppSettings.keepPlayerScreenOn, AppSettings::setKeepPlayerScreenOn)
     }
 }
 

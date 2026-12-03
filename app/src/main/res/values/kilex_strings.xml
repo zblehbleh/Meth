@@ -829,4 +829,7 @@
     <string name="meth_icon_pixel">Pixel</string>
     <string name="meth_icon_bricks">Bricks</string>
     <string name="meth_icon_liquid">Liquid</string>
+    <string name="meth_show_on_player">Show on player</string>
+    <string name="meth_show_lyrics_line">Lyrics line</string>
+    <string name="meth_show_volume_bar">Volume bar</string>
 </resources>
