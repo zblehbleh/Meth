@@ -48,6 +48,8 @@ It is built on, and contains code from:
 - The Discord card settings, picture hosting, rotating artwork and GIF encoder
   (`data/discord/PresenceSettings.kt`, `PresencePictures.kt`, `GifEncoder.kt`, `ui/screens/DiscordCustomize.kt`)
   are adapted from Mochy Music's Discord integration.
+- Edit AutoMix (`playback/UserTransitions.kt`, the Edit transition page) follows Mochy Music's
+  Mix It idea: a transition saved per pair of songs (song 1's exit, length, song 2's entry, effect).
 
 ## Open-Unmix
 - https://github.com/sigsep/open-unmix-pytorch

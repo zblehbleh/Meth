@@ -838,4 +838,16 @@
     <string name="meth_match_none">Nothing found. Try other words.</string>
     <string name="meth_set_shuffle_repeat">Shuffle and repeat on player</string>
     <string name="meth_set_shuffle_repeat_sub">Beside the skip buttons, so they are easy to find. They stay under the queue too.</string>
+    <string name="meth_edit_transition">Edit transition</string>
+    <string name="meth_edit_transition_needs_automix">Turn on AutoMix and play a list. Then you can shape the change from this song into the next one.</string>
+    <string name="meth_edit_transition_note">Saved for these two songs. Whenever they play one after the other, AutoMix uses your transition.</string>
+    <string name="meth_effect_fade">Fade</string>
+    <string name="meth_effect_filter">Filter</string>
+    <string name="meth_effect_echo">Echo</string>
+    <string name="meth_effect_cut">Cut</string>
+    <string name="meth_transition_out">This song starts to leave at</string>
+    <string name="meth_transition_length">Mix length</string>
+    <string name="meth_transition_in">Next song comes in at</string>
+    <string name="meth_transition_save">Save transition</string>
+    <string name="meth_transition_reset">Use AutoMix\'s own</string>
 </resources>

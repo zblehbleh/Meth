@@ -1177,7 +1177,7 @@ class CrossfadeController(
         // The DJ planner is Automix now; there is no separate mode switch.
         val advanced = true
 
-        val plan = planTransition(
+        val automixPlan = planTransition(
             analysis = currentAnalysis,
             nextAnalysis = nextAnalysis,
             currentTrack = currentItem.toTransitionInfo(duration),
@@ -1187,6 +1187,28 @@ class CrossfadeController(
             fadeSeconds = fallbackSeconds,
             mode = CrossfadeMode.SMART,
             advanced = advanced,
+        )
+        // METH: Edit AutoMix. The pair and AutoMix's own plan go to the editor; a transition the
+        // listener saved for this pair replaces the plan (and skips the loop mix below).
+        UserTransitions.planning(
+            UserTransitions.NextPair(
+                fromId = currentItem.mediaId,
+                toId = nextItem.mediaId,
+                fromTitle = currentItem.mediaMetadata.title?.toString().orEmpty(),
+                toTitle = nextItem.mediaMetadata.title?.toString().orEmpty(),
+                fromDurationMs = duration,
+                toDurationMs = nextDuration,
+                planned = UserTransitions.Transition(
+                    outStartMs = (automixPlan.transitionStart * 1000).roundToLong(),
+                    lengthMs = automixPlan.fadeMs.coerceIn(UserTransitions.MIN_LENGTH_MS, UserTransitions.MAX_LENGTH_MS),
+                    inStartMs = (automixPlan.incomingCueTime * 1000).roundToLong(),
+                ),
+            ),
+        )
+        val userTransition = UserTransitions.get(currentItem.mediaId, nextItem.mediaId) != null
+        val plan = UserTransitions.applyTo(
+            automixPlan, currentItem.mediaId, nextItem.mediaId,
+            duration / 1000.0, nextDuration / 1000.0, player.currentPosition / 1000.0,
         )
         // One line per distinct verdict rather than one per 250ms tick, so the
         // log says what the planner decided for this pair without burying it.
@@ -1210,7 +1232,7 @@ class CrossfadeController(
         publishMixPreview(currentItem, nextItem, duration, nextDuration, currentAnalysis, nextAnalysis, analysisState, plan, advanced)
 
         // The loop mix first: a pair it can do never reaches the blend below.
-        val loop = loopPlanFor(
+        val loop = if (userTransition) null else loopPlanFor(
             player, currentItem, nextItem, currentAnalysis, nextAnalysis, duration, nextDuration, analysisState,
         )
         if (loop != null && nextStreamReady(nextItem)) {

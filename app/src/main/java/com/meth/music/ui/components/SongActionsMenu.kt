@@ -174,6 +174,7 @@ fun SongActionsMenu(
     var pickingSleepTimer by remember { mutableStateOf(false) }
     var pickingShowOnPlayer by remember { mutableStateOf(false) }
     var pickingSpotifyMatch by remember { mutableStateOf(false) }
+    var editingTransition by remember { mutableStateOf(false) }
     // A menu has no pages to swap, so Song Info opens as a dialog.
     if (showingSongInfo) SongInfoDialog(song) { showingSongInfo = false }
     val palette = neutralMenuPalette()
@@ -318,6 +319,10 @@ fun SongActionsMenu(
             ShowOnPlayerPage(onBack = { pickingShowOnPlayer = false })
             return@Column
         }
+        if (editingTransition) {
+            TransitionEditPage(onBack = { editingTransition = false })
+            return@Column
+        }
         if (pickingSpotifyMatch) {
             SpotifyMatchPage(song, onBack = { pickingSpotifyMatch = false })
             return@Column
@@ -395,6 +400,8 @@ fun SongActionsMenu(
             onSaveQueueAsPlaylist?.let { ActionRow(SfIcons.AddToPlaylist, stringResource(R.string.meth_save_queue), accent = palette.accent, onClick = it) }
             onAutomixOverview?.let { ActionRow(SfIcons.GraphicEq, stringResource(R.string.automix_overview), accent = palette.accent, onClick = it) }
             onLyricsOffset?.let { ActionRow(SfIcons.Sliders, stringResource(R.string.meth_lyrics_timing), accent = palette.accent, onClick = it) }
+            // METH: Edit AutoMix: the change from this song into the next one, by hand.
+            ActionRow(SfIcons.Waveform, stringResource(R.string.meth_edit_transition), accent = palette.accent) { editingTransition = true }
             // METH: the player's on/off switches (the same ones as in Settings), one tap away.
             ActionRow(SfIcons.Tune, stringResource(R.string.meth_show_on_player), accent = palette.accent) { pickingShowOnPlayer = true }
         }
@@ -566,6 +573,89 @@ private fun SleepTimerPage(onBack: () -> Unit) {
             MethRow(SfIcons.Close, stringResource(R.string.turn_off_timer), red = true, onClick = { SleepTimer.cancel(); onBack() })
         }
     }
+}
+
+/**
+ * METH: Edit AutoMix for the change from the song playing into the next one
+ * ([com.meth.music.playback.UserTransitions]): where song 1 starts to leave, how long the mix
+ * lasts, where song 2 comes in, and the effect. Opens on AutoMix's own plan (or the saved edit);
+ * Save keeps it for this pair of songs, Use AutoMix's own drops it.
+ */
+@Composable
+private fun TransitionEditPage(onBack: () -> Unit) {
+    val transitions = com.meth.music.playback.UserTransitions
+    val pair by transitions.next.collectAsStateWithLifecycle()
+    val saved by transitions.saved.collectAsStateWithLifecycle()
+    val automix by AppSettings.smartFadeEnabled.collectAsStateWithLifecycle()
+    MethItemHeader(
+        artwork = null,
+        title = stringResource(R.string.meth_edit_transition),
+        subtitle = pair?.let { "${it.fromTitle} → ${it.toTitle}" },
+        onClose = onBack,
+    )
+    val p = pair
+    if (!automix || p == null) {
+        MethNote(stringResource(R.string.meth_edit_transition_needs_automix))
+        return
+    }
+    val mine = saved["${p.fromId}>${p.toId}"]
+    val start = mine ?: p.planned
+    var outStart by remember(p.fromId, p.toId) { mutableStateOf(start.outStartMs.toFloat()) }
+    var length by remember(p.fromId, p.toId) { mutableStateOf(start.lengthMs.toFloat()) }
+    var inStart by remember(p.fromId, p.toId) { mutableStateOf(start.inStartMs.toFloat()) }
+    var effect by remember(p.fromId, p.toId) { mutableStateOf(start.effectKind) }
+    fun clock(ms: Float): String = (ms / 1000f).let { s -> "%d:%04.1f".format((s / 60).toInt(), s % 60) }
+
+    MethTiles {
+        listOf(
+            com.meth.music.playback.UserTransitions.Effect.FADE to R.string.meth_effect_fade,
+            com.meth.music.playback.UserTransitions.Effect.FILTER to R.string.meth_effect_filter,
+            com.meth.music.playback.UserTransitions.Effect.ECHO to R.string.meth_effect_echo,
+            com.meth.music.playback.UserTransitions.Effect.CUT to R.string.meth_effect_cut,
+        ).forEach { (kind, label) ->
+            MethTile(SfIcons.Waveform, stringResource(label), on = effect == kind, onClick = { effect = kind })
+        }
+    }
+    @Composable
+    fun slider(label: Int, value: Float, max: Float, min: Float = 0f, enabled: Boolean = true, onChange: (Float) -> Unit) {
+        MethGroup {
+            MethRow(null, stringResource(label), onClick = null, value = clock(value), enabled = enabled)
+            androidx.compose.material3.Slider(
+                value = value.coerceIn(min, max.coerceAtLeast(min + 1f)),
+                onValueChange = onChange,
+                valueRange = min..max.coerceAtLeast(min + 1f),
+                enabled = enabled,
+                modifier = Modifier.padding(horizontal = 16.dp),
+            )
+        }
+    }
+    val cut = effect == com.meth.music.playback.UserTransitions.Effect.CUT
+    slider(R.string.meth_transition_out, outStart, (p.fromDurationMs - length).toFloat().coerceAtLeast(0f)) { outStart = it }
+    slider(
+        R.string.meth_transition_length, length,
+        com.meth.music.playback.UserTransitions.MAX_LENGTH_MS.toFloat(),
+        min = com.meth.music.playback.UserTransitions.MIN_LENGTH_MS.toFloat(), enabled = !cut,
+    ) { length = it }
+    slider(R.string.meth_transition_in, inStart, (p.toDurationMs - 1_000).toFloat().coerceIn(0f, 120_000f)) { inStart = it }
+    MethGroup {
+        MethRow(SfIcons.Check, stringResource(R.string.meth_transition_save), onClick = {
+            transitions.set(
+                p.fromId, p.toId,
+                com.meth.music.playback.UserTransitions.Transition(
+                    outStartMs = outStart.toLong(),
+                    lengthMs = length.toLong(),
+                    inStartMs = inStart.toLong(),
+                    effect = effect.name,
+                ),
+            )
+            onBack()
+        })
+        if (mine != null) MethRow(SfIcons.Revert, stringResource(R.string.meth_transition_reset), red = true, onClick = {
+            transitions.set(p.fromId, p.toId, null)
+            onBack()
+        })
+    }
+    MethNote(stringResource(R.string.meth_edit_transition_note))
 }
 
 /** METH: the connected extension that can search its service (Spotify), if any. */
