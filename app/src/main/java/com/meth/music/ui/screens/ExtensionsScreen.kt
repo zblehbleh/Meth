@@ -196,8 +196,15 @@ private fun SendListensRows(extension: InstalledExtension) {
     SettingsRow(
         icon = SfIcons.Radio,
         title = stringResource(R.string.meth_send_listens, extension.name),
+        // METH: the line says plainly what the switch does now. While on, a song-by-song status
+        // shows once there is one; the extension's resting words ("Off", "Paused", "Playing
+        // from Spotify") never show while on, so the line can't read as off when it's on.
         // A status that reads like a web address (an older extension's) is never shown.
-        subtitle = status?.takeIf { on && "://" !in it && "http" !in it && ".com" !in it } ?: stringResource(R.string.meth_send_listens_subtitle, extension.name),
+        subtitle = if (!on) {
+            stringResource(R.string.meth_send_listens_subtitle, extension.name)
+        } else {
+            status?.takeIf { sendStatusShown(it) } ?: stringResource(R.string.meth_send_listens_on, extension.name)
+        },
         onClick = { com.meth.music.data.settings.AppSettings.setSendListens(!on) },
         trailing = {
             com.meth.music.ui.components.IosSwitch(
@@ -314,4 +321,11 @@ private fun AddExtensionCard(adding: Boolean, onClick: () -> Unit) {
             )
         }
     }
+}
+
+/** METH: whether the extension's listen status is worth showing under the switch while it is on. */
+private fun sendStatusShown(status: String): Boolean {
+    val plain = status.trim()
+    if (plain.isEmpty() || "://" in plain || "http" in plain || ".com" in plain) return false
+    return plain !in setOf("Off", "Paused", "Playing from Spotify")
 }
