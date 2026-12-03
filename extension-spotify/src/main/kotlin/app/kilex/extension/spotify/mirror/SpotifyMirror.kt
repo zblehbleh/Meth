@@ -3,6 +3,7 @@ package app.kilex.extension.spotify.mirror
 import app.kilex.extension.spotify.SpotifyGql
 import app.kilex.extension.spotify.SpotifyRows
 import com.meth.music.data.TrackLog
+import com.meth.music.extension.ExtSong
 import com.meth.music.extension.ListenState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -341,11 +342,13 @@ internal object SpotifyMirror {
         }.getOrNull() ?: return null
         val title = plain(state.title)
         val artist = plain(state.artist.substringBefore(',').substringBefore('&'))
-        val match = found.firstOrNull { s ->
-            plain(s.title).let { it == title || it.startsWith("$title ") } &&
-                plain(s.artist).contains(artist) &&
-                (state.durationMs <= 0 || s.durationMs <= 0 || kotlin.math.abs(s.durationMs - state.durationMs) <= 3_000)
-        }?.id
+        fun sameLength(s: ExtSong) = state.durationMs <= 0 || s.durationMs <= 0 || kotlin.math.abs(s.durationMs - state.durationMs) <= 3_000
+        fun sameTitle(s: ExtSong) = title.isNotEmpty() && plain(s.title).let { it == title || it.startsWith("$title ") }
+        val match = found.firstOrNull { s -> sameTitle(s) && plain(s.artist).contains(artist) && sameLength(s) }?.id
+            // METH: the artist spelled another way (Kessoku Band, 結束バンド): the title alone, at the same length.
+            ?: (if (state.durationMs > 0) runCatching {
+                SpotifyGql.search.tracks(state.title, 0, 8).items.map(SpotifyRows::song)
+            }.getOrNull().orEmpty().firstOrNull { s -> sameTitle(s) && s.durationMs > 0 && sameLength(s) }?.id else null)
         synchronized(matches) { matches[state.key] = match.orEmpty() }
         return match
     }
@@ -353,7 +356,7 @@ internal object SpotifyMirror {
     private fun plain(text: String) = Normalizer.normalize(text.lowercase(), Normalizer.Form.NFD)
         .replace(Regex("\\p{M}"), "")
         .replace(Regex("\\s*[(\\[].*?[)\\]]"), "")
-        .replace(Regex("[^a-z0-9 ]"), " ")
+        .replace(Regex("[^\\p{L}\\p{N} ]"), " ")
         .replace(Regex("\\s+"), " ")
         .trim()
 

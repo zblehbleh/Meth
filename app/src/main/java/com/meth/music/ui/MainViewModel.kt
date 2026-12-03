@@ -970,8 +970,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 lyricsFor = null
                 return@launch
             }
+            // METH: a local file matched on Spotify by hand is looked up under Spotify's names.
+            val named = com.meth.music.extension.LocalSpotifyMatch.pickFor(videoId, localUri)
             val found = LyricsRepository.lyrics(
-                videoId, title, artist, durationMs, album, sources,
+                videoId, named?.title ?: title, named?.artist ?: artist, durationMs, named?.album ?: album, sources,
                 AppSettings.lyricsSourceOrder.value, AppSettings.prioritizeSyllableSync.value,
                 onSourceStarted = { source -> providerStarted(generation, source) },
                 onSourceResult = { source, result ->

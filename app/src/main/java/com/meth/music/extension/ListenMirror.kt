@@ -59,7 +59,9 @@ object ListenMirror {
             ListenState(
                 key = it.videoId,
                 serviceId = com.meth.music.data.sources.ExtensionPlayback.markedTrack(it.videoId)
-                    ?: it.externalId?.takeIf { _ -> it.origin == Provider.EXTENSION },
+                    ?: it.externalId?.takeIf { _ -> it.origin == Provider.EXTENSION }
+                    // METH: a local file's Spotify song, picked by hand (no search then).
+                    ?: LocalSpotifyMatch.pickFor(it)?.id,
                 title = it.title,
                 artist = it.artist,
                 durationMs = player.duration.takeIf { d -> d > 0 } ?: 0L,

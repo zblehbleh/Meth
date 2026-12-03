@@ -74,6 +74,7 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory, Configu
         com.meth.music.ui.AndroidAppUiHost.context = this
         // METH: a phone on a retired Glass/Neon icon moves to the default skull (off the main thread).
         Thread { runCatching { AppIcon.migrate(this) } }.start()
+        com.meth.music.extension.LocalSpotifyMatch.init(this)
         com.meth.music.ui.AppUi.install(com.meth.music.ui.AndroidAppUiHost)
         // The shared data layer (lyrics, the YouTube Music client) logs to
         // logcat on debug builds only, as the app's own DebugLog always has.

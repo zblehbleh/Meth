@@ -173,6 +173,7 @@ fun SongActionsMenu(
     var showingSongInfo by remember(song.videoId) { mutableStateOf(false) }
     var pickingSleepTimer by remember { mutableStateOf(false) }
     var pickingShowOnPlayer by remember { mutableStateOf(false) }
+    var pickingSpotifyMatch by remember { mutableStateOf(false) }
     // A menu has no pages to swap, so Song Info opens as a dialog.
     if (showingSongInfo) SongInfoDialog(song) { showingSongInfo = false }
     val palette = neutralMenuPalette()
@@ -317,6 +318,10 @@ fun SongActionsMenu(
             ShowOnPlayerPage(onBack = { pickingShowOnPlayer = false })
             return@Column
         }
+        if (pickingSpotifyMatch) {
+            SpotifyMatchPage(song, onBack = { pickingSpotifyMatch = false })
+            return@Column
+        }
         val close = onCloseMenu ?: {}
         MethItemHeader(
             artwork = song.artworkAt(ROW_ART_PX),
@@ -427,6 +432,12 @@ fun SongActionsMenu(
             artistRow()
             onOpenStory?.let { ActionRow(SfIcons.Quote, stringResource(R.string.meth_song_story), accent = palette.accent, onClick = it) }
             ActionRow(SfIcons.Info, stringResource(R.string.song_info), accent = palette.accent) { showingSongInfo = true }
+            // METH: a local file whose tags differ from Spotify's: pick its Spotify song by hand.
+            if (com.meth.music.extension.LocalSpotifyMatch.isLocal(song) && spotifySearch() != null) {
+                val picks by com.meth.music.extension.LocalSpotifyMatch.picks.collectAsStateWithLifecycle()
+                val pick = remember(picks, song) { com.meth.music.extension.LocalSpotifyMatch.pickFor(song) }
+                ActionRow(SfIcons.Link, stringResource(R.string.meth_match_on_spotify), accent = palette.accent, description = pick?.let { "${it.title} · ${it.artist}" }) { pickingSpotifyMatch = true }
+            }
             if (player) shareAction?.let { ActionRow(SfIcons.Share, stringResource(R.string.share), accent = palette.accent, onClick = it) }
         }
 
@@ -553,6 +564,73 @@ private fun SleepTimerPage(onBack: () -> Unit) {
         }
         if (chosen != null || afterTrack) {
             MethRow(SfIcons.Close, stringResource(R.string.turn_off_timer), red = true, onClick = { SleepTimer.cancel(); onBack() })
+        }
+    }
+}
+
+/** METH: the connected extension that can search its service (Spotify), if any. */
+private fun spotifySearch(): com.meth.music.extension.InstalledExtension? =
+    com.meth.music.extension.ExtensionHost.serving(com.meth.music.extension.ExtensionFeature.SEARCH).firstOrNull()
+
+/**
+ * METH: Match on Spotify, for a local file: Spotify's songs for a search (the file's title and
+ * artist to start), one tap saves the pick ([com.meth.music.extension.LocalSpotifyMatch]). Send
+ * listens, Canvas and lyrics use it from then on.
+ */
+@Composable
+private fun SpotifyMatchPage(song: Song, onBack: () -> Unit) {
+    val colors = methSheetColors()
+    var query by remember { mutableStateOf(listOf(song.title, song.artist).filter { it.isNotBlank() }.joinToString(" ")) }
+    var results by remember { mutableStateOf<List<com.meth.music.extension.ExtSong>?>(null) }
+    val picks by com.meth.music.extension.LocalSpotifyMatch.picks.collectAsStateWithLifecycle()
+    val current = remember(picks, song) { com.meth.music.extension.LocalSpotifyMatch.pickFor(song) }
+    androidx.compose.runtime.LaunchedEffect(query) {
+        results = null
+        kotlinx.coroutines.delay(350)
+        val extension = spotifySearch() ?: run { results = emptyList(); null } ?: return@LaunchedEffect
+        results = com.meth.music.extension.ExtensionCalls.searchOne(extension, query, com.meth.music.extension.SearchKind.SONGS)
+            ?.songs.orEmpty().take(12)
+    }
+    MethItemHeader(artwork = null, title = stringResource(R.string.meth_match_on_spotify), subtitle = song.title, onClose = onBack)
+    MethGroup {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(SfIcons.Search, null, tint = colors.sub, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(10.dp))
+            androidx.compose.foundation.text.BasicTextField(
+                value = query,
+                onValueChange = { query = it },
+                singleLine = true,
+                textStyle = MaterialTheme.typography.bodyLarge.copy(color = colors.label, fontSize = 16.sp),
+                cursorBrush = androidx.compose.ui.graphics.SolidColor(colors.label),
+                modifier = Modifier.weight(1f),
+            )
+        }
+    }
+    if (current != null) MethGroup {
+        MethRow(SfIcons.Close, stringResource(R.string.meth_match_clear), red = true, onClick = {
+            com.meth.music.extension.LocalSpotifyMatch.set(song, null)
+        }, description = "${current.title} · ${current.artist}")
+    }
+    val found = results
+    MethGroup {
+        when {
+            found == null -> MethRow(null, stringResource(R.string.meth_match_searching), onClick = null)
+            found.isEmpty() -> MethRow(null, stringResource(R.string.meth_match_none), onClick = null)
+            else -> found.forEach { hit ->
+                MethRow(
+                    icon = if (hit.id == current?.id) SfIcons.Check else SfIcons.MusicNote,
+                    label = hit.title,
+                    description = listOfNotNull(hit.artist, hit.album).joinToString(" · "),
+                    value = hit.durationMs.takeIf { it > 0 }?.let { "%d:%02d".format(it / 60000, it / 1000 % 60) },
+                    onClick = {
+                        com.meth.music.extension.LocalSpotifyMatch.set(
+                            song,
+                            com.meth.music.extension.LocalSpotifyMatch.Pick(hit.id, hit.title, hit.artist, hit.album),
+                        )
+                        onBack()
+                    },
+                )
+            }
         }
     }
 }

@@ -832,4 +832,8 @@
     <string name="meth_show_on_player">Show on player</string>
     <string name="meth_show_lyrics_line">Lyrics line</string>
     <string name="meth_show_volume_bar">Volume bar</string>
+    <string name="meth_match_on_spotify">Match on Spotify</string>
+    <string name="meth_match_clear">Remove this match</string>
+    <string name="meth_match_searching">Searching Spotify…</string>
+    <string name="meth_match_none">Nothing found. Try other words.</string>
 </resources>

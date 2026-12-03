@@ -73,7 +73,9 @@ object CanvasRepository {
      * lookup as streaming ones; network guards live in the caller
      * ([NowPlayingScreen], which checks [AppSettings.canvasOverCellular]).
      */
-    suspend fun canvasFor(song: Song): CanvasArtwork? {
+    suspend fun canvasFor(picked: Song): CanvasArtwork? {
+        // METH: a local file matched on Spotify by hand is looked up under Spotify's names.
+        val song = com.meth.music.extension.LocalSpotifyMatch.named(picked)
         // Only skip when there is no catalogue identity to search on.
         if (song.videoId.isBlank() && (song.localUri != null || song.localPath != null)) return null
 
