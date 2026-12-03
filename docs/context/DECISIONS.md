@@ -186,6 +186,14 @@ Replaces D38's Free path (Spotify starts the song first so its ads play). Like M
 song is handed to METH's player at once at 128 kbit/s, the file Spotify allows Free. No ads are played.
 The old Free path (`SpotifyMirror.freeAudio`) is only used when the file can't be found.
 
+## D42 · A Spotify row is a Spotify song whenever the extension is added (2026-12-03)
+
+Spotify rows play Spotify's audio when "Spotify songs play from Spotify" is on and an audio
+extension is added (`ExtensionPlayback.installed`), connected right now or not. They are never
+matched to YouTube Music because of a reconnect; a song waits up to 6 s for the extension
+(`ExtensionSource.stream`). Matching happens only where YouTube's copy is needed: Play from
+YouTube, downloads, the song story's Related, and copying a playlist into YouTube Music.
+
 ## D41 · "Play from" changes the song playing now only (2026-12-03)
 
 Replaces D38's sticky pick. Before, one tap on Spotify in Play from was saved, and every next YouTube

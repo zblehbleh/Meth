@@ -162,3 +162,6 @@ add an `ExtensionFeature` if screens need to know; bump `VERSION` + `extensionVe
 - App unit tests: `app/src/test/…` (for example `QueueBuilderTest`).
 - METH (2026-11-27): `app/…/playback/AiSing.kt` (AI Sing voice maps, fed by `PlaybackService.onMediaItemTransition`), AI engine in `playback/audio/VocalProcessor.kt`; `app/…/dj/LivingMixes.kt` (daily rebuild of saved Mixes, started from `MainViewModel` init).
 - METH (2026-11-27): `app/…/dj/YouTubeMix.kt` builds and saves YouTube Music radio-builder mixes; `app/…/ui/ExtensionExploreStore.kt` keeps Spotify's Explore on the phone.
+
+- `app/.../playback/UserTransitions.kt` — Edit AutoMix: the listener's transition per song pair; applied in `CrossfadeController.considerSmartTransition`.
+- `app/.../extension/LocalSpotifyMatch.kt` — a local file's Spotify song picked by hand; read by `ListenMirror`, `CanvasRepository`, the lyrics lookup.

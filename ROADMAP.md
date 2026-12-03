@@ -19,6 +19,8 @@ of each list. Each item says where it lives in the app.
 - **Spotify likes and playlists the Melo way** (docs/context/PLAN_MELO_WAY.md): instant, reliable, no refresh. Then no-match songs play from Spotify, not the Spotify app.
 
 ## Next
+- **Spicy Lyrics:** no public API; the owner asks them for a key, then add it as a lyrics source.
+- **Edit AutoMix, part 2:** waveforms, beat snap, voice and bass levels (Mochy's Mix It).
 - To discuss: Spotify-only listeners (no YouTube Music sign-in) get the Spotify Home by default? Remove or allow closing the Home sign-in banner for them.
 
 - **Owner's next list (from the METH Discord, 2026-11-29):**
@@ -96,6 +98,8 @@ of each list. Each item says where it lives in the app.
 - **Send listens to Spotify** (history), a switch in Sources, off by default; YouTube Music history always on. **On hold (2026-11-25):** the owner will decide with the other developer. Options: Myspoti hidden Web Player (real plays + same queue, costs data/battery) or a play report (cheap, unproven).
 
 ## Done
+
+- **2026-12-03 batch (APK meth-fixes-6):** skull app icons, no ring on the Home profile, grey Spotify songs fixed (D42), Show on player page, song story for Spotify songs, Match on Spotify for local files, shuffle and repeat on the player, Edit AutoMix (first version), YouTube lists stay on YouTube (D41). Phone test left.
 
 - **Where downloads go, Spotify liked songs, Library wording (2026-11-29):** Save downloads to (two tiles) with Move / Not now for older songs; liked songs from Both, YouTube Music or Spotify; Quick tiles can be turned off. Phone test left.
 - **Look page, Quick tiles, new Settings search (2026-11-28):** Speed and battery inside Look, Language row on the main page, four editable Quick tiles, search pill with recent/popular and lit matches. Phone test left.

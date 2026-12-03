@@ -216,3 +216,9 @@ issue #331 text in `archive/USER_REQUESTS.md` (Nov 24) and `HISTORY.md`.
 
 - Settings → Extensions → Send listens to Spotify (off by default), Only on Wi-Fi. A silent device called METH plays the same song on Spotify, so it counts in history, Wrapped and top artists. YouTube songs count when Spotify has the exact same song.
 - Downloads (2026-11-29): Save downloads to Inside METH or Music folder, with a Move / Not now card for older songs; Download liked songs from Both, YouTube Music or Spotify.
+
+## 2026-12-03 additions
+- App icons: blue skull (default) and seven skull choices (Settings → App icon).
+- Player menu: Show on player (the player's switches), Edit transition (Edit AutoMix per song pair).
+- Player: shuffle and repeat beside the skip buttons (switch in Settings and Show on player).
+- Local files: Match on Spotify (hold menu) for listens, Canvas and lyrics.

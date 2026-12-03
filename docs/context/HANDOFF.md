@@ -6,6 +6,16 @@ Read the top 3 entries when you start.
 
 ---
 
+## 2026-12-03 · Claude Opus 5.5 · Icons, grey Spotify songs, player menu, local match, shuffle/repeat, Edit AutoMix (APK meth-fixes-6)
+
+- Commits 43c4eb36 (skull app icons; blue is Default; Glass/Neon aliases kept hidden and moved by `AppIcon.migrate`, so nobody loses the launcher icon), a709e3c2 (profile alone has no glass circle), eab4dd08 (grey Spotify songs), the Show on player page, 64304dec (song story for Spotify songs), 867fb665 (Match on Spotify for local files), f7cd0da2 (shuffle and repeat beside the skip buttons), Edit AutoMix.
+- Grey songs: two causes. (1) Rows were made Spotify songs only when the extension was *connected* at that moment; a reconnect sent lists down YouTube matching (`ExtensionPlayback.installed`, D42). (2) Extension: Spotify answered relinked songs under the other id and `Resolver.lookup` dropped them (now taken; log says when Spotify has no copy).
+- Spotify playlist import into YouTube Music still matches: a YouTube Music playlist can only hold YouTube songs. Spotify playlists in Library are not matched.
+- Local files: `LocalSpotifyMatch` (pick per file) feeds Send listens (serviceId), Canvas and lyrics. Extension's automatic match keeps all scripts and tries the title alone at the same length.
+- Edit AutoMix: `UserTransitions` (per pair) replaces AutoMix's plan in `CrossfadeController.considerSmartTransition` and skips the loop mix. Page: player menu → Edit transition. Not done from Mochy's Mix It: waveforms, beat snap, voice/bass sliders.
+- Not done: Spicy Lyrics (no public API; owner to ask them for a key). No mock was made for shuffle/repeat (owner approved building it); it can be turned off.
+- Extension changed (relink, local match), still 0.0.2: give the new kxt.
+
 ## 2026-12-03 · Claude Opus 5.5 · YouTube Music playlists stay on YouTube (APK meth-fixes-5)
 
 - Owner: Spotify works, but a YouTube Music playlist started well then switched song by song to Spotify ("upgrading").
