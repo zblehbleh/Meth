@@ -51,7 +51,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.viewinterop.AndroidView
+import android.view.TextureView
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -412,7 +415,8 @@ private fun MediaPickerSheet(
             else searchMedia(query, SearchFilter.VIDEOS).take(14)
         }
     }
-    MethModalSheet(onDismissRequest = onDismiss) {
+    val preview = rememberSongPreview()
+    MethModalSheet(onDismissRequest = { preview.stop(); onDismiss() }) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp).padding(bottom = 16.dp)) {
             Text(
                 stringResource(if (what == Picking.AUDIO) R.string.meth_edit_select_audio else R.string.meth_edit_select_video),
@@ -423,22 +427,46 @@ private fun MediaPickerSheet(
                 stringResource(if (what == Picking.AUDIO) R.string.meth_edit_audio_sub else R.string.meth_edit_video_sub),
                 color = colors.sub, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(bottom = 14.dp),
             )
-            PillField(query, stringResource(R.string.search), onDone = { tick++ }) { query = it }
-            Spacer(Modifier.height(12.dp))
+            // The video preview shows here, above the list.
+            if (what == Picking.VIDEO && preview.playingId != null) {
+                Box(
+                    Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(20.dp)).background(Color.Black),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    AndroidView(
+                        factory = { TextureView(it).also(preview::attach) },
+                        onRelease = { preview.attach(null) },
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                    if (preview.loading) CircularProgressIndicator(Modifier.size(26.dp), strokeWidth = 2.dp, color = Color.White)
+                }
+                Spacer(Modifier.height(12.dp))
+            }
+            PillField(query, stringResource(R.string.search), onDone = { preview.stop(); tick++ }) { query = it }
+            Text(
+                stringResource(R.string.meth_edit_preview_hint), color = colors.sub, fontSize = 12.sp,
+                modifier = Modifier.padding(start = 6.dp, top = 8.dp, bottom = 10.dp),
+            )
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(colors.card)) {
                 ChoiceRow(
                     MediaChoice(original.videoId, stringResource(R.string.meth_edit_found_by_meth), original.artist, original.durationText, original.thumbnailUrl),
                     chosen = chosenId == null && !(what == Picking.VIDEO && noVideo),
-                ) { onPick(null) }
+                ) { preview.stop(); onPick(null) }
                 if (what == Picking.VIDEO) {
-                    ChoiceRow(MediaChoice("none", stringResource(R.string.meth_edit_none), stringResource(R.string.meth_edit_no_video_sub), null, null), chosen = noVideo) { onNone() }
+                    ChoiceRow(MediaChoice("none", stringResource(R.string.meth_edit_none), stringResource(R.string.meth_edit_no_video_sub), null, null), chosen = noVideo) { preview.stop(); onNone() }
                 }
                 when (val list = results) {
                     null -> Box(Modifier.fillMaxWidth().padding(22.dp), contentAlignment = Alignment.Center) {
                         CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp, color = colors.sub)
                     }
                     else -> list.filter { it.id != original.videoId }.forEach { choice ->
-                        ChoiceRow(choice, chosen = chosenId == choice.id) { onPick(choice) }
+                        ChoiceRow(
+                            choice, chosen = chosenId == choice.id,
+                            previewing = preview.playingId == choice.id,
+                            previewLoading = preview.playingId == choice.id && preview.loading,
+                            previewFailed = preview.failedId == choice.id,
+                            onPreview = { preview.toggle(choice.id, withVideo = what == Picking.VIDEO) },
+                        ) { preview.stop(); onPick(choice) }
                     }
                 }
             }
@@ -512,7 +540,15 @@ private fun PickRow(icon: ImageVector, label: String, value: String, onClick: ()
 }
 
 @Composable
-private fun ChoiceRow(choice: MediaChoice, chosen: Boolean, onPick: () -> Unit) {
+private fun ChoiceRow(
+    choice: MediaChoice,
+    chosen: Boolean,
+    previewing: Boolean = false,
+    previewLoading: Boolean = false,
+    previewFailed: Boolean = false,
+    onPreview: (() -> Unit)? = null,
+    onPick: () -> Unit,
+) {
     val colors = methSheetColors()
     Row(
         Modifier.fillMaxWidth().clickable(onClick = onPick).padding(horizontal = 14.dp, vertical = 10.dp),
@@ -526,9 +562,28 @@ private fun ChoiceRow(choice: MediaChoice, chosen: Boolean, onPick: () -> Unit) 
         Column(Modifier.weight(1f)) {
             Text(choice.title, color = colors.label, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
-                listOfNotNull(choice.by.takeIf { it.isNotBlank() }, choice.length).joinToString(" · "),
-                color = colors.sub, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                if (previewFailed) stringResource(R.string.meth_edit_preview_failed)
+                else listOfNotNull(choice.by.takeIf { it.isNotBlank() }, choice.length).joinToString(" · "),
+                color = if (previewFailed) colors.red else colors.sub, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
+        }
+        if (onPreview != null) {
+            Spacer(Modifier.width(8.dp))
+            // Preview: a clear round button, so people can listen before they pick.
+            Row(
+                Modifier.clip(CircleShape).background(if (previewing) colors.label else colors.sheet)
+                    .clickable(onClick = onPreview).padding(horizontal = 12.dp, vertical = 7.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                val tint = if (previewing) colors.sheet else colors.label
+                if (previewLoading) CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp, color = tint)
+                else Icon(if (previewing) SfIcons.Pause else SfIcons.Play, null, Modifier.size(14.dp), tint = tint)
+                Spacer(Modifier.width(5.dp))
+                Text(
+                    stringResource(if (previewing) R.string.meth_edit_preview_stop else R.string.meth_edit_preview),
+                    color = tint, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+                )
+            }
         }
         Spacer(Modifier.width(10.dp))
         Box(

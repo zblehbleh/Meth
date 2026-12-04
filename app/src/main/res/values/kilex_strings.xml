@@ -787,6 +787,7 @@
     <string name="meth_like_not_found">Couldn\'t find this song on Spotify</string>
     <string name="meth_signed_in_both">%1$s and %2$s signed in</string>
     <string name="meth_signed_in_one">%1$s signed in</string>
+    <string name="meth_not_signed_in">Not signed in</string>
     <string name="meth_cust_cancel">Cancel changes</string>
     <string name="meth_new_create">Create</string>
     <string name="meth_new_together">With friends</string>
@@ -980,4 +981,9 @@
     <string name="meth_edit_found_by_meth">Found by METH</string>
     <string name="meth_edit_ok">OK</string>
     <string name="meth_edit_video_sub">Pick the video that shows on the player.</string>
+    <string name="meth_edit_preview">Preview</string>
+    <string name="meth_edit_preview_stop">Stop</string>
+    <string name="meth_edit_preview_hint">Tap Preview to listen before you pick.</string>
+    <string name="meth_edit_preview_failed">Can\'t play this one</string>
+    <string name="meth_edit_needs_library">Add this song to your library first. Like it or download it, then you can edit it.</string>
 </resources>

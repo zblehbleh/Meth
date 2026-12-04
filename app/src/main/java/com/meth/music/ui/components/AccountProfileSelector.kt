@@ -86,6 +86,9 @@ fun AccountProfileSelector(
         ?.profiles?.firstOrNull { it.profileId == activeProfileId }
         ?: accounts.firstOrNull()?.profiles?.firstOrNull()
     val youTube = Provider.YOUTUBE_MUSIC.label(null)
+    // METH: the sheet opens with or without a YouTube Music account (only Spotify, or none),
+    // so the profile button always shows it instead of jumping to Settings.
+    val youTubeIn = accounts.isNotEmpty()
 
     MethModalSheet(onDismissRequest = onDismiss) {
         Column(
@@ -111,15 +114,19 @@ fun AccountProfileSelector(
                 maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
             )
             Row(Modifier.padding(top = 4.dp, bottom = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                SourceMark(Provider.YOUTUBE_MUSIC, null, size = 16.dp)
+                if (youTubeIn) SourceMark(Provider.YOUTUBE_MUSIC, null, size = 16.dp)
                 if (spotify != null) {
-                    Spacer(Modifier.width(3.dp))
+                    if (youTubeIn) Spacer(Modifier.width(3.dp))
                     SourceMark(Provider.EXTENSION, spotify.name, size = 16.dp)
                 }
-                Spacer(Modifier.width(7.dp))
+                if (youTubeIn || spotify != null) Spacer(Modifier.width(7.dp))
                 Text(
-                    if (spotify != null) stringResource(R.string.meth_signed_in_both, youTube, spotify.name)
-                    else stringResource(R.string.meth_signed_in_one, youTube),
+                    when {
+                        youTubeIn && spotify != null -> stringResource(R.string.meth_signed_in_both, youTube, spotify.name)
+                        youTubeIn -> stringResource(R.string.meth_signed_in_one, youTube)
+                        spotify != null -> stringResource(R.string.meth_signed_in_one, spotify.name)
+                        else -> stringResource(R.string.meth_not_signed_in)
+                    },
                     color = colors.sub, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
             }
@@ -141,7 +148,10 @@ fun AccountProfileSelector(
 
             // Switch account: a row of its own, opening the profiles in place.
             val turn by animateFloatAsState(if (switching) 90f else 0f, label = "switch")
-            MethGroup {
+            if (!youTubeIn) MethGroup {
+                MethRow(SfIcons.SwitchAccount, stringResource(R.string.sign_in_youtube_music), onClick = onAddAccount,
+                    iconTint = Color(0xFF30B0C7), trailing = { Chevron() })
+            } else MethGroup {
                 MethRow(SfIcons.SwitchAccount, stringResource(R.string.switch_account), onClick = {
                     switching = !switching
                     if (!switching) managing = false

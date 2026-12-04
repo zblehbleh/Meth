@@ -182,11 +182,11 @@ fun SongActionsMenu(
     val palette = neutralMenuPalette()
     val liked = likeStatus == LikeStatus.LIKE
     val disliked = likeStatus == LikeStatus.DISLIKE
-    // METH: Edit song only for songs in the library (liked, downloaded or on the phone), as Mochy
-    // does; a song already edited keeps the row so its edits can be changed or reset.
+    // METH: Edit song opens only for songs in the library (liked, downloaded or on the phone), as
+    // Mochy does; others get a note to add it first. An edited song can always be opened again.
     val savedDownloads by Downloads.saved.collectAsStateWithLifecycle()
     val canEdit = liked || savedDownloads.containsKey(song.videoId) ||
-        com.meth.music.extension.LocalSpotifyMatch.isLocal(song) ||
+        song.localUri != null || com.meth.music.extension.LocalSpotifyMatch.isLocal(song) ||
         com.meth.music.data.edits.SongEdits.of(song) != null
     // A local file or a finished download has no online identity behind it to rate, save,
     // fetch again, or share a link for.
@@ -299,8 +299,9 @@ fun SongActionsMenu(
                 artistRow()
                 onOpenStory?.let { ActionRow(SfIcons.Quote, stringResource(R.string.meth_song_story), onClick = it) }
                 // METH: Edit song (details, cover, lyrics, Pick the audio).
-                if (canEdit) ActionRow(SfIcons.Pencil, stringResource(R.string.meth_edit_song)) {
-                    com.meth.music.ui.songedit.EditSong.open(song); onCloseMenu?.invoke()
+                ActionRow(SfIcons.Pencil, stringResource(R.string.meth_edit_song)) {
+                    if (canEdit) { com.meth.music.ui.songedit.EditSong.open(song); onCloseMenu?.invoke() }
+                    else android.widget.Toast.makeText(methContext, R.string.meth_edit_needs_library, android.widget.Toast.LENGTH_LONG).show()
                 }
             }
             // METH: Don't play this song, here too (not only at the end of the full sheet).
@@ -435,8 +436,9 @@ fun SongActionsMenu(
             MenuLabel(stringResource(R.string.meth_menu_more))
             MethGroup {
                 ActionRow(SfIcons.Info, stringResource(R.string.song_info), accent = palette.accent) { showingSongInfo = true }
-                if (canEdit) ActionRow(SfIcons.Pencil, stringResource(R.string.meth_edit_song), accent = palette.accent) {
-                    com.meth.music.ui.songedit.EditSong.open(song); onCloseMenu?.invoke()
+                ActionRow(SfIcons.Pencil, stringResource(R.string.meth_edit_song), accent = palette.accent) {
+                    if (canEdit) { com.meth.music.ui.songedit.EditSong.open(song); onCloseMenu?.invoke() }
+                    else android.widget.Toast.makeText(methContext, R.string.meth_edit_needs_library, android.widget.Toast.LENGTH_LONG).show()
                 }
                 if (com.meth.music.extension.LocalSpotifyMatch.isLocal(song) && spotifySearch() != null) {
                     val picks by com.meth.music.extension.LocalSpotifyMatch.picks.collectAsStateWithLifecycle()
