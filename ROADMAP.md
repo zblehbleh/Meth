@@ -19,6 +19,7 @@ of each list. Each item says where it lives in the app.
 - **Spotify likes and playlists the Melo way** (docs/context/PLAN_MELO_WAY.md): instant, reliable, no refresh. Then no-match songs play from Spotify, not the Spotify app.
 
 ## Next
+- Option: stream the best quality when online even if the song is downloaded (keep the lower-quality download for offline). A listener asked on Discord; waiting for the owner's go.
 - **Spicy Lyrics:** sign-ups closed (2026-12-04). When a publishable key (sl_pk_…) exists: add as a lyrics source with their credit line.
 - **Battery drain:** measure on the owner's phone (batterystats), then fix the top items.
 - **Settings crash after updating:** wait for the crash catcher's text from a listener.
