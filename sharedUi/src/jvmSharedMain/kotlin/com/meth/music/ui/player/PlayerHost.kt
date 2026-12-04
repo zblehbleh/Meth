@@ -238,7 +238,8 @@ internal fun videoQualityLabel(height: Int): String = when {
 
 /** Whether [song]'s picture can be shown here — a music video, on a platform that plays one. */
 internal fun showsMusicVideo(song: Song): Boolean =
-    song.isVideo && PlayerPlatform.host.musicVideoSupported &&
+    // METH: a video picked in Edit song shows for any song.
+    (song.isVideo || com.meth.music.data.edits.SongEdits.of(song)?.videoId != null) && PlayerPlatform.host.musicVideoSupported &&
         PlayerPlatform.host.showsMusicVideoPicture(song.videoId) &&
         // METH: Edit song → "No video" for this song.
         com.meth.music.data.edits.SongEdits.of(song)?.noVideo != true
@@ -250,7 +251,10 @@ internal fun MusicVideoSurface(
     modifier: Modifier = Modifier,
     fit: Boolean = true,
     onRenderedChanged: (Boolean) -> Unit = {},
-) = PlayerPlatform.host.MusicVideo(videoId, fit, onRenderedChanged, modifier)
+) = PlayerPlatform.host.MusicVideo(
+    // METH: Edit song → Select video: the picked video, in the song's place.
+    com.meth.music.data.edits.SongEdits.of(videoId)?.videoId ?: videoId, fit, onRenderedChanged, modifier,
+)
 
 private val NoWatch = MutableStateFlow(WatchOutputUi())
 

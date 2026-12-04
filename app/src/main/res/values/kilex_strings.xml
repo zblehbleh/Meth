@@ -962,4 +962,22 @@
     <string name="meth_edit_audio_original">The audio METH found</string>
     <string name="meth_edit_reset">Reset all</string>
     <string name="meth_edit_saving">Saving…</string>
+    <string name="meth_edit_cover_current">Current</string>
+    <string name="meth_edit_cover_yours">Your picture</string>
+    <string name="meth_edit_song_name">Song name</string>
+    <string name="meth_edit_custom_lyrics">Custom lyrics</string>
+    <string name="meth_edit_add_lyrics">Add lyrics</string>
+    <string name="meth_edit_lyrics_files">An .lrc or .txt file</string>
+    <string name="meth_edit_set_artist">Set artist</string>
+    <string name="meth_edit_search_artists">Search artists</string>
+    <string name="meth_edit_more_details">More details</string>
+    <string name="meth_edit_release_year">Year</string>
+    <string name="meth_edit_video_audio">Video and audio</string>
+    <string name="meth_edit_select_video">Select video</string>
+    <string name="meth_edit_select_audio">Select audio</string>
+    <string name="meth_edit_none">None</string>
+    <string name="meth_edit_picked">Picked</string>
+    <string name="meth_edit_found_by_meth">Found by METH</string>
+    <string name="meth_edit_ok">OK</string>
+    <string name="meth_edit_video_sub">Pick the video that shows on the player.</string>
 </resources>

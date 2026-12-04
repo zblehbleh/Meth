@@ -177,10 +177,11 @@ object SpotifyImporter {
      * is gone — it is how a live version, a remix or a cover used to play in place
      * of the original.
      */
-    suspend fun matchTrack(track: SpotifyTrack): Song? {
+    suspend fun matchTrack(track: SpotifyTrack, retryMissing: Boolean = false): Song? {
         when (val saved = SpotifyMatchCache.lookup(track.id)) {
             is SpotifyMatchCache.Lookup.Found -> return saved.song
-            SpotifyMatchCache.Lookup.Missing -> return null
+            // METH: a download (the listener asked) looks again rather than trusting an old "not there".
+            SpotifyMatchCache.Lookup.Missing -> if (retryMissing) SpotifyMatchCache.forget(track.id) else return null
             SpotifyMatchCache.Lookup.Unknown -> Unit
         }
         val search = inFlight.computeIfAbsent(track.id) {
@@ -225,7 +226,8 @@ object SpotifyImporter {
             return song
         }
         // Only a real "not there" is remembered; a failed search is just tried again.
-        if (everySearchAnswered) SpotifyMatchCache.rememberMissing(track.id)
+        // METH: and only when the searches found songs at all: empty answers are a hiccup, not a verdict.
+        if (everySearchAnswered && seen.isNotEmpty()) SpotifyMatchCache.rememberMissing(track.id)
         return null
     }
 

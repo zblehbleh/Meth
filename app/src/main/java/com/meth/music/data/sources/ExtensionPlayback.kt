@@ -57,7 +57,7 @@ object ExtensionPlayback {
         val id = song.externalId ?: return null
         val ms = song.durationText?.split(':')?.mapNotNull { it.toIntOrNull() }?.fold(0) { t, p -> t * 60 + p }?.times(1000) ?: 0
         val track = com.meth.music.data.spotify.SpotifyTrack(id, song.title, song.artist, song.albumName, ms, song.thumbnailUrl)
-        return runCatching { com.meth.music.data.spotify.SpotifyImporter.matchTrack(track) }.getOrNull()
+        return runCatching { com.meth.music.data.spotify.SpotifyImporter.matchTrack(track, retryMissing = true) }.getOrNull()
             ?.copy(externalId = id, origin = com.meth.music.data.model.Provider.EXTENSION)
     }
 

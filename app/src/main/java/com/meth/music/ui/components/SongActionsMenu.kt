@@ -182,6 +182,12 @@ fun SongActionsMenu(
     val palette = neutralMenuPalette()
     val liked = likeStatus == LikeStatus.LIKE
     val disliked = likeStatus == LikeStatus.DISLIKE
+    // METH: Edit song only for songs in the library (liked, downloaded or on the phone), as Mochy
+    // does; a song already edited keeps the row so its edits can be changed or reset.
+    val savedDownloads by Downloads.saved.collectAsStateWithLifecycle()
+    val canEdit = liked || savedDownloads.containsKey(song.videoId) ||
+        com.meth.music.extension.LocalSpotifyMatch.isLocal(song) ||
+        com.meth.music.data.edits.SongEdits.of(song) != null
     // A local file or a finished download has no online identity behind it to rate, save,
     // fetch again, or share a link for.
     val isOffline = song.localUri != null
@@ -293,7 +299,7 @@ fun SongActionsMenu(
                 artistRow()
                 onOpenStory?.let { ActionRow(SfIcons.Quote, stringResource(R.string.meth_song_story), onClick = it) }
                 // METH: Edit song (details, cover, lyrics, Pick the audio).
-                ActionRow(SfIcons.Pencil, stringResource(R.string.meth_edit_song)) {
+                if (canEdit) ActionRow(SfIcons.Pencil, stringResource(R.string.meth_edit_song)) {
                     com.meth.music.ui.songedit.EditSong.open(song); onCloseMenu?.invoke()
                 }
             }
@@ -429,7 +435,7 @@ fun SongActionsMenu(
             MenuLabel(stringResource(R.string.meth_menu_more))
             MethGroup {
                 ActionRow(SfIcons.Info, stringResource(R.string.song_info), accent = palette.accent) { showingSongInfo = true }
-                ActionRow(SfIcons.Pencil, stringResource(R.string.meth_edit_song), accent = palette.accent) {
+                if (canEdit) ActionRow(SfIcons.Pencil, stringResource(R.string.meth_edit_song), accent = palette.accent) {
                     com.meth.music.ui.songedit.EditSong.open(song); onCloseMenu?.invoke()
                 }
                 if (com.meth.music.extension.LocalSpotifyMatch.isLocal(song) && spotifySearch() != null) {
