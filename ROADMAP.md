@@ -19,7 +19,10 @@ of each list. Each item says where it lives in the app.
 - **Spotify likes and playlists the Melo way** (docs/context/PLAN_MELO_WAY.md): instant, reliable, no refresh. Then no-match songs play from Spotify, not the Spotify app.
 
 ## Next
-- **Export says BitChord (owner, 2026-12-04):** exported / backup files still write "BitChord"; they must write "METH". Fix next session.
+- **Spicy Lyrics:** sign-ups closed (2026-12-04). When a publishable key (sl_pk_…) exists: add as a lyrics source with their credit line.
+- **Battery drain:** measure on the owner's phone (batterystats), then fix the top items.
+- **Settings crash after updating:** wait for the crash catcher's text from a listener.
+- **Add-on problem:** owner is checking what is wrong.
 - **Spicy Lyrics:** no public API; the owner asks them for a key, then add it as a lyrics source.
 - **Transition editor, next:** voice/bass levels need stems (owner: leave lyric lines).
 - **Phone test of meth-fixes-8:** Saved in sheet, Mix this playlist, editor waves and playing line, Search in the middle of the nav bar, closing the Home sign-in card.

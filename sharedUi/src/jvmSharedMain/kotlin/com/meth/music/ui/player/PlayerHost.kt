@@ -239,7 +239,9 @@ internal fun videoQualityLabel(height: Int): String = when {
 /** Whether [song]'s picture can be shown here — a music video, on a platform that plays one. */
 internal fun showsMusicVideo(song: Song): Boolean =
     song.isVideo && PlayerPlatform.host.musicVideoSupported &&
-        PlayerPlatform.host.showsMusicVideoPicture(song.videoId)
+        PlayerPlatform.host.showsMusicVideoPicture(song.videoId) &&
+        // METH: Edit song → "No video" for this song.
+        com.meth.music.data.edits.SongEdits.of(song)?.noVideo != true
 
 /** @see PlayerHost.MusicVideo */
 @Composable

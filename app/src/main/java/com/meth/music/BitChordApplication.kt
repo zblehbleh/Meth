@@ -76,6 +76,8 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory, Configu
         com.meth.music.ui.AndroidAppUiHost.context = this
         // METH: a phone on a retired Glass/Neon icon moves to the default skull (off the main thread).
         Thread { runCatching { AppIcon.migrate(this) } }.start()
+        // METH: the listener's song edits (Edit song), read once off the main thread.
+        Thread { com.meth.music.data.edits.SongEdits.load(java.io.File(filesDir, "song_edits.json")) }.start()
         com.meth.music.extension.LocalSpotifyMatch.init(this)
         com.meth.music.playback.UserTransitions.init(this)
         com.meth.music.ui.AppUi.install(com.meth.music.ui.AndroidAppUiHost)

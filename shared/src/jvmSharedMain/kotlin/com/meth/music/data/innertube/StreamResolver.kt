@@ -273,8 +273,10 @@ object StreamResolver {
      * starting a track, and ExoPlayer asks again for every re-open: each seek
      * outside the buffer, and each range the cache fills in.
      */
-    suspend fun resolve(videoId: String): String {
+    suspend fun resolve(requested: String): String {
         init
+        // METH: "Pick the audio" (Edit song): the listener's chosen video plays in this song's place.
+        val videoId = com.meth.music.data.edits.SongEdits.audioFor(requested) ?: requested
 
         recent[videoId]
             ?.takeIf { MonotonicClock.nowMs() - it.at < URL_TTL_MS }

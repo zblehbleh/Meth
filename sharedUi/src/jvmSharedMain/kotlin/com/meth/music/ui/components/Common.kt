@@ -337,6 +337,10 @@ fun SongRow(
      */
     trailing: (@Composable () -> Unit)? = null,
 ) {
+    // METH: the listener's own edits (Edit song) show in every list.
+    val edits by com.meth.music.data.edits.SongEdits.all.collectAsState()
+    @Suppress("NAME_SHADOWING")
+    val song = remember(song, edits) { com.meth.music.data.edits.SongEdits.apply(song) }
     SwipeToQueueBox(
         onSwipeToQueue = onSwipeToQueue,
         modifier = modifier,

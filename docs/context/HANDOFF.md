@@ -6,6 +6,12 @@ Read the top 3 entries when you start.
 
 ---
 
+## 2026-12-04 · Claude Opus 5.5 · Listener fixes + Edit song (APK METH-0.0.2-editsong)
+
+- Commit 23dce243: backup file `METH-backup-<date>.json` (`Backup.kt`; the inner "bitchord" tag stays so old backups import); Library keeps grid/list (`AppSettings.libraryGrid` via `AppUi.host`); Remove from Home (`sharedUi/.../HomeHide.kt`: long-press a Home tile → BrowseActionsMenu row, Undo bar on Home, `AppSettings.homeHiddenItems`); Spotify likes show when YouTube is signed out and for direct Spotify songs (`MainViewModel.likeStatuses`, `likeStatusOf`); Settings → Sources → "Artist pages open on" (`SourceSettings.artistPages`, `openServiceArtistIfFrom`).
+- Edit song (owner OK; Mochy idea, METH code): `data/edits/SongEdits.kt` (shared; file `files/song_edits.json`, loaded in `BitChordApplication`), applied in `SongRow`, `Song.toMediaItem`, `StreamResolver.resolve` (picked audio), `LyricsRepository.lyrics` (hidden source FILE), `showsMusicVideo` (No video). Sheet `app/.../ui/songedit/EditSongSheet.kt`, hosted beside `BitChordApp` in `MainActivity.setContent`; menu rows in `SongActionsMenu` (popup and More). Save on a downloaded song deletes and downloads again (new audio + tags). A Spotify song's pick also goes into `SpotifyMatchCache`.
+- Not done: Spicy Lyrics (sign-ups closed; needs a publishable key), battery audit (needs the phone plugged in + batterystats), the Settings crash (waiting for the crash catcher's text), the add-on problem (owner checking). Year is saved but not shown anywhere yet. Lyrics loaded for the song playing show on its next load.
+
 ## 2026-12-04 · Claude Opus 5.5 · Crash catcher, Mix this playlist in Beta, no sign-in banner on Radio (APK METH-0.0.2-crashfix)
 
 - A listener's video: tapping the account button (signed out of YouTube, Spotify extension on) closes the app. Signed out, that button opens Settings, so Settings crashes. Not reproduced: the same release APK opens Settings fine on the emulator without the extension; the public spotify-0.0.2.kxt passes `check_extension_release.py` against this build; translations and the local-folder label are fine. Cause still unknown.

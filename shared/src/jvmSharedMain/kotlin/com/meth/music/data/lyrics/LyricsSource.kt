@@ -127,6 +127,13 @@ enum class LyricsSource(
         detail = "Plain text fallback, massive web catalogue",
         wordSynced = false,
     ),
+    /** METH: lyrics the listener loaded from a file in Edit song. Never asked; it answers first. */
+    FILE(
+        label = "Your lyrics",
+        detail = "Loaded from a file in Edit song",
+        wordSynced = true,
+        hidden = true,
+    ),
     ;
 
     companion object {

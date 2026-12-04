@@ -943,4 +943,23 @@
     <string name="meth_sources_artist_pages_sub">Which service shows an artist when you tap their name</string>
     <string name="meth_artist_pages_follow">Song\'s service</string>
     <string name="meth_artist_pages_follow_sub">The service the song came from</string>
+    <string name="meth_edit_song">Edit song</string>
+    <string name="meth_edit_cover">Cover</string>
+    <string name="meth_edit_cover_phone">From phone</string>
+    <string name="meth_edit_section_details">Details</string>
+    <string name="meth_edit_title">Title</string>
+    <string name="meth_edit_artist">Artist</string>
+    <string name="meth_edit_album">Album</string>
+    <string name="meth_edit_year">Year</string>
+    <string name="meth_edit_lyrics_load">Load lyrics from a file</string>
+    <string name="meth_edit_lyrics_loaded">Your lyrics are loaded</string>
+    <string name="meth_edit_lyrics_sub">An .lrc file keeps the timing. A .txt file shows plain lines.</string>
+    <string name="meth_edit_remove">Remove</string>
+    <string name="meth_edit_no_video">No video</string>
+    <string name="meth_edit_no_video_sub">This song never shows a video on the player</string>
+    <string name="meth_edit_audio">Pick the audio</string>
+    <string name="meth_edit_audio_sub">Wrong song playing? Pick the right one. The length helps you find it.</string>
+    <string name="meth_edit_audio_original">The audio METH found</string>
+    <string name="meth_edit_reset">Reset all</string>
+    <string name="meth_edit_saving">Saving…</string>
 </resources>

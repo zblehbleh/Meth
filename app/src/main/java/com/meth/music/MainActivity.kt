@@ -501,6 +501,8 @@ class MainActivity : AppCompatActivity() {
                         windowHeight = maxHeight,
                         appBackdrop = appBackdrop,
                     )
+                    // METH: the Edit song sheet, over everything (opened from the song menu).
+                    com.meth.music.ui.songedit.EditSongHost()
                 }
                 }
             }

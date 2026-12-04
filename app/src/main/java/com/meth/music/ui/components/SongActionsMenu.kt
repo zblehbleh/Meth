@@ -292,6 +292,10 @@ fun SongActionsMenu(
                 albumRow()
                 artistRow()
                 onOpenStory?.let { ActionRow(SfIcons.Quote, stringResource(R.string.meth_song_story), onClick = it) }
+                // METH: Edit song (details, cover, lyrics, Pick the audio).
+                ActionRow(SfIcons.Pencil, stringResource(R.string.meth_edit_song)) {
+                    com.meth.music.ui.songedit.EditSong.open(song); onCloseMenu?.invoke()
+                }
             }
             // METH: Don't play this song, here too (not only at the end of the full sheet).
             if (song.title.isNotBlank()) {
@@ -425,6 +429,9 @@ fun SongActionsMenu(
             MenuLabel(stringResource(R.string.meth_menu_more))
             MethGroup {
                 ActionRow(SfIcons.Info, stringResource(R.string.song_info), accent = palette.accent) { showingSongInfo = true }
+                ActionRow(SfIcons.Pencil, stringResource(R.string.meth_edit_song), accent = palette.accent) {
+                    com.meth.music.ui.songedit.EditSong.open(song); onCloseMenu?.invoke()
+                }
                 if (com.meth.music.extension.LocalSpotifyMatch.isLocal(song) && spotifySearch() != null) {
                     val picks by com.meth.music.extension.LocalSpotifyMatch.picks.collectAsStateWithLifecycle()
                     val pick = remember(picks, song) { com.meth.music.extension.LocalSpotifyMatch.pickFor(song) }

@@ -787,6 +787,8 @@ private fun Song.pickedMixQuery(configId: String): String {
 }
 
 fun Song.toMediaItem(): MediaItem {
+    // METH: the listener's own edits (Edit song) win on the lock screen, Discord and everywhere.
+    com.meth.music.data.edits.SongEdits.apply(this).takeIf { it != this }?.let { return it.toMediaItem() }
     val sourceTrack = SourceRegistry.parseTrackKey(videoId)
     // A row from search or a playlist carries no file of its own, but the track
     // may still be on disk from a download — see [Downloads.saved].

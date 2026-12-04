@@ -104,6 +104,11 @@ object LyricsRepository {
         /** Lets callers turn a cancelled race loser back into "not fetched". */
         onSourceCancelled: ((LyricsSource) -> Unit)? = null,
     ): Result? = coroutineScope {
+        // METH: lyrics the listener loaded in Edit song win over every source (plain text: all at 0,
+        // as Genius gives unsynced lines).
+        com.meth.music.data.edits.SongEdits.of(videoId)?.lyrics?.let { text ->
+            fileLyrics(text)?.let { return@coroutineScope it }
+        }
         val sequence = (order + LyricsSource.offered)
             .distinct()
             .filter { it in sources && !it.hidden }
@@ -231,6 +236,7 @@ object LyricsRepository {
             LyricsSource.KUGOU -> KuGou.lyrics(title, artist, durationMs, album)
             LyricsSource.MEGALOBIZ -> Megalobiz.lyrics(title, artist)
             LyricsSource.GENIUS -> Genius.lyrics(title, artist)
+            LyricsSource.FILE -> null
         }
         // An instrumental's "pure music, please enjoy" is no lyrics, whoever relays it.
         return found?.takeUnless(KuGou::isInstrumentalNotice)
@@ -243,6 +249,17 @@ object LyricsRepository {
      * [TtmlLyrics] knows it structurally — [withBackgroundVocals] leaves that
      * one's own split alone.
      */
+    /** METH: a file's lyrics: word-timed LRC, line-timed LRC, or plain text (one line each). */
+    fun fileLyrics(text: String): Result? {
+        val words = runCatching { EnhancedLrc.parse(text) }.getOrDefault(emptyList())
+        val lines = words.ifEmpty { runCatching { LrcLib.parseLrc(text) }.getOrDefault(emptyList()) }
+            .ifEmpty {
+                text.lineSequence().map { it.trim() }.filter { it.isNotEmpty() }
+                    .map { line -> LyricLine(timeMs = 0L, text = line) }.toList()
+            }
+        return lines.takeIf { it.isNotEmpty() }?.let { result(LyricsSource.FILE, it) }
+    }
+
     private fun result(source: LyricsSource, lines: List<LyricLine>) =
         Result(source, lines.withBackgroundVocals())
 
