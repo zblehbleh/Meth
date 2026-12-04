@@ -191,6 +191,49 @@ object UserTransitions {
         _waves.value = kept + (id to wave)
     }
 
+    /**
+     * METH: waves are kept on the phone (small: one byte per band per bin), so a song is read
+     * once, not each time the editor opens. Reading a song's wave means downloading and decoding
+     * all of it: that was what made Mix this playlist slow and heavy. Call off the main thread.
+     */
+    fun loadWave(id: String): SongWave? {
+        val file = waveFile(id) ?: return null
+        if (!file.exists()) return null
+        return runCatching {
+            java.io.DataInputStream(file.inputStream().buffered()).use { input ->
+                val from = input.readDouble()
+                val to = input.readDouble()
+                val n = input.readInt()
+                require(n in 1..20_000)
+                fun band() = FloatArray(n) { (input.readUnsignedByte() / 255f) }
+                SongWave(from, to, band(), band(), band())
+            }
+        }.getOrNull()?.also { file.setLastModified(System.currentTimeMillis()) }
+    }
+
+    /** Saves [wave] for [id] and keeps only the newest [WAVES_ON_DISK]. Call off the main thread. */
+    fun storeWave(id: String, wave: SongWave) {
+        val file = waveFile(id) ?: return
+        runCatching {
+            file.parentFile?.mkdirs()
+            java.io.DataOutputStream(file.outputStream().buffered()).use { out ->
+                out.writeDouble(wave.from)
+                out.writeDouble(wave.to)
+                out.writeInt(wave.low.size)
+                for (band in listOf(wave.low, wave.mid, wave.high)) {
+                    for (i in 0 until wave.low.size) out.writeByte((band.getOrElse(i) { 0f }.coerceIn(0f, 1f) * 255).toInt())
+                }
+            }
+            val all = file.parentFile?.listFiles().orEmpty()
+            if (all.size > WAVES_ON_DISK) all.sortedBy { it.lastModified() }.take(all.size - WAVES_ON_DISK).forEach { it.delete() }
+        }
+    }
+
+    private fun waveFile(id: String): java.io.File? =
+        context?.let { java.io.File(java.io.File(it.cacheDir, "mix_waves"), "${id.hashCode().toUInt()}-${id.length}.wave") }
+
+    private const val WAVES_ON_DISK = 300
+
     private const val WAVES_KEPT = 8
 
     fun init(context: Context) {

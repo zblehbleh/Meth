@@ -328,8 +328,9 @@ fun TransitionEditorPage(
     }
     val position = UpNext.position
     val frame = remember { mutableLongStateOf(0L) }
-    if (side != 0 && position != null) {
+    if (side != 0 && position != null && position.isPlaying != false) {
         // A frame clock, read only by the drawing: the line glides between the player's readings.
+        // METH: only while playing; paused, the line stands still and the screen can rest.
         LaunchedEffect(side) { while (true) withFrameNanos { frame.longValue = it } }
     }
     // Runs on between the player's readings (twice a second) and never steps back for a reading

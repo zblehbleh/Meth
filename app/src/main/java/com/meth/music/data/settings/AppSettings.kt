@@ -250,6 +250,9 @@ object AppSettings {
      */
     val wifiOnlyDownloads = MutableStateFlow(true)
 
+    /** METH: a downloaded song streams in the best quality while online; the download plays offline. */
+    val streamOverDownloads = MutableStateFlow(false)
+
     /**
      * METH: "Don't play this artist", as Spotify has it: the artists (main artist only, not
      * featured) whose songs are skipped in playlists, albums, radio, AutoPlay and the DJ. Kept
@@ -1453,6 +1456,7 @@ object AppSettings {
         prioritizeSpotifyCanvas.value = prefs.getBoolean(KEY_PRIORITIZE_SPOTIFY_CANVAS, false)
         updateEffectiveSpotifyCanvasSettings()
         signatureApiEnabled.value = prefs.getBoolean(KEY_SIGNATURE_API_ENABLED, true)
+        streamOverDownloads.value = prefs.getBoolean(KEY_STREAM_OVER_DOWNLOADS, false)
         signatureApiUrl.value = normalizeSignatureApiUrl(prefs.getString(KEY_SIGNATURE_API_URL, null) ?: DEFAULT_SIGNATURE_API_URL)
         fullBleedArtwork.value = prefs.getBoolean(KEY_FULL_BLEED_ARTWORK, true)
         fullBleedDetailArtwork.value = prefs.getBoolean(KEY_FULL_BLEED_DETAIL_ARTWORK, false)
@@ -1661,6 +1665,11 @@ object AppSettings {
                 },
             )
         }
+    }
+
+    fun setStreamOverDownloads(value: Boolean) {
+        streamOverDownloads.value = value
+        prefs.edit().putBoolean(KEY_STREAM_OVER_DOWNLOADS, value).apply()
     }
 
     fun setAutoplay(value: Boolean) {
@@ -3102,6 +3111,7 @@ object AppSettings {
     private const val KEY_SPOTIFY_CANVAS_AUTO_HIDE = "spotify_canvas_auto_hide"
     private const val KEY_PRIORITIZE_SPOTIFY_CANVAS = "prioritize_spotify_canvas"
     private const val KEY_SIGNATURE_API_ENABLED = "signature_api_enabled"
+    private const val KEY_STREAM_OVER_DOWNLOADS = "meth_stream_over_downloads"
     private const val KEY_SIGNATURE_API_URL = "signature_api_url"
     private const val KEY_FULL_BLEED_ARTWORK = "full_bleed_artwork"
     private const val KEY_FULL_BLEED_DETAIL_ARTWORK = "full_bleed_detail_artwork"

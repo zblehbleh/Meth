@@ -1654,6 +1654,18 @@ fun SettingsScreen(
                     badge = stringResource(R.string.blocking).takeIf { wifiOnlyDownloads && metered == true },
                 )
             }
+            // METH: a listener's request: keep small downloads for offline, stream the best quality online.
+            val streamOverTitle = stringResource(R.string.meth_stream_over_downloads)
+            row(streamOverTitle, "lossless", "quality", "online", "offline", "stream", divided = false) {
+                val streamOver by AppSettings.streamOverDownloads.collectAsStateWithLifecycle()
+                SettingsSubRow(
+                    title = streamOverTitle,
+                    checked = streamOver,
+                    onCheckedChange = AppSettings::setStreamOverDownloads,
+                    subtitle = stringResource(R.string.meth_stream_over_downloads_sub),
+                    titleMaxLines = 2,
+                )
+            }
             // METH: was the "Also save to the Music folder" switch; the same setting as two tiles,
             // with the card that moves older songs (DownloadPlaceSettings.kt).
             val saveToTitle = stringResource(R.string.meth_save_downloads_to)

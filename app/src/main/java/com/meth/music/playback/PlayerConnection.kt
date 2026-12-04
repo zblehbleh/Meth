@@ -747,6 +747,12 @@ private val DIRECT_FILE_URI_EXTENSIONS = setOf(
     "dsf", "dff",
 )
 
+/** METH: true when [videoId] is a download and the listener wants it streamed while online. */
+internal fun streamsOverDownload(videoId: String): Boolean =
+    com.meth.music.data.settings.AppSettings.streamOverDownloads.value &&
+        com.meth.music.data.settings.AppSettings.meteredConnection.value != null &&
+        Downloads.saved.value.containsKey(videoId)
+
 private fun resolvePlaybackUri(uriString: String, localPath: String?): String {
     if (localPath.isNullOrBlank() || !uriString.startsWith("content://")) return uriString
     val ext = localPath.substringAfterLast('.', "").lowercase(Locale.ROOT)
@@ -786,9 +792,9 @@ private fun Song.pickedMixQuery(configId: String): String {
     return "&${SourceResolver.MIX_PARAM}=${SourceResolver.mixOf(sourceQuality)}"
 }
 
-fun Song.toMediaItem(): MediaItem {
+fun Song.toMediaItem(preferDownload: Boolean = false): MediaItem {
     // METH: the listener's own edits (Edit song) win on the lock screen, Discord and everywhere.
-    com.meth.music.data.edits.SongEdits.apply(this).takeIf { it != this }?.let { return it.toMediaItem() }
+    com.meth.music.data.edits.SongEdits.apply(this).takeIf { it != this }?.let { return it.toMediaItem(preferDownload) }
     val sourceTrack = SourceRegistry.parseTrackKey(videoId)
     // A row from search or a playlist carries no file of its own, but the track
     // may still be on disk from a download — see [Downloads.saved].
@@ -814,7 +820,10 @@ fun Song.toMediaItem(): MediaItem {
     // [MediaItem.toSong], so an item waiting in the live queue can carry a URI
     // that has become stale since it was created. Checking only the lookup
     // leaves that path unguarded.
-    val offlineUri = localUri?.takeUnless(Downloads::isMissingLocalFile)
+    // METH: "Stream best quality when online": a downloaded song streams while the phone is
+    // online, and the download plays offline (PlaybackService falls back to it if the stream fails).
+    val offlineUri = if (!preferDownload && streamsOverDownload(videoId)) null
+    else localUri?.takeUnless(Downloads::isMissingLocalFile)
         ?: Downloads.verifiedSavedUri(videoId)
     val uriString = offlineUri ?: when {
         videoId.startsWith("content://") || videoId.startsWith("file://") -> videoId

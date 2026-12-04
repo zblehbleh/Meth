@@ -267,23 +267,37 @@ private fun EditSongSheet(original: Song, onDismiss: () -> Unit) {
                     Section(stringResource(R.string.meth_edit_song_name))
                     PillField(title, stringResource(R.string.meth_edit_song_name)) { title = it }
 
+                    Section(stringResource(R.string.meth_edit_video_audio))
+                    PickRow(
+                        SfIcons.PlayCircle, stringResource(R.string.meth_edit_select_video),
+                        when {
+                            noVideo -> stringResource(R.string.meth_edit_none)
+                            videoId != null -> stringResource(R.string.meth_edit_picked)
+                            else -> stringResource(R.string.meth_edit_found_by_meth)
+                        },
+                    ) { picking = Picking.VIDEO }
+                    Spacer(Modifier.height(10.dp))
+                    PickRow(
+                        SfIcons.Waveform, stringResource(R.string.meth_edit_select_audio),
+                        audio?.takeIf { it.id == audioId }?.title
+                            ?: stringResource(if (audioId != null) R.string.meth_edit_picked else R.string.meth_edit_found_by_meth),
+                    ) { picking = Picking.AUDIO }
                     Section(stringResource(R.string.meth_edit_custom_lyrics))
+                    // A slim box: icon on the left, the words beside it.
                     DashedBox(onClick = { pickLyrics.launch(arrayOf("text/*", "application/octet-stream")) }) {
-                        Icon(if (lyrics == null) SfIcons.Add else SfIcons.Check, null, Modifier.size(30.dp), tint = colors.label)
-                        Spacer(Modifier.height(8.dp))
-                        Text(
-                            stringResource(if (lyrics == null) R.string.meth_edit_add_lyrics else R.string.meth_edit_lyrics_loaded),
-                            color = colors.label, fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
-                        )
-                        Spacer(Modifier.height(4.dp))
-                        if (lyrics == null) {
-                            Text(stringResource(R.string.meth_edit_lyrics_files), color = colors.sub, fontSize = 13.sp)
-                        } else {
+                        Icon(if (lyrics == null) SfIcons.Add else SfIcons.Check, null, Modifier.size(22.dp), tint = colors.label)
+                        Spacer(Modifier.width(14.dp))
+                        Column(Modifier.weight(1f)) {
                             Text(
-                                stringResource(R.string.meth_edit_remove), color = colors.red, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
-                                modifier = Modifier.clip(CircleShape).clickable { lyrics = null }.padding(horizontal = 12.dp, vertical = 4.dp),
+                                stringResource(if (lyrics == null) R.string.meth_edit_add_lyrics else R.string.meth_edit_lyrics_loaded),
+                                color = colors.label, fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
                             )
+                            if (lyrics == null) Text(stringResource(R.string.meth_edit_lyrics_files), color = colors.sub, fontSize = 13.sp)
                         }
+                        if (lyrics != null) Text(
+                            stringResource(R.string.meth_edit_remove), color = colors.red, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.clip(CircleShape).clickable { lyrics = null }.padding(horizontal = 12.dp, vertical = 6.dp),
+                        )
                     }
 
                     Section(stringResource(R.string.meth_edit_set_artist))
@@ -336,21 +350,6 @@ private fun EditSongSheet(original: Song, onDismiss: () -> Unit) {
                         }
                     }
 
-                    Section(stringResource(R.string.meth_edit_video_audio))
-                    PickRow(
-                        SfIcons.PlayCircle, stringResource(R.string.meth_edit_select_video),
-                        when {
-                            noVideo -> stringResource(R.string.meth_edit_none)
-                            videoId != null -> stringResource(R.string.meth_edit_picked)
-                            else -> stringResource(R.string.meth_edit_found_by_meth)
-                        },
-                    ) { picking = Picking.VIDEO }
-                    Spacer(Modifier.height(10.dp))
-                    PickRow(
-                        SfIcons.Waveform, stringResource(R.string.meth_edit_select_audio),
-                        audio?.takeIf { it.id == audioId }?.title
-                            ?: stringResource(if (audioId != null) R.string.meth_edit_picked else R.string.meth_edit_found_by_meth),
-                    ) { picking = Picking.AUDIO }
 
                     Spacer(Modifier.height(18.dp))
                     Text(
@@ -506,20 +505,19 @@ private fun PillField(value: String, hint: String, number: Boolean = false, onDo
 }
 
 @Composable
-private fun DashedBox(onClick: () -> Unit, content: @Composable () -> Unit) {
+private fun DashedBox(onClick: () -> Unit, content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit) {
     val colors = methSheetColors()
-    Column(
-        Modifier.fillMaxWidth().heightIn(min = 140.dp)
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 68.dp)
             .drawBehind {
                 drawRoundRect(
                     color = colors.sub.copy(alpha = 0.7f),
-                    style = Stroke(width = 2.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(14f, 10f))),
-                    cornerRadius = CornerRadius(28.dp.toPx()),
+                    style = Stroke(width = 1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(14f, 10f))),
+                    cornerRadius = CornerRadius(22.dp.toPx()),
                 )
             }
-            .clip(RoundedCornerShape(28.dp)).clickable(onClick = onClick).padding(18.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
+            .clip(RoundedCornerShape(22.dp)).clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) { content() }
 }
 

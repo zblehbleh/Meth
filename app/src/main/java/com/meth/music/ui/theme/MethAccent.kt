@@ -7,13 +7,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.meth.music.data.settings.AppSettings
-import kotlinx.coroutines.flow.MutableStateFlow
 
 /**
  * METH: the colour Settings lights things with — toggles, picked tiles, highlights and the
  * main button in a sheet. The rest of the app keeps its own black and white look.
  *
- * [SONG] takes the colour of the cover that is playing; [WHITE] is the app's old plain look.
+ * [WHITE] is the app's old plain look. METH: the "Song" choice (the playing cover's colour) is
+ * gone: it crashed Settings when nothing was playing. A saved "song" reads as the default.
  */
 enum class AccentChoice(val key: String, val color: Color?) {
     WHITE("white", null),
@@ -23,18 +23,12 @@ enum class AccentChoice(val key: String, val color: Color?) {
     RED("red", Color(0xFFFF5A5F)),
     AMBER("amber", Color(0xFFF59E0B)),
     PINK("pink", Color(0xFFEC4899)),
-    SONG("song", null),
     ;
 
     companion object {
         val Default = WHITE
         fun of(key: String?): AccentChoice = entries.firstOrNull { it.key == key } ?: Default
     }
-}
-
-/** The cover of the song that is playing, set by the player on each new song (for [AccentChoice.SONG]). */
-object NowPlayingArt {
-    val url = MutableStateFlow<String?>(null)
 }
 
 /** The accent colour picked in Look and language, ready to draw with. */
@@ -45,11 +39,7 @@ fun methAccent(): Color {
     val scheme = MaterialTheme.colorScheme
     return when (choice) {
         AccentChoice.WHITE -> scheme.onBackground
-        AccentChoice.SONG -> {
-            val url by NowPlayingArt.url.collectAsStateWithLifecycle()
-            if (url == null) AccentChoice.Default.color!! else rememberArtworkPalette(url).accent
-        }
-        else -> choice.color!!
+        else -> choice.color ?: scheme.onBackground
     }
 }
 

@@ -788,6 +788,8 @@
     <string name="meth_signed_in_both">%1$s and %2$s signed in</string>
     <string name="meth_signed_in_one">%1$s signed in</string>
     <string name="meth_not_signed_in">Not signed in</string>
+    <string name="meth_stream_over_downloads">Stream best quality when online</string>
+    <string name="meth_stream_over_downloads_sub">Downloaded songs stream in the best quality while you are online. Offline, the download plays.</string>
     <string name="meth_cust_cancel">Cancel changes</string>
     <string name="meth_new_create">Create</string>
     <string name="meth_new_together">With friends</string>

@@ -1142,7 +1142,6 @@ class PlaybackService : MediaLibraryService() {
         }
 
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
-            com.meth.music.ui.theme.NowPlayingArt.url.value = mediaItem?.mediaMetadata?.artworkUri?.toString()
             invalidateQueueUndo()
             sponsorBlock.onTrack(mediaItem)
             AiSing.onSong(mediaItem)
@@ -4989,6 +4988,22 @@ class PlaybackService : MediaLibraryService() {
         ) {
             return
         }
+        // METH: a downloaded song streamed for its better quality ("Stream best quality when
+        // online") whose stream failed plays its download instead. Not an attempt spent.
+        if (uri?.scheme != "file" && uri?.scheme != "content" &&
+            com.meth.music.data.settings.AppSettings.streamOverDownloads.value &&
+            Downloads.verifiedSavedUri(mediaId) != null
+        ) {
+            val local = item.toSong().toMediaItem(preferDownload = true)
+            if (local.localConfiguration?.uri != uri) {
+                TrackLog.w("BitChord", "$mediaId stream failed; playing its download", about = mediaId)
+                recoveries.remove(mediaId)
+                player.replaceMediaItem(player.currentMediaItemIndex, local)
+                player.seekTo(player.currentMediaItemIndex, position)
+                player.prepare()
+                return
+            }
+        }
         // A manifest read as audio is not a broken stream, and everything below
         // this line would treat it as one. Ahead of the verdict and the attempt
         // budget for the same reason as the local-file case above: this is not
@@ -6963,6 +6978,8 @@ class PlaybackService : MediaLibraryService() {
         if (uri != null && (uri.scheme == "file" || uri.scheme == "content")) {
             return true
         }
+        // METH: a download streamed for better quality is not "Local Storage".
+        if (uri != null && streamsOverDownload(mediaId)) return false
         val requestUri = mediaItem?.requestMetadata?.mediaUri
         if (requestUri != null && (requestUri.scheme == "file" || requestUri.scheme == "content")) {
             return true
@@ -7783,7 +7800,9 @@ class PlaybackService : MediaLibraryService() {
         scope.launch {
             while (isActive) {
                 driveDirectWindow()
-                delay(DIRECT_WINDOW_STEP_MS)
+                // METH battery: twice a second only while music plays; paused, look rarely,
+                // so a paused player in the background does not keep waking the phone.
+                delay(if (player?.isPlaying == true) DIRECT_WINDOW_STEP_MS else DIRECT_WINDOW_IDLE_MS)
             }
         }
     }
@@ -8971,6 +8990,11 @@ class PlaybackService : MediaLibraryService() {
             UserTransitions.waveWanted.collectLatest { wanted ->
                 for ((id, song, durationMs) in wanted) {
                     if (id in UserTransitions.waves.value) continue
+                    // METH: read before? Use the copy on the phone (no download, no decode).
+                    withContext(Dispatchers.IO) { UserTransitions.loadWave(id) }?.let {
+                        UserTransitions.waveDone(id, it)
+                        continue
+                    }
                     val uri = runCatching { song.toMediaItem().localConfiguration?.uri }.getOrNull()
                     if (uri == null) {
                         UserTransitions.waveDone(id, null)
@@ -8986,7 +9010,9 @@ class PlaybackService : MediaLibraryService() {
                             .onFailure { TrackLog.d("BitChord", "Editor waves for $id failed: ${it.message}", about = id) }
                             .getOrNull()
                     }
-                    UserTransitions.waveDone(id, read?.let { (bands, length) -> UserTransitions.SongWave(0.0, length, bands.low, bands.mid, bands.high) })
+                    val wave = read?.let { (bands, length) -> UserTransitions.SongWave(0.0, length, bands.low, bands.mid, bands.high) }
+                    if (wave != null) withContext(Dispatchers.IO) { UserTransitions.storeWave(id, wave) }
+                    UserTransitions.waveDone(id, wave)
                 }
             }
         }
@@ -11088,6 +11114,7 @@ class PlaybackService : MediaLibraryService() {
 
         /** How often [driveDirectWindow] checks whether the next track's window has opened. */
         const val DIRECT_WINDOW_STEP_MS = 500L
+        const val DIRECT_WINDOW_IDLE_MS = 3_000L
 
         /**
          * How long the playhead has to run on its own after a seek before the

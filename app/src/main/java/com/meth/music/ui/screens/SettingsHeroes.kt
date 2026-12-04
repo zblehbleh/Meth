@@ -864,9 +864,6 @@ internal fun AccentPicker() {
                                 .background(
                                     when (choice) {
                                         com.meth.music.ui.theme.AccentChoice.WHITE -> androidx.compose.ui.graphics.SolidColor(MaterialTheme.colorScheme.onBackground)
-                                        com.meth.music.ui.theme.AccentChoice.SONG -> androidx.compose.ui.graphics.Brush.sweepGradient(
-                                            listOf(Color(0xFFFF5A5F), Color(0xFFF59E0B), Color(0xFF1ED760), Color(0xFF3B82F6), Color(0xFFA78BFA), Color(0xFFFF5A5F)),
-                                        )
                                         else -> androidx.compose.ui.graphics.SolidColor(choice.color!!)
                                     },
                                 ),
@@ -892,7 +889,6 @@ internal fun AccentPicker() {
                                     com.meth.music.ui.theme.AccentChoice.AMBER -> R.string.meth_accent_amber
                                     com.meth.music.ui.theme.AccentChoice.PINK -> R.string.meth_accent_pink
                                     com.meth.music.ui.theme.AccentChoice.WHITE -> R.string.meth_accent_white
-                                    com.meth.music.ui.theme.AccentChoice.SONG -> R.string.meth_accent_song
                                 },
                             ),
                             style = MaterialTheme.typography.labelMedium,
