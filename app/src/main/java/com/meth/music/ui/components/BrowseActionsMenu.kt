@@ -279,6 +279,12 @@ fun BrowseActionsMenu(
         MethGroup {
             onTogglePin?.let { ActionRow(SfIcons.Pin, stringResource(if (isPinned) R.string.unpin else R.string.pin), onClick = it) }
             onOpen?.let { ActionRow(SfIcons.Open, target.type.localizedOpenLabel(), onClick = it) }
+            // METH: opened from a Home row: hide it from Home (Undo shows on Home for a few seconds).
+            val homeId = target.browseId?.takeIf { com.meth.music.ui.screens.HomeHide.menuIsFromHome(it) }
+            if (homeId != null) ActionRow(SfIcons.VisibilityOff, stringResource(R.string.meth_remove_from_home), onClick = {
+                com.meth.music.ui.screens.HomeHide.remove(homeId)
+                onClose?.invoke()
+            })
         }
         // Red, last. Deleting asks first, in a small pop-up.
         MethGroup {

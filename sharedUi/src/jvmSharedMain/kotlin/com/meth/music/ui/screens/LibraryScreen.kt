@@ -180,7 +180,11 @@ fun LibraryScreen(
     val libraryHidden by AppUi.host.libraryHidden.collectAsStateWithLifecycle()
     // METH: under Downloads, YouTube Music's own second chip (Playlists, Podcasts, Songs, Albums).
     var downloadsSub by rememberSaveable { mutableStateOf<LibraryKind?>(null) }
-    var grid by rememberSaveable { mutableStateOf(false) }
+    // METH: grid or list is saved (AppUi.host), so it stays after changing tabs (a listener's report).
+    val savedGrid = AppUi.host.libraryGrid?.collectAsStateWithLifecycle()
+    var localGrid by rememberSaveable { mutableStateOf(false) }
+    val grid = savedGrid?.value ?: localGrid
+    val setGrid: (Boolean) -> Unit = { if (savedGrid != null) AppUi.host.setLibraryGrid(it) else localGrid = it }
     // METH: hold a card to pick several (null: not picking), by entry key.
     var picking by remember { mutableStateOf<Set<String>?>(null) }
     var confirmDelete by remember { mutableStateOf(false) }
@@ -462,7 +466,7 @@ fun LibraryScreen(
                         sort = librarySort,
                         onSort = onSortChange,
                         grid = grid,
-                        onGrid = { grid = it },
+                        onGrid = setGrid,
                         // Only when there is no source switch row (no extension): that row has its own
                         // Customise button, and two of them side by side was a duplicate.
                         onEdit = { editing = true }.takeIf {

@@ -938,4 +938,9 @@
     <string name="meth_crash_copied">Copied</string>
     <string name="meth_crash_share">Share</string>
     <string name="meth_crash_close">Close</string>
+    <string name="meth_remove_from_home">Remove from Home</string>
+    <string name="meth_sources_artist_pages">Artist pages open on</string>
+    <string name="meth_sources_artist_pages_sub">Which service shows an artist when you tap their name</string>
+    <string name="meth_artist_pages_follow">Song\'s service</string>
+    <string name="meth_artist_pages_follow_sub">The service the song came from</string>
 </resources>

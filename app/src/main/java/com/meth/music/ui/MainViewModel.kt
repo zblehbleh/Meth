@@ -1215,22 +1215,34 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      */
     /** Every rating known for this account: the library's, then this session's. */
     val likeStatuses: StateFlow<Map<String, LikeStatus>> =
-        combine(_library, LikeState.overrides, com.meth.music.extension.ExtensionLikes.liked, AppSettings.sourceSettings) { library, overrides, extensionLiked, sources ->
+        combine(_library, LikeState.overrides, com.meth.music.extension.ExtensionLikes.liked, AppSettings.sourceSettings, _signedIn) { library, overrides, extensionLiked, sources, signedIn ->
             val liked = (library as? UiState.Success)?.data?.likedSongs
                 ?.associate { it.videoId to LikeStatus.LIKE }
                 .orEmpty()
             // Kilex: when hearts go to Spotify, a song liked there shows a full heart too
             // (through its saved YouTube Music match).
-            val spotifyLiked = if (sources.likesTo == com.meth.music.data.settings.ServiceChoice.YOUTUBE_MUSIC) emptyMap()
-                else extensionLiked.mapNotNull { id ->
-                    (com.meth.music.data.spotify.SpotifyMatchCache.lookup(id) as? com.meth.music.data.spotify.SpotifyMatchCache.Lookup.Found)
-                        ?.song?.videoId?.let { it to LikeStatus.LIKE }
-                }.toMap()
+            // METH: signed out of YouTube Music, every like goes to Spotify (see setLike), so
+            // Spotify's likes show whatever "Liked songs go to" says (a listener's report).
+            val spotifyLiked = if (sources.likesTo == com.meth.music.data.settings.ServiceChoice.YOUTUBE_MUSIC && signedIn) emptyMap()
+                else buildMap {
+                    val directConfig = com.meth.music.data.sources.SourceRegistry.extensionAudio()?.id
+                    extensionLiked.forEach { id ->
+                        // ...and the hearts read the queue's track key for it.
+                        directConfig?.let { put(com.meth.music.data.sources.SourceRegistry.trackKey(it, id), LikeStatus.LIKE) }
+                        // A song played straight from Spotify is asked about by its Spotify id.
+                        put(id, LikeStatus.LIKE)
+                        (com.meth.music.data.spotify.SpotifyMatchCache.lookup(id) as? com.meth.music.data.spotify.SpotifyMatchCache.Lookup.Found)
+                            ?.song?.videoId?.let { put(it, LikeStatus.LIKE) }
+                    }
+                }
             liked + spotifyLiked + overrides
         }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
 
     fun likeStatusOf(videoId: String): LikeStatus =
-        likeStatuses.value[videoId] ?: LikeStatus.INDIFFERENT
+        likeStatuses.value[videoId]
+            // METH: a song played straight from Spotify carries a track key; its Spotify id is inside.
+            ?: com.meth.music.data.sources.SourceRegistry.parseTrackKey(videoId)?.second?.let { likeStatuses.value[it] }
+            ?: LikeStatus.INDIFFERENT
 
     /**
      * Sets (or clears) the thumbs rating on [videoId].
@@ -5500,8 +5512,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Opens a song's artist as its service shows it: [name] (else the first artist), found by name there. */
-    fun openServiceArtistOf(song: Song, name: String? = null) {
-        val extension = serviceOf(song) ?: return
+    fun openServiceArtistOf(song: Song, name: String? = null, service: com.meth.music.extension.InstalledExtension? = null) {
+        val extension = service ?: serviceOf(song) ?: return
         val wanted = name?.takeIf { it.isNotBlank() } ?: song.artists.firstOrNull()?.name ?: song.artist.split(",", "&").first().trim()
         viewModelScope.launch {
             val found = ExtensionCalls.searchOne(extension, wanted, com.meth.music.extension.SearchKind.ARTISTS)
@@ -5522,8 +5534,29 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * returns false and the caller opens YouTube Music's page as before.
      */
     fun openServiceArtistIfFrom(song: Song?, name: String? = null): Boolean {
-        if (song == null || serviceOf(song) == null) return false
-        openServiceArtistOf(song, name)
+        if (song == null) return false
+        val fromService = serviceOf(song) != null
+        // METH: Settings → Sources → "Artist pages open on".
+        when (AppSettings.sourceSettings.value.artistPages) {
+            com.meth.music.data.settings.ArtistPages.FOLLOW_SONG -> {
+                if (!fromService) return false
+                openServiceArtistOf(song, name)
+            }
+            com.meth.music.data.settings.ArtistPages.EXTENSION -> {
+                val service = ExtensionHost.serving(com.meth.music.extension.ExtensionFeature.RADIO).firstOrNull { it.connected }
+                    ?: return false
+                openServiceArtistOf(song, name, service)
+            }
+            com.meth.music.data.settings.ArtistPages.YOUTUBE_MUSIC -> {
+                // A YouTube song: the caller opens YouTube Music's page as before.
+                if (!fromService) return false
+                val wanted = name?.takeIf { it.isNotBlank() } ?: song.artists.firstOrNull()?.name ?: song.artist.split(",", "&").first().trim()
+                viewModelScope.launch {
+                    val pageId = YtMusicRepository.findArtistPageId(wanted).getOrNull() ?: return@launch
+                    openDetail(pageId, wanted, text(R.string.artist), null, BrowseType.ARTIST)
+                }
+            }
+        }
         return true
     }
 

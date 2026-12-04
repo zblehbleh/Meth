@@ -212,6 +212,7 @@ fun HomeScreen(
     ) {
         Box(Modifier.fillMaxSize()) {
         if (backdrop != null) HomeBackdrop(backdrop, backdropBlurred, listState)
+        val homeHidden by AppUi.host.homeHidden.collectAsStateWithLifecycle()
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize(),
@@ -284,11 +285,11 @@ fun HomeScreen(
                         recentlyPlayedSkeleton()
                     }
                     itemsIndexedShelves(
-                        shelves = state.data,
+                        shelves = HomeHide.filter(state.data, homeHidden),
                         onMoodClick = onMoodClick.takeIf { selectedMood == null },
                         onMoodsShowAll = onMoodsShowAll,
                         onItemClick = onItemClick,
-                        onItemLongPress = onItemLongPress,
+                        onItemLongPress = onItemLongPress?.let { open -> { item -> HomeHide.noteMenu(item); open(item) } },
                         currentSong = currentSong,
                         isPlaying = isPlaying,
                         showSources = showSources,
@@ -305,6 +306,8 @@ fun HomeScreen(
                 }
             }
         }
+        // METH: "Removed from Home · Undo" for a few seconds.
+        HomeHideUndoBar(Modifier.align(Alignment.BottomCenter).padding(bottom = 140.dp))
         }
     }
 

@@ -80,6 +80,14 @@ interface AppUiHost {
     /** METH (Customise Library): what the main list leaves out ("artists"). */
     val libraryHidden: StateFlow<Set<String>> get() = NO_HIDDEN
 
+    /** METH: the Library shows a grid (true) or a list; kept across tabs and restarts. */
+    val libraryGrid: StateFlow<Boolean>? get() = null
+
+    /** METH: Home items removed with Remove from Home, by browse id. */
+    val homeHidden: StateFlow<Set<String>> get() = NO_HIDDEN
+    fun setHomeHidden(ids: Set<String>) = Unit
+    fun setLibraryGrid(grid: Boolean) = Unit
+
     /** METH: every downloaded song, for the Library's Downloads → Songs chip. */
     suspend fun downloadedSongs(): List<com.meth.music.data.model.Song> = emptyList()
 

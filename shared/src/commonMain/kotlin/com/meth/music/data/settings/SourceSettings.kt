@@ -17,6 +17,9 @@ enum class SearchStart { YOUTUBE_MUSIC, EXTENSION, LIBRARY }
 /** Kilex: where the sound comes from first. The other is the fallback. */
 enum class PlayFrom { YOUTUBE, EXTENSION }
 
+/** METH: which service's artist page opens: the one the song came from, or always one service. */
+enum class ArtistPages { FOLLOW_SONG, YOUTUBE_MUSIC, EXTENSION }
+
 /**
  * Kilex: Settings → Sources, as one value. Read by [com.meth.music.data.hub.MusicHub];
  * stored by the app's settings.
@@ -41,4 +44,6 @@ data class SourceSettings(
     val spotifySongsDirect: Boolean = true,
     /** Let the extension's history and recommendations learn from what is played. */
     val sendListens: Boolean = true,
+    /** METH: Settings → Sources → "Artist pages open on". Default: where the song came from. */
+    val artistPages: ArtistPages = ArtistPages.FOLLOW_SONG,
 )

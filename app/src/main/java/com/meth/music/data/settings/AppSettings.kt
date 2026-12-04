@@ -370,6 +370,22 @@ object AppSettings {
     /** METH: what the Library's main list leaves out: "artists", "downloads", "local". */
     val libraryHidden = MutableStateFlow<Set<String>>(emptySet())
 
+    /** METH: Home items the listener removed (Remove from Home), by browse id. */
+    val homeHiddenItems = MutableStateFlow<Set<String>>(emptySet())
+
+    fun setHomeHiddenItems(ids: Set<String>) {
+        homeHiddenItems.value = ids
+        prefs.edit().putStringSet(KEY_HOME_HIDDEN_ITEMS, ids).apply()
+    }
+
+    /** METH: the Library's grid (true) or list view, kept across tabs and restarts. */
+    val libraryGrid = MutableStateFlow(false)
+
+    fun setLibraryGrid(value: Boolean) {
+        libraryGrid.value = value
+        prefs.edit().putBoolean(KEY_LIBRARY_GRID, value).apply()
+    }
+
     fun setLibraryHidden(keys: Set<String>) {
         libraryHidden.value = keys
         prefs.edit().putString(KEY_LIBRARY_HIDDEN, keys.joinToString("\n")).apply()
@@ -1313,6 +1329,8 @@ object AppSettings {
         accentColor.value = prefs.getString(KEY_ACCENT_COLOR, "white") ?: "white"
         libraryStartKind.value = prefs.getString(KEY_LIBRARY_START_KIND, "") ?: ""
         libraryStartSource.value = prefs.getString(KEY_LIBRARY_START_SOURCE, "both") ?: "both"
+        libraryGrid.value = prefs.getBoolean(KEY_LIBRARY_GRID, false)
+        homeHiddenItems.value = prefs.getStringSet(KEY_HOME_HIDDEN_ITEMS, emptySet()).orEmpty().toSet()
         libraryHidden.value = prefs.getString(KEY_LIBRARY_HIDDEN, "").orEmpty().split("\n").filter { it.isNotBlank() }.toSet()
         keepPlayerScreenOn.value = prefs.getBoolean(KEY_KEEP_PLAYER_SCREEN_ON, false)
         showQualityLabel.value = prefs.getBoolean(KEY_SHOW_QUALITY_LABEL, true)
@@ -2395,6 +2413,7 @@ object AppSettings {
             .putString(KEY_SOURCES_PLAY_FROM, value.playFrom.name)
             .putBoolean(KEY_SOURCES_SEND_LISTENS, value.sendListens)
             .putString(KEY_SOURCES_LIKES_TO, value.likesTo.name)
+            .putString(KEY_SOURCES_ARTIST_PAGES, value.artistPages.name)
             .putString(KEY_SOURCES_SEARCH_START, value.searchStart.name)
             .putBoolean(KEY_SOURCES_BROWSE_EXTENSION, value.browseOnExtension)
             .putBoolean(KEY_SOURCES_SPOTIFY_DIRECT, value.spotifySongsDirect)
@@ -2429,6 +2448,7 @@ object AppSettings {
             playFrom = read(KEY_SOURCES_PLAY_FROM, defaults.playFrom) { PlayFrom.valueOf(it) },
             sendListens = prefs.getBoolean(KEY_SOURCES_SEND_LISTENS, defaults.sendListens),
             likesTo = read(KEY_SOURCES_LIKES_TO, defaults.likesTo) { ServiceChoice.valueOf(it) },
+            artistPages = read(KEY_SOURCES_ARTIST_PAGES, defaults.artistPages) { ArtistPages.valueOf(it) },
             searchStart = read(KEY_SOURCES_SEARCH_START, defaults.searchStart) { SearchStart.valueOf(it) },
             browseOnExtension = prefs.getBoolean(KEY_SOURCES_BROWSE_EXTENSION, defaults.browseOnExtension),
             spotifySongsDirect = prefs.getBoolean(KEY_SOURCES_SPOTIFY_DIRECT, defaults.spotifySongsDirect),
@@ -2982,6 +3002,8 @@ object AppSettings {
     private const val KEY_LIBRARY_START_KIND = "meth_library_start_kind"
     private const val KEY_LIBRARY_START_SOURCE = "meth_library_start_source"
     private const val KEY_LIBRARY_HIDDEN = "meth_library_hidden"
+    private const val KEY_LIBRARY_GRID = "meth_library_grid"
+    private const val KEY_HOME_HIDDEN_ITEMS = "meth_home_hidden_items"
     private const val KEY_NAV_TAB_ORDER = "meth_nav_tab_order"
     private const val KEY_AUTOMIX_WIFI_ONLY = "meth_automix_wifi_only"
     private const val KEY_KEEP_PLAYER_SCREEN_ON = "meth_keep_player_screen_on"
@@ -3136,6 +3158,7 @@ object AppSettings {
     // Kilex: a new key, so the old unused "main account" default doesn't start sending Spotify's radio.
     private const val KEY_SOURCES_UP_NEXT_V2 = "kilex_sources_up_next_2"
     private const val KEY_SOURCES_LIKES_TO = "kilex_sources_likes_to"
+    private const val KEY_SOURCES_ARTIST_PAGES = "kilex_sources_artist_pages"
     private const val KEY_SOURCES_SEARCH_START = "kilex_sources_search_start"
     private const val KEY_SOURCES_BROWSE_EXTENSION = "kilex_sources_browse_extension"
     private const val KEY_SOURCES_PLAY_FROM = "kilex_sources_play_from"

@@ -47,6 +47,10 @@ object AndroidAppUiHost : AppUiHost {
     override val libraryStartKind = AppSettings.libraryStartKind
     override val libraryStartSource = AppSettings.libraryStartSource
     override val libraryHidden = AppSettings.libraryHidden
+    override val libraryGrid = AppSettings.libraryGrid
+    override fun setLibraryGrid(grid: Boolean) = AppSettings.setLibraryGrid(grid)
+    override val homeHidden = AppSettings.homeHiddenItems
+    override fun setHomeHidden(ids: Set<String>) = AppSettings.setHomeHiddenItems(ids)
     override fun setExploreHidden(titles: Set<String>) = AppSettings.setExploreHidden(titles)
 
     /** Set by the application before [AppUi.install]. */

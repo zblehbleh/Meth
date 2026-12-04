@@ -83,6 +83,19 @@ internal fun KilexSourceChoices(extensionName: String) {
             settings.likesTo,
         ) { value -> set { it.copy(likesTo = value) } }
         RowDivider()
+        // METH: which artist page opens (a listener asked to pick one service for all).
+        Choice(
+            SfIcons.Person,
+            stringResource(R.string.meth_sources_artist_pages),
+            stringResource(R.string.meth_sources_artist_pages_sub),
+            listOf(
+                Pill(stringResource(R.string.meth_artist_pages_follow), null, icon = SfIcons.Person, caption = stringResource(R.string.meth_artist_pages_follow_sub)) to com.meth.music.data.settings.ArtistPages.FOLLOW_SONG,
+                youtube to com.meth.music.data.settings.ArtistPages.YOUTUBE_MUSIC,
+                extension to com.meth.music.data.settings.ArtistPages.EXTENSION,
+            ),
+            settings.artistPages,
+        ) { value -> set { it.copy(artistPages = value) } }
+        RowDivider()
         Choice(
             SfIcons.PlaybackQueue,
             stringResource(R.string.kilex_sources_up_next),
