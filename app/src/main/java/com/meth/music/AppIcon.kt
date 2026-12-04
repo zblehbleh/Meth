@@ -13,8 +13,10 @@ import android.content.pm.PackageManager
  * until [migrate] moves it to Default.
  */
 enum class AppIcon(val alias: String, val iconRes: Int, val labelRes: Int, val previewRes: Int? = null) {
-    Default("LauncherDefault", R.mipmap.ic_launcher, R.string.app_icon_default),
-    Black("LauncherMonochrome", R.mipmap.ic_skull_black, R.string.meth_icon_black),
+    // METH: the black skull is the default icon now; the first icon lives on as "Classic".
+    // (Swapped on the same launcher entries, so everyone's saved pick keeps working.)
+    Default("LauncherDefault", R.mipmap.ic_skull_black, R.string.app_icon_default),
+    Black("LauncherMonochrome", R.mipmap.ic_launcher, R.string.meth_icon_classic),
     Grey("LauncherSkullGrey", R.mipmap.ic_skull_grey, R.string.meth_icon_grey),
     White("LauncherSkullWhite", R.mipmap.ic_skull_white, R.string.meth_icon_white),
     Purple("LauncherSkullPurple", R.mipmap.ic_skull_purple, R.string.meth_icon_purple),
