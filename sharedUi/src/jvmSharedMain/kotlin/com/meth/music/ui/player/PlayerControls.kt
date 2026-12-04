@@ -1477,6 +1477,10 @@ private fun OutputPartyPill(
     // Party half hidden only outside a party: once in one, this is the way to
     // who's in it. Without it the output glyph stands alone, drawn like the
     // lyrics and queue glyphs either side rather than as half a capsule.
+    // METH: "Where it plays" off hides the output button too, not only the line under the
+    // controls (listeners expected the switch to remove both). Kept while in a party.
+    val outputOn by PlayerSettings.showOutputCaption.collectAsStateWithLifecycle()
+    if (!outputOn && !shown && !badge.inParty) return
     if (!shown && !badge.inParty) {
         BottomGlyph(
             icon = output.icon,

@@ -824,7 +824,7 @@
     <string name="meth_sent_listens_empty">Nothing sent yet.</string>
     <string name="meth_sent_listens_clear">Clear list</string>
     <string name="meth_set_output_caption">Where it plays</string>
-    <string name="meth_set_output_caption_sub">The line under the controls (This phone, your headphones). Off: tap the output button instead.</string>
+    <string name="meth_set_output_caption_sub">The output button and the line under the controls (This phone, your headphones). Off hides both.</string>
     <string name="meth_icon_black">Black</string>
     <string name="meth_icon_classic">Classic</string>
     <string name="meth_icon_grey">Grey</string>
