@@ -19,6 +19,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -190,8 +191,12 @@ private fun PicturePreview(image: PresenceImage, song: Song, settings: PresenceS
             contentScale = ContentScale.Crop,
             modifier = modifier.background(fill),
         )
-        PresenceImage.APP_LOGO -> Box(modifier.background(MaterialTheme.colorScheme.primary), contentAlignment = Alignment.Center) {
-            Icon(SfIcons.MusicNote, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.fillMaxWidth(0.5f))
+        // METH: the METH logo, white on black, as PresencePictures sends it to Discord.
+        PresenceImage.APP_LOGO -> Box(modifier.background(Color.Black), contentAlignment = Alignment.Center) {
+            Icon(
+                androidx.compose.ui.res.painterResource(R.drawable.ic_logo), contentDescription = null, tint = Color.White,
+                modifier = Modifier.fillMaxWidth(0.72f).aspectRatio(730f / 484f),
+            )
         }
         PresenceImage.PLAYBACK_STATUS -> Box(
             modifier.background(if (playing) Color(0xFF23A55A) else Blurple),

@@ -41,9 +41,7 @@ of each list. Each item says where it lives in the app.
   - Player: a better place for the Repeat / Loop forever (and Shuffle) buttons. Ask what feels wrong now, then show a small mock first.
   - Song matching for Chinese titles (Discord report): 伴奏版 / 纯音乐 not read as instrumental; simplified vs traditional artist names not treated as the same, so a same-name song by someone else wins and many songs grey out. Ask the reporter for version, Premium or Free, and a Copy log.
 - **Home without YouTube Music sign-in** (owner, 2026-11-30: "after a year"): what Home shows when only Spotify or nothing is signed in. Later.
-- **Before releasing 0.0.3 (remind the owner):**
-  - Discord Rich Presence: the METH logo doesn't show inside the app's Discord preview (same item as "METH logo in Discord" on the fix list). Fix and check it first.
-  - Teach the app update check to accept `M.E.T.H-<version>.apk` as well as `METH-` (`AppUpdateChecker.apkAssetUrl`). The 0.0.3 file must still be named `METH-0.0.3.apk` (0.0.2 only knows METH-); from 0.0.4 the file can be `M.E.T.H-0.0.4.apk`.
+- **From 0.0.4:** the release file can be named `M.E.T.H-<version>.apk` (0.0.3 accepts both names).
 - **Downloads revamp (2026-11-29).** "Download all" on an album saves it as an album, in its own folder (like the app the owner calls "Mort"). Owner wants that app's download engine used for every download, 24-bit included. First research how it works; ask which app "Mort" is.
 - **Mood chips order, Recommendations switch in the queue/player, story as cards, tablet layout:** in docs/context/PLAN_MENUS_AND_ONBOARDING.md ("Added by the owner").
 - **Long-press crash inside a playlist** (owner: fix later). Not reproduced yet.

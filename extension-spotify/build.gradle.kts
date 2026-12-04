@@ -29,7 +29,7 @@ plugins {
 
 val extensionId = "app.kilex.extension.spotify"
 val extensionName = "Spotify"
-val extensionVersion = "0.0.2"
+val extensionVersion = "0.0.3"
 val extensionEntry = "app.kilex.extension.spotify.SpotifyExtension"
 val extensionApiVersion = 1
 

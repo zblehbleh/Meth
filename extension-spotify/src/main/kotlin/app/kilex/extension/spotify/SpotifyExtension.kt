@@ -431,7 +431,7 @@ class SpotifyExtension : ExtensionService {
 
     companion object {
         const val EXTENSION_ID = "app.kilex.extension.spotify"
-        private const val VERSION = "0.0.2"
+        private const val VERSION = "0.0.3"
         private const val PODCASTS_MOOD = "kilex:podcasts"
         /** METH: each of the Podcasts chip's three asks gets this long (the app waits 15 s in all). */
         private const val PODCAST_PART_MS = 9_000L
