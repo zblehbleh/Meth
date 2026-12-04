@@ -6,6 +6,17 @@ Read the top 3 entries when you start.
 
 ---
 
+## 2026-12-04 (late) — Claude Opus 5.5
+- Edit song: Preview button in Select audio/video (EditSongPreview.kt, own small player; main player pauses and resumes). Row shows on every song; outside the library it says "add to library first". Video and audio now second, lyrics box slim.
+- Profile button: opens the account sheet even without a YouTube sign-in (AccountProfileSelector handles Spotify-only and nobody).
+- Artist signatures: on by default, URL https://artistsignature.velixir.run (AppSettings).
+- "Stream best quality when online" (Settings > Downloads, off by default): toMediaItem skips the download while online (streamsOverDownload in PlayerConnection.kt); PlaybackService.recoverFrom falls back to the download if the stream fails.
+- Mix this playlist: song waves saved on the phone (UserTransitions.loadWave/storeWave, cache/mix_waves, 300 kept), so each song is downloaded and decoded once. Editor frame loop runs only while playing.
+- Battery: watchDirectWindow ticks every 3 s when paused (was 0.5 s forever).
+- Removed the "Song" accent colour: it crashed Settings when nothing was playing (Default WHITE has no colour, `!!`). Saved "song" reads as White.
+- Commits 39768a74, 9950144a, 83c6c9c4, b61029fe. APK apk-test/meth-batch5.apk.
+- Next: release build when the owner says the debug is fine; Spicy Lyrics; add-on issue.
+
 ## 2026-12-04 · Claude Opus 5.5 · Listener fixes + Edit song (APK METH-0.0.2-editsong)
 
 - Commit 23dce243: backup file `METH-backup-<date>.json` (`Backup.kt`; the inner "bitchord" tag stays so old backups import); Library keeps grid/list (`AppSettings.libraryGrid` via `AppUi.host`); Remove from Home (`sharedUi/.../HomeHide.kt`: long-press a Home tile → BrowseActionsMenu row, Undo bar on Home, `AppSettings.homeHiddenItems`); Spotify likes show when YouTube is signed out and for direct Spotify songs (`MainViewModel.likeStatuses`, `likeStatusOf`); Settings → Sources → "Artist pages open on" (`SourceSettings.artistPages`, `openServiceArtistIfFrom`).
