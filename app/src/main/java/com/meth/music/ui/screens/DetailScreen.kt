@@ -437,6 +437,7 @@ fun DetailScreen(
     // artist-signature API. Drawn only when Apple has no title logo.
     val signatureEnabled by AppSettings.signatureApiEnabled.collectAsStateWithLifecycle()
     val signatureBaseUrl by AppSettings.signatureApiUrl.collectAsStateWithLifecycle()
+    val mixPlaylistOn by AppSettings.mixPlaylistEnabled.collectAsStateWithLifecycle()
     val signatureUpdates by ArtistSignatureRepository.updates.collectAsStateWithLifecycle()
     var signature by remember(page.browseId) { mutableStateOf<ArtistSignature?>(null) }
     // Opened from a track, the title is the whole credit ("A, B & C") until the
@@ -644,7 +645,8 @@ fun DetailScreen(
             }
 
             // METH: Mix this playlist (order the songs, shape each transition, hear them).
-            if (page.type == BrowseType.PLAYLIST && folder == null && select?.selecting != true && rawSongs.size >= 2) {
+            // Beta: shown only while Settings > Beta features > Mix this playlist is on.
+            if (mixPlaylistOn && page.type == BrowseType.PLAYLIST && folder == null && select?.selecting != true && rawSongs.size >= 2) {
                 item(key = "meth-mix") {
                     com.meth.music.ui.automix.MixPlaylistEntry(
                         browseId = page.browseId,

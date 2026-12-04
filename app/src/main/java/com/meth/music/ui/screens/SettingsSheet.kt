@@ -2232,6 +2232,17 @@ fun SettingsScreen(
                     onClick = { AppSettings.setSingEnabled(!singEnabled) },
                 )
             }
+            val mixTitle = stringResource(R.string.meth_mix_playlist_title_beta)
+            row(mixTitle, "mix", "playlist", "automix", "transition", "beta") {
+                val mixOn by AppSettings.mixPlaylistEnabled.collectAsStateWithLifecycle()
+                SettingsRow(
+                    icon = SfIcons.Sparkles,
+                    title = mixTitle,
+                    subtitle = stringResource(R.string.meth_mix_playlist_setting_about),
+                    trailing = { IosSwitch(checked = mixOn, onCheckedChange = AppSettings::setMixPlaylistEnabled) },
+                    onClick = { AppSettings.setMixPlaylistEnabled(!mixOn) },
+                )
+            }
             val djTitle = stringResource(R.string.meth_dj_beta_title)
             row(djTitle, "dj", "ai", "mix", "beta", "home") {
                 val dj by com.meth.music.dj.DjMemory.state.collectAsStateWithLifecycle()

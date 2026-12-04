@@ -6,6 +6,14 @@ Read the top 3 entries when you start.
 
 ---
 
+## 2026-12-04 · Claude Opus 5.5 · Crash catcher, Mix this playlist in Beta, no sign-in banner on Radio (APK METH-0.0.2-crashfix)
+
+- A listener's video: tapping the account button (signed out of YouTube, Spotify extension on) closes the app. Signed out, that button opens Settings, so Settings crashes. Not reproduced: the same release APK opens Settings fine on the emulator without the extension; the public spotify-0.0.2.kxt passes `check_extension_release.py` against this build; translations and the local-folder label are fine. Cause still unknown.
+- Crash catcher (owner said yes): `CrashCatcher.kt`. `install()` in `BitChordApplication.onCreate` saves the stack trace to `files/last_crash.txt`; `showIfAny()` in `MainActivity.onCreate` shows it once next start (Copy / Share / Close). Next: get the listener's copied text and fix the real cause.
+- Mix this playlist is a beta: Settings → Beta features → "Mix this playlist (Beta)", off by default (`AppSettings.mixPlaylistEnabled`).
+- Radio tab (`MixesScreen`): no sign-in banner when signed out (owner asked "Explore"; the banner was only on Radio). Signed out, Radio is empty.
+- Release APK: `apk-test/METH-0.0.2-crashfix.apk` (prodRelease, debug-key signed). Extension not changed.
+
 ## 2026-12-03 · Claude Opus 5.5 · Saved in, Mix this playlist, editor waves + playing line, Search moves, Home sign-in card closes (APK meth-fixes-8)
 
 - Home sign-in card: a ✕ closes it for good (`AppSettings.homeSignInHidden`, `ui/HomeSignIn.kt`); Customise Home → On Home → Sign-in card brings it back. `SignInBanner(onDismiss)`.

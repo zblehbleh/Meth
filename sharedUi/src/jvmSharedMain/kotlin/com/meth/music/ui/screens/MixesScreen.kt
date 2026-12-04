@@ -58,7 +58,6 @@ import com.meth.music.ui.components.MessageState
 import com.meth.music.ui.components.PAGE_GUTTER
 import com.meth.music.ui.components.PullToRefresh
 import com.meth.music.ui.components.ShelfRow
-import com.meth.music.ui.components.SignInBanner
 import com.meth.music.ui.components.contextClick
 import com.meth.music.ui.components.feedSkeleton
 import com.meth.music.ui.components.longPressMenuClickable
@@ -89,7 +88,7 @@ fun MixesScreen(
     listState: LazyListState,
     onItemClick: (ShelfItem) -> Unit,
     onRetry: () -> Unit,
-    onSignIn: () -> Unit,
+    @Suppress("UNUSED_PARAMETER") onSignIn: () -> Unit,
     refreshing: Boolean,
     onRefresh: () -> Unit,
     pullState: PullToRefreshState,
@@ -185,11 +184,8 @@ fun MixesScreen(
                 }
             }
             // Every mix here is made from an account's listening; signed out
-            // there is nothing to show but the way in.
-            if (!signedIn) {
-                item(key = "sign-in") { SignInBanner(onSignIn = onSignIn) }
-                return@LazyColumn
-            }
+            // there is nothing to show. No sign-in banner here (owner): Home has the way in.
+            if (!signedIn) return@LazyColumn
             when (state) {
                 is UiState.Loading -> feedSkeleton()
                 is UiState.Error -> item(key = "error") {

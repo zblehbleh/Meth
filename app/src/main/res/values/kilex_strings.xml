@@ -926,8 +926,16 @@
         <item quantity="other">Remove from %d playlists</item>
     </plurals>
     <string name="meth_mix_playlist">Mix this playlist</string>
+    <string name="meth_mix_playlist_title_beta">Mix this playlist (Beta)</string>
+    <string name="meth_mix_playlist_setting_about">Order a playlist\'s songs and shape each transition. Off hides the row on playlists.</string>
     <string name="meth_mix_playlist_sub">Order the songs and shape each transition</string>
     <string name="meth_play_mix">Play mix</string>
     <string name="meth_mix_order_own">Hold the lines and drag a song to move it. This changes the playlist too.</string>
     <string name="meth_mix_order_kept">Hold the lines and drag a song to move it. The new order is kept in METH. The playlist itself does not change.</string>
+    <string name="meth_crash_title">METH closed last time</string>
+    <string name="meth_crash_message">Sorry, the app crashed. Please copy this and send it to us, so we can fix it.</string>
+    <string name="meth_crash_copy">Copy</string>
+    <string name="meth_crash_copied">Copied</string>
+    <string name="meth_crash_share">Share</string>
+    <string name="meth_crash_close">Close</string>
 </resources>

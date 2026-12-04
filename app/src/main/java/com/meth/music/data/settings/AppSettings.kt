@@ -475,6 +475,14 @@ object AppSettings {
     /** METH: Sing (Beta) at all: off hides it from the song menu and the lyrics screen. Off by default. */
     val singEnabled = MutableStateFlow(false)
 
+    /** METH: Mix this playlist (Beta): the row under a playlist's header. Off by default. */
+    val mixPlaylistEnabled = MutableStateFlow(false)
+
+    fun setMixPlaylistEnabled(value: Boolean) {
+        mixPlaylistEnabled.value = value
+        prefs.edit().putBoolean(KEY_MIX_PLAYLIST_ENABLED, value).apply()
+    }
+
     /** The lyrics screen's mic: Sing is on and the listener asked for the mic there. */
     val singMicShown = MutableStateFlow(false)
 
@@ -1300,6 +1308,7 @@ object AppSettings {
         automixWifiOnly.value = prefs.getBoolean(KEY_AUTOMIX_WIFI_ONLY, false)
         singOnLyrics.value = prefs.getBoolean(KEY_SING_ON_LYRICS, false)
         singEnabled.value = prefs.getBoolean(KEY_SING_ENABLED, false)
+        mixPlaylistEnabled.value = prefs.getBoolean(KEY_MIX_PLAYLIST_ENABLED, false)
         extensionAutoUpdate.value = prefs.getBoolean(KEY_EXTENSION_AUTO_UPDATE, true)
         accentColor.value = prefs.getString(KEY_ACCENT_COLOR, "white") ?: "white"
         libraryStartKind.value = prefs.getString(KEY_LIBRARY_START_KIND, "") ?: ""
@@ -2967,6 +2976,7 @@ object AppSettings {
     private const val KEY_SMART_FADE = "smart_fade_enabled"
     private const val KEY_SING_ON_LYRICS = "meth_sing_on_lyrics"
     private const val KEY_SING_ENABLED = "meth_sing_enabled"
+    private const val KEY_MIX_PLAYLIST_ENABLED = "meth_mix_playlist_enabled"
     private const val KEY_EXTENSION_AUTO_UPDATE = "kilex_extensions_auto_update"
     private const val KEY_ACCENT_COLOR = "meth_accent_color"
     private const val KEY_LIBRARY_START_KIND = "meth_library_start_kind"
