@@ -7,6 +7,8 @@ of each list. Each item says where it lives in the app.
 
 ## Now
 
+- **Stability batch built 2026-12-06** (see HANDOFF): Spotify ranged reads with backup links, no mid-song switching, Spotify falls back to YouTube instead of skipping, Play from sources match in three looks, Home keeps scroll, album artist tap, Spotify profile photo. Waiting for the owner's phone test with logs.
+
 - **Owner's fix list + Discord list, built 2026-12-03** (branch `kilex/fixes-navbar-heart`, see HANDOFF): Spotify songs play from setting, nav bar editor, mini-player heart, BitChord 1.10.1 fixes, player hide switches, AutoMix Wi-Fi only, Don't play this song, radio in front, Spotify album/discography, refresh spinner, download lyrics/covers, Downloads Add to queue, Sent to Spotify list. Waiting: APK when the owner says the fixes are final; Copy log for the pausing bug.
 
 - **Spotify direct, no matching, Free too, built 2026-12-03** (APK `apk-test/meth-spotify-direct.apk` + `apk-test/spotify-direct.kxt`, D38). Waiting for the phone test on Free and Premium. Next: show "Ad" in the player while a Spotify ad plays.
@@ -19,6 +21,8 @@ of each list. Each item says where it lives in the app.
 - **Spotify likes and playlists the Melo way** (docs/context/PLAN_MELO_WAY.md): instant, reliable, no refresh. Then no-match songs play from Spotify, not the Spotify app.
 
 ## Next
+- **Original-language titles toggle** (Spotify, Korean etc.): test which Accept-Language brings native names, then add the toggle through the extension contract.
+- **Pause/skip bug** (previous song keeps playing, pause ignored) and **send listens glitches**: need a phone log.
 - **Spicy Lyrics:** sign-ups closed (2026-12-04). When a publishable key (sl_pk_…) exists: add as a lyrics source with their credit line.
 - **Battery drain:** measure on the owner's phone (batterystats), then fix the top items.
 - **Settings crash after updating:** wait for the crash catcher's text from a listener.

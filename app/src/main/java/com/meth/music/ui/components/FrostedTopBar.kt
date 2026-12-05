@@ -590,7 +590,10 @@ fun TopBarAccountButton(
                 )
             },
     ) {
-        val photo = account?.thumbnailUrl
+        // METH: signed in to Spotify only: Spotify's own account photo.
+        com.meth.music.extension.ServiceProfilePhoto.start()
+        val servicePhoto by com.meth.music.extension.ServiceProfilePhoto.url.collectAsStateWithLifecycle()
+        val photo = account?.thumbnailUrl ?: servicePhoto.takeIf { account == null }
         if (photo != null) {
             AsyncImage(
                 model = photo,

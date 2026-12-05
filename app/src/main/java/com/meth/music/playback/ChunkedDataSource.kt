@@ -43,9 +43,19 @@ import java.io.InterruptedIOException
  */
 @UnstableApi
 class ChunkedDataSource(
-    private val upstream: DataSource,
+    private val plain: DataSource,
     private val chunkBytes: Long,
+    /** METH: what [RangedStreams] files are read through (short time limits), or [plain]. */
+    private val rangedUpstream: DataSource? = null,
 ) : DataSource {
+
+    /** The source reads go through now: [rangedUpstream] for a ranged file, else [plain]. */
+    private var upstream: DataSource = plain
+
+    /** METH: a [RangedStreams] file: its links, the one in use, and whether its size is known. */
+    private var ranged = false
+    private var links: List<String> = emptyList()
+    private var linkIndex = 0
 
     private var baseSpec: DataSpec? = null
     private var position = 0L
@@ -58,7 +68,8 @@ class ChunkedDataSource(
     private var passthrough = false
 
     override fun addTransferListener(transferListener: TransferListener) {
-        upstream.addTransferListener(transferListener)
+        plain.addTransferListener(transferListener)
+        rangedUpstream?.addTransferListener(transferListener)
     }
 
     /**
@@ -69,8 +80,11 @@ class ChunkedDataSource(
     override fun open(dataSpec: DataSpec): Long {
         baseSpec = dataSpec
         position = dataSpec.position
+        ranged = false
+        upstream = plain
 
         val total = dataSpec.uri.getQueryParameter("clen")?.toLongOrNull()
+        if (total == null && RangedStreams.isRanged(dataSpec.uri.toString())) return openRanged(dataSpec)
         if (total == null) {
             passthrough = true
             chunkOpen = true
@@ -107,7 +121,40 @@ class ChunkedDataSource(
         return bytesRemaining
     }
 
+    /**
+     * METH: a [RangedStreams] file. The first range also tells the file's size (Content-Range),
+     * so the rest is read range by range as a googlevideo file is. A server that sends the whole
+     * file instead is read as it comes.
+     */
+    private fun openRanged(dataSpec: DataSpec): Long {
+        passthrough = false
+        ranged = true
+        upstream = rangedUpstream ?: plain
+        links = RangedStreams.linksFor(dataSpec.uri.toString())
+        linkIndex = 0
+        rangeBytes = minOf(chunkBytes, RANGED_CHUNK_BYTES)
+        bytesRemaining = if (dataSpec.length == C.LENGTH_UNSET.toLong()) Long.MAX_VALUE else dataSpec.length
+        openChunk()
+        val total = upstream.responseHeaders.entries
+            .firstOrNull { it.key.equals("Content-Range", ignoreCase = true) }
+            ?.value?.firstOrNull()
+            ?.substringAfterLast('/')?.trim()?.toLongOrNull()
+        if (total == null) {
+            // No size given: read the rest as one request, as before.
+            closeChunk()
+            passthrough = true
+            chunkOpen = true
+            val spec = dataSpec.buildUpon().setUri(android.net.Uri.parse(links[linkIndex])).build()
+            return upstream.open(spec)
+        }
+        val end = if (dataSpec.length == C.LENGTH_UNSET.toLong()) total else minOf(total, position + dataSpec.length)
+        bytesRemaining = (end - position).coerceAtLeast(0L)
+        chunkRemaining = minOf(chunkRemaining, bytesRemaining)
+        return bytesRemaining
+    }
+
     private fun openChunk() {
+        if (ranged) return openRangedChunk()
         val length = minOf(rangeBytes, bytesRemaining)
         val spec = requireNotNull(baseSpec).buildUpon()
             .setPosition(position)
@@ -138,6 +185,50 @@ class ChunkedDataSource(
     }
 
     /**
+     * METH: one range of a [RangedStreams] file. A failed range is asked again on the next link
+     * (a short wait between), so one slow or broken server never stops the song.
+     */
+    private fun openRangedChunk() {
+        val length = minOf(rangeBytes, bytesRemaining)
+        var last: Exception? = null
+        repeat(maxOf(MAX_RANGE_TRIES, links.size)) { attempt ->
+            val link = links[linkIndex]
+            val spec = requireNotNull(baseSpec).buildUpon()
+                .setUri(android.net.Uri.parse(link))
+                .setPosition(position)
+                .setLength(length)
+                .build()
+            val started = System.currentTimeMillis()
+            try {
+                upstream.open(spec)
+                if (System.currentTimeMillis() - started > SLOW_RANGE_MS && links.size > 1) {
+                    RangedStreams.penalise(link)
+                } else {
+                    RangedStreams.cleared(link)
+                }
+                chunkRemaining = length
+                chunkOpen = true
+                return
+            } catch (e: java.io.IOException) {
+                runCatching { upstream.close() }
+                if (cancelled(e)) throw e
+                // The file ends here: nothing to try again.
+                if (e is HttpDataSource.InvalidResponseCodeException && e.responseCode == 416) throw e
+                last = e
+                RangedStreams.penalise(link)
+                TrackLog.w(TAG, "range $position-${position + length - 1} failed on ${spec.uri.host} (try ${attempt + 1}): ${e.message}")
+                linkIndex = (linkIndex + 1) % links.size
+                try {
+                    Thread.sleep(RETRY_WAIT_MS * (attempt + 1))
+                } catch (_: InterruptedException) {
+                    throw InterruptedIOException("range retry interrupted")
+                }
+            }
+        }
+        throw last ?: java.io.IOException("every link failed")
+    }
+
+    /**
      * Hands a refusal back to whoever minted the URL that was refused.
      *
      * [StreamResolver] sorts out whether the URL was one of its own — see
@@ -163,7 +254,8 @@ class ChunkedDataSource(
                 closeChunk()
                 openChunk()
             }
-            val read = upstream.read(buffer, offset, minOf(length.toLong(), chunkRemaining).toInt())
+            val read = if (ranged) readRanged(buffer, offset, length)
+            else upstream.read(buffer, offset, minOf(length.toLong(), chunkRemaining).toInt())
             if (read != C.RESULT_END_OF_INPUT) {
                 position += read
                 chunkRemaining -= read
@@ -175,10 +267,39 @@ class ChunkedDataSource(
         return C.RESULT_END_OF_INPUT
     }
 
+    /** METH: a read of a ranged file; a cut or stalled range opens again from where it broke. */
+    private fun readRanged(buffer: ByteArray, offset: Int, length: Int): Int {
+        var tries = 0
+        while (true) {
+            try {
+                return upstream.read(buffer, offset, minOf(length.toLong(), chunkRemaining).toInt())
+            } catch (e: java.io.IOException) {
+                // A stalled read (socket time limit) is a cut too; a cancelled one is not.
+                if (cancelled(e) || ++tries > MAX_READ_RETRIES) throw e
+                TrackLog.w(TAG, "range read cut at $position (${e.message}); asking again")
+            }
+            RangedStreams.penalise(links[linkIndex])
+            linkIndex = (linkIndex + 1) % links.size
+            closeChunk()
+            openRangedChunk()
+        }
+    }
+
+    /** METH: the player cancelled this read (a skip, a seek): never asked again. */
+    private fun cancelled(e: Throwable): Boolean {
+        if (Thread.currentThread().isInterrupted) return true
+        var t: Throwable? = e
+        repeat(4) {
+            if (t is InterruptedIOException && t !is java.net.SocketTimeoutException) return true
+            t = t?.cause ?: return false
+        }
+        return false
+    }
+
     private fun closeChunk() {
         if (chunkOpen) {
-            upstream.close()
             chunkOpen = false
+            if (ranged) runCatching { upstream.close() } else upstream.close()
         }
     }
 
@@ -198,14 +319,23 @@ class ChunkedDataSource(
 
         /** Enough to ride out a truncated range, not enough to hang on a dead one. */
         const val MAX_EMPTY_RANGES = 3
+
+        /** METH: a ranged file's range: about one 10 s piece of a 160 kbit/s song, as players fetch it. */
+        const val RANGED_CHUNK_BYTES = 256L * 1024
+        const val MAX_RANGE_TRIES = 4
+        const val MAX_READ_RETRIES = 3
+        const val RETRY_WAIT_MS = 250L
+        const val SLOW_RANGE_MS = 5_000L
     }
 
     /** Wraps [upstream]'s sources so everything opened through it is ranged. */
     class Factory(
         private val upstream: DataSource.Factory,
         private val chunkBytes: Long,
+        /** METH: for [RangedStreams] files, with short time limits so a stall is retried soon. */
+        private val rangedUpstream: DataSource.Factory? = null,
     ) : DataSource.Factory {
         override fun createDataSource(): DataSource =
-            ChunkedDataSource(upstream.createDataSource(), chunkBytes)
+            ChunkedDataSource(upstream.createDataSource(), chunkBytes, rangedUpstream?.createDataSource())
     }
 }

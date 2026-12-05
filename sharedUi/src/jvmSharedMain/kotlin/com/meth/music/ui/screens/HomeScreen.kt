@@ -190,9 +190,15 @@ fun HomeScreen(
         else -> null
     }
     val backdropBlurred = backdropUrl == null
-    // A new mood starts at its top.
+    // A new mood starts at its top. METH: only when the mood really changed: coming back to
+    // Home (Back from an album or artist) keeps the place it was left at.
     androidx.compose.runtime.LaunchedEffect(selectedMood) {
-        if (listState.firstVisibleItemIndex > 2) listState.scrollToItem(0)
+        val moodKey = selectedMood?.toString()
+        if (moodKey != lastHomeMood) {
+            val first = lastHomeMood == UNSET_MOOD
+            lastHomeMood = moodKey
+            if (!first && listState.firstVisibleItemIndex > 2) listState.scrollToItem(0)
+        }
     }
     // Top Picks' pictures and motion wait for the feed — see LocalArtworkImages.
     val feedReady = state !is UiState.Loading
@@ -1197,3 +1203,7 @@ private fun PlayAllPill(onClick: () -> Unit) {
         )
     }
 }
+
+/** METH: the mood Home showed last, kept while Home is off screen (see the mood scroll above). */
+private const val UNSET_MOOD = "<unset>"
+private var lastHomeMood: String? = UNSET_MOOD

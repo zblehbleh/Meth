@@ -76,6 +76,9 @@ class ExtensionSource(
             ExtensionCalls.drmAudio(extension, trackId) ?: return null
         }
         val url = audio.urls.firstOrNull() ?: return null
+        // METH: read in small ranges, with every link as a backup: one long read of the whole
+        // file stalled after the first seconds on some servers and the song stopped.
+        com.meth.music.playback.RangedStreams.register(audio.urls)
         ExtensionPlayback.opened(url, trackId)
         ExtensionDrm.use(extension.id)
         return SourceStream(

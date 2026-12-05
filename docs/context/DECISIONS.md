@@ -223,3 +223,9 @@ glass bar's own circle is kept for it only while it is last. Save to playlist fo
 the playlists that already hold it, ticked and first ("Saved in"); unticking takes the song out the
 same way each playlist page's Remove does (Liked Songs: an un-like). There is no second sheet.
 A playlist that can't be read stays unknown, never "not in it".
+
+## D43 · Extension files are read in ranges, and songs keep their source (2026-12-06)
+An extension's audio file (no size in its link) is registered in `RangedStreams` and read by
+`ChunkedDataSource` in small ranges, retrying on the other links. Automatic quality upgrades never
+switch a Spotify song or a hand-picked song, and only cut in during a song's first 60 s. A hand pick
+in Play from ignores the quality ceiling and is matched in three looser looks.

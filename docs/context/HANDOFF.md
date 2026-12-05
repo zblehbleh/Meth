@@ -6,6 +6,15 @@ Read the top 3 entries when you start.
 
 ---
 
+## 2026-12-06 — Claude Opus 5.5 · Stability: Spotify stops, sources, skips
+- Spotify songs stopped at ~9 s: the app read the extension's file in one long request from the first link only. Now `RangedStreams.kt` (generic, no Spotify code) marks extension files; `ChunkedDataSource` reads them in 256 KB ranges, learns the size from Content-Range, and on a failed, cut or stalled range tries the next link (8 s limits, slow hosts tried last). Idea from Revera/Myspoti's CdnItem; no code copied.
+- No mid-song switching: automatic upgrades skip Spotify songs and hand-picked songs, and only cut in during the first 60 s (`UPGRADE_LATEST_MS`). Play from uses `swapIn(..., automatic = false)`.
+- A Spotify song that fails twice plays its YouTube Music copy (`spotifyRescued` in `recoverFrom`), else the queue moves on; no more silent 1–2 song skips for it.
+- Play from Spotify after Play from YouTube puts the same Spotify song back (`restoreSpotifyOriginal`).
+- Play from a source (Qobuz, Tidal, add-ons): `SourceResolver.streamFrom` ignores the quality ceiling, searches once (MemoSearch) and looks three times: exact copy, then same artist ±12 s, then the matcher alone (rows without a length, artist in another script). `PlayFrom.TRY_MS` 25 s.
+- Home keeps its scroll on Back (the mood scroll-to-top ran every time Home came back). Album page: artist with no id (Spotify albums) is tappable and found by name (`openDetail` with a blank id). Profile button shows the Spotify photo when only Spotify is signed in (`ServiceProfilePhoto.kt`).
+- Not done: titles in their original language (Spotify answers in the request language; needs a phone test of Accept-Language before adding a toggle through the extension contract); "pause doesn't work / previous song keeps playing" and send-listens glitches need a phone log; app speed audit.
+
 ## 2026-12-04 (late) — Claude Opus 5.5
 - Edit song: Preview button in Select audio/video (EditSongPreview.kt, own small player; main player pauses and resumes). Row shows on every song; outside the library it says "add to library first". Video and audio now second, lyrics box slim.
 - Profile button: opens the account sheet even without a YouTube sign-in (AccountProfileSelector handles Spotify-only and nobody).

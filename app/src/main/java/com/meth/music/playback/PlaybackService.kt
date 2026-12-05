@@ -2002,7 +2002,18 @@ class PlaybackService : MediaLibraryService() {
             // Innermost, so it chunks the real googlevideo URL the resolver
             // above has already substituted in — see [ChunkedDataSource] for
             // why an open-ended read of one is worth avoiding.
-            ChunkedDataSource.Factory(OkHttpDataSource.Factory(Http.client), STREAM_CHUNK_BYTES),
+            // METH: files with backup links ([RangedStreams]) get short time limits, so a stalled
+            // range is asked again on another link within seconds, not after 30 s of spinning.
+            ChunkedDataSource.Factory(
+                OkHttpDataSource.Factory(Http.client),
+                STREAM_CHUNK_BYTES,
+                OkHttpDataSource.Factory(
+                    Http.client.newBuilder()
+                        .connectTimeout(RANGED_TIMEOUT_S, java.util.concurrent.TimeUnit.SECONDS)
+                        .readTimeout(RANGED_TIMEOUT_S, java.util.concurrent.TimeUnit.SECONDS)
+                        .build(),
+                ),
+            ),
         ) { dataSpec ->
             // Wrapped rather than folded into the resolver above so the record
             // is made in one place for every branch of it, and made from what
@@ -5004,6 +5015,23 @@ class PlaybackService : MediaLibraryService() {
                 return
             }
         }
+        // METH: a Spotify song Spotify can't play (twice) goes to its YouTube Music copy
+        // instead of being skipped. Once per song, so a song on neither can still move on.
+        if (attempts >= 2 && uri?.authority == "source" && spotifyRescued.add(mediaId)) {
+            val configId = uri.getQueryParameter("s")
+            val song = item.toSong()
+            if (configId != null && SourceRegistry.config(configId)?.kind == SourceKind.EXTENSION &&
+                com.meth.music.data.sources.ExtensionPlayback.isDirect(song)
+            ) {
+                val youtubeId = SourceRegistry.active().firstOrNull { it.kind == SourceKind.YOUTUBE }?.configId
+                if (youtubeId != null) {
+                    TrackLog.w("Kilex", "$mediaId: Spotify failed twice; playing its YouTube Music copy", about = mediaId)
+                    recoveries.remove(mediaId)
+                    playSpotifySongFromYouTube(mediaId, youtubeId, song, rescue = true)
+                    return
+                }
+            }
+        }
         // A manifest read as audio is not a broken stream, and everything below
         // this line would treat it as one. Ahead of the verdict and the attempt
         // budget for the same reason as the local-file case above: this is not
@@ -5545,6 +5573,9 @@ class PlaybackService : MediaLibraryService() {
         val item = player.currentMediaItem ?: return
         val mediaId = item.mediaId
         val uri = item.localConfiguration?.uri
+        // METH: a Spotify song, or a source the listener picked, stays on what plays: an
+        // automatic switch mid-song (Spotify to Qobuz to Tidal) broke the sound for many.
+        if (com.meth.music.data.sources.ExtensionPlayback.isHeard(mediaId) || handPicked == mediaId) return
         val alreadyPending = QualityUpgrade.isPending(mediaId)
         val shelved = QualityUpgrade.shelvedFor(mediaId)
         if (shelved == null && !alreadyPending && !QualityUpgrade.couldStillUpgrade(mediaId, uri)) return
@@ -5668,6 +5699,9 @@ class PlaybackService : MediaLibraryService() {
     @Volatile
     private var handPicked: String? = null
 
+    /** METH: Spotify songs already sent to their YouTube Music copy after failing (once each). */
+    private val spotifyRescued = java.util.Collections.newSetFromMap(java.util.concurrent.ConcurrentHashMap<String, Boolean>())
+
     /**
      * METH: "Play from" one source. YouTube means the original copy. Anything else is looked
      * up on that source alone for [PlayFrom.TRY_MS], then swapped in with the usual audition,
@@ -5690,6 +5724,7 @@ class PlaybackService : MediaLibraryService() {
             PlayFrom.report(mediaId, configId, null)
             return
         }
+        if (kind == SourceKind.EXTENSION && restoreSpotifyOriginal(mediaId, configId)) return
         if (kind == SourceKind.YOUTUBE && com.meth.music.data.sources.ExtensionPlayback.isDirect(song)) {
             // A Spotify song playing Spotify's audio: its YouTube Music copy is searched now
             // (the one place a Spotify song is matched while it plays) and takes its place.
@@ -5725,7 +5760,7 @@ class PlaybackService : MediaLibraryService() {
                         com.meth.music.data.sources.ExtensionPlayback.markPlaying(mediaId, it)
                     }
                 }
-                swapIn(mediaId, stream)
+                swapIn(mediaId, stream, automatic = false)
                 if (kind == SourceKind.EXTENSION) withContext(Dispatchers.Main) {
                     this@PlaybackService.player?.let { com.meth.music.extension.ListenMirror.onPlayer(this@PlaybackService, it) }
                 }
@@ -5764,7 +5799,30 @@ class PlaybackService : MediaLibraryService() {
      * METH: "Play from YouTube" on a Spotify song (Spotify's audio): its YouTube Music copy is
      * found and replaces it in the queue at the same second. Not found: it keeps playing Spotify.
      */
-    private fun playSpotifySongFromYouTube(mediaId: String, configId: String, song: Song) {
+    /** METH: YouTube copies put in for "Play from YouTube", by their id, with the Spotify song they replaced. */
+    private val swappedFromSpotify = java.util.concurrent.ConcurrentHashMap<String, Song>()
+
+    /**
+     * METH: Play from Spotify on a song that was a Spotify song before "Play from YouTube": put the
+     * original back at the same second. Searching Spotify for the YouTube copy's title used to miss
+     * ("Not found here"), so the song could not go back.
+     */
+    private fun restoreSpotifyOriginal(mediaId: String, configId: String): Boolean {
+        val original = swappedFromSpotify[mediaId] ?: return false
+        val p = player ?: return false
+        val index = p.currentMediaItemIndex.takeIf { p.currentMediaItem?.mediaId == mediaId } ?: return false
+        val position = p.currentPosition
+        val wasPlaying = p.isPlaying || p.playWhenReady
+        swappedFromSpotify.remove(mediaId)
+        TrackLog.i("Kilex", "Play from Spotify: back to \"${original.title}\"", about = mediaId)
+        p.replaceMediaItem(index, original.toMediaItem())
+        p.seekTo(index, position)
+        if (wasPlaying) p.play()
+        PlayFrom.report(original.videoId, configId, null)
+        return true
+    }
+
+    private fun playSpotifySongFromYouTube(mediaId: String, configId: String, song: Song, rescue: Boolean = false) {
         upgradeJob?.cancel()
         PlayFrom.report(mediaId, configId, PlayFrom.Status.TRYING)
         upgradeJob = scope.launch(TrackLog.about(mediaId)) {
@@ -5775,6 +5833,8 @@ class PlaybackService : MediaLibraryService() {
                 if (copy == null) {
                     TrackLog.i("Kilex", "Play from YouTube: \"${song.title}\" isn't on YouTube Music", about = mediaId)
                     PlayFrom.report(mediaId, configId, PlayFrom.Status.NOT_FOUND)
+                    // METH: a failed Spotify song on neither service: the queue moves on.
+                    if (rescue) skipPastUnplayable(mediaId, "not playable on Spotify or YouTube Music")
                     return@launch
                 }
                 val p = this@PlaybackService.player ?: return@launch
@@ -5783,8 +5843,12 @@ class PlaybackService : MediaLibraryService() {
                 val position = p.currentPosition
                 val wasPlaying = p.isPlaying || p.playWhenReady
                 TrackLog.i("Kilex", "Play from YouTube: \"${song.title}\" -> ${copy.videoId}", about = mediaId)
+                // METH: kept, so Play from Spotify puts the very same Spotify song back.
+                swappedFromSpotify[copy.videoId] = song
                 p.replaceMediaItem(index, copy.toMediaItem())
                 p.seekTo(index, position)
+                // After a failure the player waits in IDLE: it is started again here.
+                if (p.playbackState == Player.STATE_IDLE) p.prepare()
                 if (wasPlaying) p.play()
                 PlayFrom.report(copy.videoId, configId, null)
             } catch (e: CancellationException) {
@@ -5793,6 +5857,7 @@ class PlaybackService : MediaLibraryService() {
             } catch (e: Exception) {
                 TrackLog.w("Kilex", "Play from YouTube failed: ${e.message}", about = mediaId)
                 PlayFrom.report(mediaId, configId, PlayFrom.Status.FAILED)
+                if (rescue) skipPastUnplayable(mediaId, "Spotify and YouTube Music both failed")
             }
         }
     }
@@ -5962,7 +6027,7 @@ class PlaybackService : MediaLibraryService() {
      * playback URI differs, so an item rebuilt identically would be accepted
      * and quietly keep playing the old stream.
      */
-    private suspend fun swapIn(mediaId: String, stream: SourceStream) {
+    private suspend fun swapIn(mediaId: String, stream: SourceStream, automatic: Boolean = true) {
         // A search or a shelved proof can outlive the ceiling it was made
         // under — see [onCeilingLowered]. Asked again here, where it decides
         // whether the audio is cut, rather than only where it was found.
@@ -5973,6 +6038,11 @@ class PlaybackService : MediaLibraryService() {
         val at = withContext(Dispatchers.Main) { swapPointFor(mediaId) } ?: return
         if (at.duration > 0 && at.duration - at.position < UPGRADE_MIN_REMAINING_MS) {
             TrackLog.d("BitChord", "upgrade abandoned: only ${at.duration - at.position}ms of the track left")
+            return
+        }
+        // METH: an automatic upgrade only near the start; later the song keeps its source.
+        if (automatic && at.position > UPGRADE_LATEST_MS) {
+            TrackLog.d("BitChord", "upgrade dropped: ${at.position / 1000}s in, the song keeps its source", about = mediaId)
             return
         }
 
@@ -11151,6 +11221,8 @@ class PlaybackService : MediaLibraryService() {
 
         /** Upper bound per range; [PlayerClient.rangeBytesFor] narrows it per client. */
         const val STREAM_CHUNK_BYTES = 1L * 1024 * 1024
+        /** METH: time limit for one range of a [RangedStreams] file before another link is tried. */
+        const val RANGED_TIMEOUT_S = 8L
 
         /** Shortest gap "skip silence" is allowed to touch. */
         const val MIN_SILENCE_US = 1_000_000L
@@ -11211,6 +11283,9 @@ class PlaybackService : MediaLibraryService() {
          * be worth the break in the audio it costs.
          */
         const val UPGRADE_MIN_REMAINING_MS = 20_000L
+
+        /** METH: an automatic upgrade is cut in only this early in a song, never later. */
+        const val UPGRADE_LATEST_MS = 60_000L
 
         /** Minimum interval between accepted listener-requested quality retries. */
         const val MANUAL_UPGRADE_COOLDOWN_MS = 30_000L

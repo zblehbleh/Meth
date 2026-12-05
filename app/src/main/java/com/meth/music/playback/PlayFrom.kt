@@ -18,7 +18,9 @@ import kotlinx.coroutines.flow.StateFlow
 object PlayFrom {
 
     /** How long one source gets to find the song before the sheet says "Not found". */
-    const val TRY_MS = 8_000L
+    // METH: add-ons that front several catalogues often need more than 8 s; 15 s stops "Not found"
+    // for songs they do have. 25 s: a module walks its backends for 7-13 s before the file opens.
+    const val TRY_MS = 25_000L
 
     /** What the sheet shows on a source's row while, and after, it is tried. */
     enum class Status { TRYING, NOT_FOUND, FAILED }

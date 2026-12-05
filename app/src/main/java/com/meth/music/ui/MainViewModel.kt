@@ -5081,6 +5081,18 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         /** METH: songs already known (a playlist just made): shown at once, the real listing replaces them. */
         knownSongs: List<Song> = emptyList(),
     ) {
+        // METH: an artist with no id (tapped on a Spotify album): found by name, on the
+        // service the album came from (Settings → Artist pages), else on YouTube Music.
+        if (browseId.isBlank() && type == BrowseType.ARTIST) {
+            if (title.isBlank()) return
+            val song = (_detailStack.value.lastOrNull()?.songs as? UiState.Success)?.data?.firstOrNull()
+            if (song != null && openServiceArtistIfFrom(song, title)) return
+            viewModelScope.launch {
+                val pageId = YtMusicRepository.findArtistPageId(title).getOrNull() ?: return@launch
+                openDetail(pageId, title, text(R.string.artist), null, BrowseType.ARTIST)
+            }
+            return
+        }
         // METH: the artist page's "Liked songs" card (see ServiceArtistExtras).
         if (browseId.startsWith(SERVICE_LIKED_PREFIX)) {
             _detailStack.value.lastOrNull { it.serviceArtist?.artistId == browseId.removePrefix(SERVICE_LIKED_PREFIX) }

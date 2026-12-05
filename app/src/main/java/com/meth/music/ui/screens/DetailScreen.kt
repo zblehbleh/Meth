@@ -1172,12 +1172,16 @@ private fun ReleaseHeader(
                 modifier = Modifier
                     .padding(horizontal = HEADER_GUTTER)
                     .let { m ->
-                        val id = artist?.artistId
-                        if (id == null || onArtistClick == null) {
+                        // METH: a song with no artist id (a Spotify album's) still opens its
+                        // artist: a blank id makes the page find the artist by name.
+                        val id = artist?.artistId ?: ""
+                        val name = artist?.artists?.firstOrNull()?.name
+                            ?: artist?.artist?.split(",", "&")?.firstOrNull()?.trim()
+                        if (onArtistClick == null || (id.isBlank() && name.isNullOrBlank())) {
                             m
                         } else {
                             m.clip(RoundedCornerShape(6.dp))
-                                .clickable { onArtistClick(id, artist.artist) }
+                                .clickable { onArtistClick(id, if (id.isBlank()) name.orEmpty() else artist?.artist.orEmpty()) }
                         }
                     },
             )

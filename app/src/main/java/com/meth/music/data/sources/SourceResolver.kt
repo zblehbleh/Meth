@@ -360,10 +360,14 @@ object SourceResolver {
      */
     suspend fun streamFrom(configId: String, target: TrackMatcher.Target): SourceStream? {
         if (target.title.isBlank() || target.isVideo) return null
-        val found = SourceRegistry.activeForPlayback().firstOrNull { it.configId == configId } ?: return null
+        // METH: a source picked by hand in Play from is always asked, whatever the quality
+        // ceiling: the ceiling decides the automatic walk, never a listener's own pick.
+        val found = SourceRegistry.active().firstOrNull { it.configId == configId } ?: return null
         // METH: the extension's audio is searched only when the listener picked it.
-        val source = (found as? ExtensionSource)?.picked() ?: found
-        return matchAndStream(
+        // METH: each search is made once and reused by the looser looks below.
+        val source = MemoSearch((found as? ExtensionSource)?.picked() ?: found)
+        // 1. The same recording: same length, same artist, the file checked.
+        matchAndStream(
             source = source,
             target = target,
             request = requestForNow(),
@@ -371,8 +375,52 @@ object SourceResolver {
             requireSharedArtist = target.artist.isNotBlank(),
             driftSec = upgradeSlackSec(),
             checkFileLength = true,
+        )?.let { return it }
+        // METH: the listener picked this source by hand, so a copy a little longer or shorter
+        // (another master, a longer fade) is still theirs to hear.
+        // 2. Same artist, length within PICKED_DRIFT_SEC.
+        if (target.durationSec != null) {
+            TrackLog.d(TAG, "${source.displayName}: no exact copy of '${target.title}'; trying ±${PICKED_DRIFT_SEC}s")
+            matchAndStream(
+                source = source,
+                target = target,
+                request = requestForNow(),
+                strictLength = true,
+                requireSharedArtist = target.artist.isNotBlank(),
+                driftSec = maxOf(upgradeSlackSec(), PICKED_DRIFT_SEC),
+                checkFileLength = false,
+            )?.let { return it }
+        }
+        // 3. The matcher's own judgement alone: same title and version, artist or length agreeing
+        // (rows with no length, or the artist in another script, were refused by the looks above).
+        TrackLog.d(TAG, "${source.displayName}: trying '${target.title}' by title and version")
+        return matchAndStream(
+            source = source,
+            target = target,
+            request = requestForNow(),
+            strictLength = false,
+            requireSharedArtist = false,
+            checkFileLength = false,
         )
     }
+
+    /** METH: [inner] with each search answered once; the hand-picked looks ask the same queries. */
+    private class MemoSearch(private val inner: MusicSource) : MusicSource by inner {
+        private val answers = java.util.concurrent.ConcurrentHashMap<String, List<Song>>()
+        override suspend fun search(
+            query: String,
+            limit: Int,
+            waitForAll: Boolean,
+            request: StreamRequest?,
+            target: TrackMatcher.Target?,
+        ): List<Song> {
+            answers[query]?.let { return it }
+            return inner.search(query, limit, waitForAll, request, target).also { answers[query] = it }
+        }
+    }
+
+    /** METH: how far a hand-picked source's copy may differ in length on the second look. */
+    private const val PICKED_DRIFT_SEC = 12
 
     /**
      * METH: the best match for [target] on source [configId], found but not opened: only the
