@@ -6,6 +6,11 @@ Read the top 3 entries when you start.
 
 ---
 
+## 2026-12-06 (night) — Claude Opus 5.5 · Release 0.0.4 published
+- Version 0.0.4 (code 45), Spotify extension 0.0.4. Release build prodRelease arm64, zipaligned and signed with this PC's debug key (same cert as 0.0.3), `check_extension_release.py prod` OK.
+- Published (owner asked) https://github.com/Baraka-kileo/meth-releases/releases/tag/v0.0.4 as a pre-release with METH-0.0.4.apk and spotify-0.0.4.kxt; notes from docs/release/METH-0.0.4-changelog.md. Phones on 0.0.3 get the update pop-up after the app restarts, and the extension updates itself.
+- Local copies: apk-test/release-0.0.4/.
+
 ## 2026-12-06 (later) — Claude Opus 5.5 · Source order (D44)
 - One draggable order for all sources, in the Play from sheet ("Try in this order") and Settings → Sources. YouTube Music's row is "The song's own service"; Spotify stays under it. Every song tries the sources above it first, Spotify songs too (`routeSpotifySong` in PlaybackService, using DirectSourceGate's look-ahead). A new source is added just above it. Picking an added source in Play from moves it to the top. See D44.
 - Phone log before this: Play from Qobuz on Spotify songs now works (5 swaps to FLAC). One Spotify song failed once with "Invalid integer size" (bad cache entry) and played on the retry.

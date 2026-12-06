@@ -7,6 +7,8 @@ of each list. Each item says where it lives in the app.
 
 ## Now
 
+- **0.0.4 released 2026-12-06** (source order, Spotify stops, Play from on Spotify songs). Next: listener feedback.
+
 - **Source order (D44) built 2026-12-06:** drag order in Play from and Settings → Sources; Spotify songs follow it. Waiting for the phone test.
 
 - **Stability batch built 2026-12-06** (see HANDOFF): Spotify ranged reads with backup links, no mid-song switching, Spotify falls back to YouTube instead of skipping, Play from sources match in three looks, Home keeps scroll, album artist tap, Spotify profile photo. Waiting for the owner's phone test with logs.
