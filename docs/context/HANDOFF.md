@@ -13,6 +13,7 @@ Read the top 3 entries when you start.
 - Play from Spotify after Play from YouTube puts the same Spotify song back (`restoreSpotifyOriginal`).
 - Play from a source (Qobuz, Tidal, add-ons): `SourceResolver.streamFrom` ignores the quality ceiling, searches once (MemoSearch) and looks three times: exact copy, then same artist ±12 s, then the matcher alone (rows without a length, artist in another script). `PlayFrom.TRY_MS` 25 s.
 - Home keeps its scroll on Back (the mood scroll-to-top ran every time Home came back). Album page: artist with no id (Spotify albums) is tappable and found by name (`openDetail` with a blank id). Profile button shows the Spotify photo when only Spotify is signed in (`ServiceProfilePhoto.kt`).
+- Phone log fix (same day): Play from a source on a Spotify song always failed: the picked stream is stored by queue id, but `QualityUpgrade.forcedStream` looked only at the "v" parameter, and the resolver's source branch never checked it, so the audition reopened Spotify's file ("decoder was handed audio/mp4a-latm") and asked Spotify again and again. Now forcedStream falls back to `mediaIdIn(uri)` and the source branch serves it first. APK apk-test/meth-stability-2.apk.
 - Not done: titles in their original language (Spotify answers in the request language; needs a phone test of Accept-Language before adding a toggle through the extension contract); "pause doesn't work / previous song keeps playing" and send-listens glitches need a phone log; app speed audit.
 
 ## 2026-12-04 (late) — Claude Opus 5.5

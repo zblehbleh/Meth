@@ -818,7 +818,8 @@ object QualityUpgrade {
      */
     fun forcedStream(uri: Uri): SourceStream? {
         if (uri.getQueryParameter(MARKER)?.startsWith(UPGRADED) != true) return null
-        return uri.getQueryParameter("v")?.let(forced::get)
+        // METH: a source's song (a Spotify song) has no "v": it is found by its queue id.
+        return (uri.getQueryParameter("v") ?: mediaIdIn(uri))?.let(forced::get)
     }
 
     /** The same URI, marked so Media3 rebuilds it and each upgrade gets its own cache entry. */

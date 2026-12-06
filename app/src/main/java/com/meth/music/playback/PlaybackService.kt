@@ -1686,6 +1686,21 @@ class PlaybackService : MediaLibraryService() {
             // because these carry no `v` parameter and would otherwise fall
             // straight through unresolved.
             if (dataSpec.uri.authority == "source") {
+                // METH: a source picked in Play from for this song (Qobuz for a Spotify song):
+                // its stream is already found, so it opens as is. Before, the song was resolved
+                // again and its own service's file came back, so every such pick failed.
+                QualityUpgrade.forcedStream(dataSpec.uri)?.let { picked ->
+                    val id = mediaIdIn(dataSpec.uri)
+                    val name = picked.sourceConfigId?.let { SourceRegistry.config(it)?.displayName } ?: "Source"
+                    if (id != null && !QualityUpgrade.isAuditioning(id)) {
+                        NerdStats.onSourceStream(id, picked.format, name)
+                        NerdStats.recordSource(id, name)
+                    }
+                    return@Resolver dataSpec.buildUpon()
+                        .setUri(Uri.parse(picked.url))
+                        .setHttpRequestHeaders(picked.headers)
+                        .build()
+                }
                 // Direct Source Stream: an addon row is held until it is about
                 // to play, the same as a YouTube one — see [DirectSourceGate].
                 mediaIdIn(dataSpec.uri)?.let { id -> runBlocking(about) { DirectSourceGate.awaitOpen(id) } }
