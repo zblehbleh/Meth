@@ -1701,6 +1701,14 @@ class PlaybackService : MediaLibraryService() {
                         .setHttpRequestHeaders(picked.headers)
                         .build()
                 }
+                // METH D44: a Spotify song follows the source order too: a source the listener put
+                // above the song's own service plays it when it has it, else Spotify does.
+                routeSpotifySong(dataSpec.uri, about)?.let { routed ->
+                    return@Resolver dataSpec.buildUpon()
+                        .setUri(Uri.parse(routed.url))
+                        .setHttpRequestHeaders(routed.headers)
+                        .build()
+                }
                 // Direct Source Stream: an addon row is held until it is about
                 // to play, the same as a YouTube one — see [DirectSourceGate].
                 mediaIdIn(dataSpec.uri)?.let { id -> runBlocking(about) { DirectSourceGate.awaitOpen(id) } }
@@ -5030,6 +5038,12 @@ class PlaybackService : MediaLibraryService() {
                 return
             }
         }
+        // METH D44: a Spotify song routed to another source that failed plays from Spotify next.
+        spotifyRoutes[mediaId]?.takeIf { it.stream != null }?.let {
+            spotifyRoutes[mediaId] = SpotifyRoute(null, SystemClock.elapsedRealtime())
+            DirectSourceGate.forget(mediaId)
+            TrackLog.w("Kilex", "$mediaId: the source above Spotify failed; Spotify plays it", about = mediaId)
+        }
         // METH: a Spotify song Spotify can't play (twice) goes to its YouTube Music copy
         // instead of being skipped. Once per song, so a song on neither can still move on.
         if (attempts >= 2 && uri?.authority == "source" && spotifyRescued.add(mediaId)) {
@@ -5714,6 +5728,49 @@ class PlaybackService : MediaLibraryService() {
     @Volatile
     private var handPicked: String? = null
 
+    /** METH D44: which way a Spotify song went (a source above Spotify, or Spotify: null). */
+    private class SpotifyRoute(val stream: SourceStream?, val atMs: Long)
+
+    private val spotifyRoutes = java.util.concurrent.ConcurrentHashMap<String, SpotifyRoute>()
+
+    /**
+     * METH D44: the stream from a source above the song's own service for Spotify song [uri],
+     * or null when Spotify plays it. Decided once per song and kept, so a seek or a reopen never
+     * mixes two files in one cache entry. The look-ahead has usually asked already
+     * ([DirectSourceGate.scout]); otherwise a short wait, then Spotify.
+     */
+    private fun routeSpotifySong(uri: Uri, about: kotlin.coroutines.CoroutineContext): SourceStream? {
+        val configId = uri.getQueryParameter("s") ?: return null
+        if (SourceRegistry.config(configId)?.kind != SourceKind.EXTENSION) return null
+        if (uri.getQueryParameter(DIRECT_YOUTUBE_PARAMETER) == "1") return null
+        val id = mediaIdIn(uri) ?: return null
+        val now = SystemClock.elapsedRealtime()
+        spotifyRoutes[id]?.takeIf { now - it.atMs < SPOTIFY_ROUTE_KEEP_MS }?.let { return it.stream }
+        if (spotifyRoutes.size > 500) spotifyRoutes.clear()
+        val found = if (SourceResolver.directAddons().isEmpty()) {
+            null
+        } else {
+            val target = SourceResolver.targetIn(uri)
+            runBlocking(about) {
+                try {
+                    DirectSourceGate.lookup(id, target, DirectSourceGate.START_WAIT_MS)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    null
+                }
+            }
+        }
+        spotifyRoutes[id] = SpotifyRoute(found, now)
+        if (found != null) {
+            val name = found.sourceConfigId?.let { SourceRegistry.config(it)?.displayName } ?: "Source"
+            NerdStats.onSourceStream(id, found.format, name)
+            NerdStats.recordSource(id, name)
+            TrackLog.i("Kilex", "Spotify song plays from $name (above Spotify in the order)", about = id)
+        }
+        return found
+    }
+
     /** METH: Spotify songs already sent to their YouTube Music copy after failing (once each). */
     private val spotifyRescued = java.util.Collections.newSetFromMap(java.util.concurrent.ConcurrentHashMap<String, Boolean>())
 
@@ -5732,6 +5789,12 @@ class PlaybackService : MediaLibraryService() {
         val mediaId = item.mediaId
         val song = item.toSong()
         if (song.isVideo || song.localUri != null) return
+        // METH D44: a source of the listener's own picked here goes to the top of the order, so
+        // the songs after this one (Spotify's and YouTube's) play from it too.
+        if (kind != null && kind != SourceKind.YOUTUBE && kind != SourceKind.EXTENSION) {
+            SourceRegistry.moveToTop(configId)
+            DirectSourceGate.reset()
+        }
         // Already on Spotify's copy (a Spotify-only song, found ahead, or swapped in): nothing to do.
         // Asked of what the player has now, not of a remembered mark: after going back to
         // YouTube the mark could still say Spotify, and the tap then did nothing.
@@ -5880,7 +5943,12 @@ class PlaybackService : MediaLibraryService() {
     /** METH: whether [item] plays source [configId]'s copy right now (its own song, marked, or swapped in). */
     private fun playsFromSource(item: MediaItem, configId: String): Boolean {
         val uri = item.localConfiguration?.uri ?: return false
-        if (uri.authority == "source") return uri.getQueryParameter("s") == configId
+        QualityUpgrade.forcedStream(uri)?.let { return it.sourceConfigId == configId }
+        if (uri.authority == "source") {
+            // METH D44: a Spotify song the order sent to another source plays from that one.
+            spotifyRoutes[item.mediaId]?.stream?.let { return it.sourceConfigId == configId }
+            return uri.getQueryParameter("s") == configId
+        }
         com.meth.music.data.sources.ExtensionPlayback.pickIn(uri)?.let { (source, _) ->
             return source == configId && com.meth.music.data.sources.ExtensionPlayback.stickToExtension()
         }
@@ -11298,6 +11366,9 @@ class PlaybackService : MediaLibraryService() {
          * be worth the break in the audio it costs.
          */
         const val UPGRADE_MIN_REMAINING_MS = 20_000L
+
+        /** METH D44: how long a Spotify song keeps the way it was routed (the cache keeps its file). */
+        const val SPOTIFY_ROUTE_KEEP_MS = 60L * 60 * 1000
 
         /** METH: an automatic upgrade is cut in only this early in a song, never later. */
         const val UPGRADE_LATEST_MS = 60_000L

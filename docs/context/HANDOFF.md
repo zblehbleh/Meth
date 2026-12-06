@@ -6,6 +6,12 @@ Read the top 3 entries when you start.
 
 ---
 
+## 2026-12-06 (later) — Claude Opus 5.5 · Source order (D44)
+- One draggable order for all sources, in the Play from sheet ("Try in this order") and Settings → Sources. YouTube Music's row is "The song's own service"; Spotify stays under it. Every song tries the sources above it first, Spotify songs too (`routeSpotifySong` in PlaybackService, using DirectSourceGate's look-ahead). A new source is added just above it. Picking an added source in Play from moves it to the top. See D44.
+- Phone log before this: Play from Qobuz on Spotify songs now works (5 swaps to FLAC). One Spotify song failed once with "Invalid integer size" (bad cache entry) and played on the retry.
+- Known limit: the next song already read ahead keeps the route it was opened with; the songs after it follow a changed order.
+- Tests: AddonOrderTest uses `reorder` and has two new cases (own service moves, Spotify follows; move to top).
+
 ## 2026-12-06 — Claude Opus 5.5 · Stability: Spotify stops, sources, skips
 - Spotify songs stopped at ~9 s: the app read the extension's file in one long request from the first link only. Now `RangedStreams.kt` (generic, no Spotify code) marks extension files; `ChunkedDataSource` reads them in 256 KB ranges, learns the size from Content-Range, and on a failed, cut or stalled range tries the next link (8 s limits, slow hosts tried last). Idea from Revera/Myspoti's CdnItem; no code copied.
 - No mid-song switching: automatic upgrades skip Spotify songs and hand-picked songs, and only cut in during the first 60 s (`UPGRADE_LATEST_MS`). Play from uses `swapIn(..., automatic = false)`.

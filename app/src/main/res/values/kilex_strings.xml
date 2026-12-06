@@ -284,6 +284,11 @@
     <string name="meth_dont_play_name">Don\'t play %1$s</string>
     <string name="meth_play_name_again">Play %1$s again</string>
     <string name="meth_play_from">Play from</string>
+    <string name="meth_own_service">The song\'s own service</string>
+    <string name="meth_own_service_sub">YouTube Music for YouTube songs, Spotify for Spotify songs</string>
+    <string name="meth_play_from_order">Try in this order</string>
+    <string name="meth_play_from_order_sub">Every song tries the top source first, then the next. Drag to change it.</string>
+    <string name="meth_play_from_tap_top">Tap to play this song here, and the next songs too</string>
     <string name="meth_play_from_subtitle">Pick where this song plays from. It switches without a break.</string>
     <string name="meth_play_from_playing">Playing from here now</string>
     <string name="meth_play_from_trying">Looking for this song here…</string>
@@ -291,7 +296,6 @@
     <string name="meth_play_from_failed">Couldn\'t switch. Your song kept playing.</string>
     <string name="meth_play_from_needs_lossless">Set Audio quality to Lossless to use this</string>
     <string name="meth_play_from_original">Tap to go back to YouTube\'s own copy</string>
-    <string name="meth_play_from_tap">Tap to play from here</string>
     <string name="meth_play_from_every_song">Tap to play every song from here</string>
     <string name="meth_play_from_kept">Playing. Next songs play from here too</string>
     <string name="meth_play_from_now">Playing now</string>

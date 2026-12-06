@@ -7,6 +7,8 @@ of each list. Each item says where it lives in the app.
 
 ## Now
 
+- **Source order (D44) built 2026-12-06:** drag order in Play from and Settings → Sources; Spotify songs follow it. Waiting for the phone test.
+
 - **Stability batch built 2026-12-06** (see HANDOFF): Spotify ranged reads with backup links, no mid-song switching, Spotify falls back to YouTube instead of skipping, Play from sources match in three looks, Home keeps scroll, album artist tap, Spotify profile photo. Waiting for the owner's phone test with logs.
 
 - **Owner's fix list + Discord list, built 2026-12-03** (branch `kilex/fixes-navbar-heart`, see HANDOFF): Spotify songs play from setting, nav bar editor, mini-player heart, BitChord 1.10.1 fixes, player hide switches, AutoMix Wi-Fi only, Don't play this song, radio in front, Spotify album/discography, refresh spinner, download lyrics/covers, Downloads Add to queue, Sent to Spotify list. Waiting: APK when the owner says the fixes are final; Copy log for the pausing bug.

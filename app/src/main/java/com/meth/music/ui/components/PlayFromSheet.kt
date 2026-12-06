@@ -81,8 +81,8 @@ private fun PlayFromContent(onOpenPipeline: () -> Unit) {
 
     // METH: Spotify is listed for every account, Free and Premium (a Free account hears
     // Spotify's ads, as in Spotify's own app).
-    val sources = configs.filter { it.enabled && it.isComplete }
-        .sortedBy { if (it.kind == SourceKind.YOUTUBE) 1 else 0 }
+    // METH D44: in the order songs try them.
+    val sources = SourceRegistry.inPriority(configs).filter { it.enabled && it.isComplete }
     val playingId = sources.firstOrNull { it.kind != SourceKind.YOUTUBE && it.displayName == stats?.sourceName }?.id
         ?: sources.firstOrNull { it.kind == SourceKind.YOUTUBE }?.id
     val busy = stats?.mediaId?.let { it in racing } == true || status.values.any { it == PlayFrom.Status.TRYING }
@@ -111,6 +111,30 @@ private fun PlayFromContent(onOpenPipeline: () -> Unit) {
                     allowed = SourceRegistry.permitsForPlayback(config.id),
                     busy = busy,
                 )
+            }
+        }
+
+        // METH D44: the order every song tries the sources in, dragged here or in Settings → Sources.
+        val order = sources.filterNot { it.kind == SourceKind.EXTENSION }
+        if (order.size > 1) {
+            Spacer(Modifier.height(22.dp))
+            Text(
+                stringResource(R.string.meth_play_from_order).uppercase(Locale.getDefault()),
+                style = MaterialTheme.typography.labelMedium,
+                color = Muted,
+                modifier = Modifier.padding(start = 4.dp),
+            )
+            Text(
+                stringResource(R.string.meth_play_from_order_sub),
+                style = MaterialTheme.typography.bodySmall,
+                color = Muted,
+                modifier = Modifier.padding(start = 4.dp, bottom = 8.dp),
+            )
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(CardColor)) {
+                com.meth.music.ui.screens.ReorderableAddons(
+                    addons = order,
+                    onReorder = { list -> SourceRegistry.reorder(list.map { it.id }) },
+                ) { position, config, handle -> OrderRow(position, config, handle) }
             }
         }
 
@@ -155,6 +179,30 @@ private fun PlayFromContent(onOpenPipeline: () -> Unit) {
     }
 }
 
+/** METH D44: one row of the order: its place, its name, and the grip to drag it. */
+@Composable
+private fun OrderRow(position: Int, config: SourceConfig, handle: (@Composable () -> Unit)?) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+    ) {
+        Text("$position", style = MaterialTheme.typography.bodyLarge, color = Muted, modifier = Modifier.width(22.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                if (config.kind == SourceKind.YOUTUBE) stringResource(R.string.meth_own_service) else config.displayName,
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (config.kind == SourceKind.YOUTUBE) {
+                Text(stringResource(R.string.meth_own_service_sub), style = MaterialTheme.typography.bodySmall, color = Muted)
+            }
+        }
+        handle?.invoke()
+    }
+}
+
 @Composable
 private fun SourceRow(config: SourceConfig, playing: Boolean, status: PlayFrom.Status?, allowed: Boolean, busy: Boolean) {
     val trying = status == PlayFrom.Status.TRYING
@@ -187,7 +235,7 @@ private fun SourceRow(config: SourceConfig, playing: Boolean, status: PlayFrom.S
                 !allowed -> stringResource(R.string.meth_play_from_needs_lossless) to Muted
                 config.kind == SourceKind.YOUTUBE -> stringResource(R.string.meth_play_from_original) to Muted
                 config.kind == SourceKind.EXTENSION -> stringResource(R.string.meth_play_from_every_song) to Muted
-                else -> stringResource(R.string.meth_play_from_tap) to Muted
+                else -> stringResource(R.string.meth_play_from_tap_top) to Muted
             }
             Text(line, style = MaterialTheme.typography.bodySmall, color = color, maxLines = 2)
         }

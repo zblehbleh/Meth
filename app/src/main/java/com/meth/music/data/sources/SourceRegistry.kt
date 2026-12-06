@@ -154,12 +154,16 @@ object SourceRegistry {
 
         val stored = prefs.getString(KEY_SOURCES, null)?.let(::decodeStored) ?: emptyList()
         // A stored JioSaavn entry (removed in METH) no longer decodes, so it drops out here.
-        val after = sourcesForInit(stored)
+        // METH: the stored list became the whole priority order (D44). Once, it is put in the
+        // order the kinds used to force, so nothing plays differently until the listener moves it.
+        val ordered = prefs.getBoolean(KEY_ORDER_V1, false)
+        val after = sourcesForInit(stored).let { if (ordered) it else inPriority(it.sortedBy { c -> c.kind.rank }) }
         publish(after, persist = false)
-        if (after != stored) {
+        if (after != stored || !ordered) {
             prefs.edit()
                 .putString(KEY_SOURCES, json.encodeToString(ListSerializer(SourceConfig.serializer()), after))
                 .remove(KEY_JIOSAAVN_OPT_IN_V1)
+                .putBoolean(KEY_ORDER_V1, true)
                 .apply()
         }
     }
@@ -223,9 +227,26 @@ object SourceRegistry {
             // that asked for a lossless output costs nothing — not even a timed
             // out search — while there isn't one. See [SourceConfig.checkValidLossless].
             .filterNot { it.awaitsLosslessOutput }
-            .sortedBy { it.kind.rank }
+            // METH: the stored order is the priority, all of it (D44).
+            .let(::inPriority)
             .mapNotNull { instances[it.id] }
     }
+
+    /**
+     * METH: [list] as it is stored, with Spotify's audio kept right under YouTube Music. Those
+     * two are one row for the listener, "the song's own service": a source above it is tried
+     * first for every song, YouTube Music's and Spotify's alike; one below it only when the song's
+     * own service fails.
+     */
+    internal fun inPriority(list: List<SourceConfig>): List<SourceConfig> {
+        val extension = list.filter { it.kind == SourceKind.EXTENSION }
+        val rest = list.filterNot { it.kind == SourceKind.EXTENSION }
+        val youtube = rest.indexOfFirst { it.kind == SourceKind.YOUTUBE }
+        return if (youtube < 0) rest + extension else rest.take(youtube + 1) + extension + rest.drop(youtube + 1)
+    }
+
+    /** METH: every source in the order it is tried, enabled or not (for the order lists). */
+    fun ordered(): List<SourceConfig> = inPriority(configs.value)
 
     /**
      * [active], minus the addons whose manifest said `allowDownloads: 0`. A
@@ -380,7 +401,16 @@ object SourceRegistry {
 
     // ── Editing ─────────────────────────────────────────────────────────
 
-    fun add(config: SourceConfig) = publish(configs.value + config.tidied())
+    /**
+     * METH: a new source goes just above the song's own service, so it is used at once; the
+     * listener can move it anywhere after.
+     */
+    fun add(config: SourceConfig) {
+        val list = configs.value
+        val youtube = list.indexOfFirst { it.kind == SourceKind.YOUTUBE }
+        val added = config.tidied()
+        publish(if (youtube < 0) list + added else list.take(youtube) + added + list.drop(youtube))
+    }
 
     fun update(config: SourceConfig) =
         config.tidied().let { tidied ->
@@ -447,30 +477,30 @@ object SourceRegistry {
     }
 
     /**
-     * Puts the addons in [orderedIds], which is the order they will be asked in.
+     * Puts the sources in [orderedIds], which is the order they will be tried in (D44).
      *
-     * The stored list *is* the priority order and needs no rank field to carry
-     * it: [active] sorts by [SourceKind.ordinal] and Kotlin's sort is stable,
-     * so two sources of the same kind keep the order they are held in here.
-     * Writing a rank alongside would be a second source of truth for a fact the
-     * list already states, and the two would drift the first time one was
-     * written without the other.
+     * The stored list *is* the priority order and needs no rank field to carry it. Every source
+     * can move except Spotify's audio, which stays under YouTube Music: together they are "the
+     * song's own service" (see [inPriority]).
      *
-     * Ids that name nothing are dropped and addons the caller forgot to mention
-     * are appended, so a list that has moved on since the drag started — an
-     * addon removed on another screen, say — reorders what it can rather than
-     * deleting the rest. Everything that is not an addon keeps its place, since
-     * its rank is decided by its kind and is not the user's to set.
+     * Ids that name nothing are dropped and sources the caller forgot to mention are appended, so
+     * a list that has moved on since the drag started reorders what it can rather than deleting
+     * the rest.
      */
-    fun reorderAddons(orderedIds: List<String>) {
-        val addons = configs.value.filter { it.kind.isUserAdded }
-        if (addons.size < 2) return
-        val byId = addons.associateBy { it.id }
-        val moved = orderedIds.mapNotNull(byId::get)
-        val missed = addons.filterNot { config -> moved.any { it.id == config.id } }
+    fun reorder(orderedIds: List<String>) {
+        val movable = configs.value.filter { it.kind != SourceKind.EXTENSION }
+        if (movable.size < 2) return
+        val byId = movable.associateBy { it.id }
+        val moved = orderedIds.distinct().mapNotNull(byId::get)
+        val missed = movable.filterNot { config -> moved.any { it.id == config.id } }
         val reordered = moved + missed
-        if (reordered.map { it.id } == addons.map { it.id }) return
-        publish(reordered + configs.value.filterNot { it.kind.isUserAdded })
+        if (reordered.map { it.id } == movable.map { it.id }) return
+        publish(inPriority(reordered + configs.value.filter { it.kind == SourceKind.EXTENSION }))
+    }
+
+    /** METH: [configId] first, so it is tried first for every song (a pick in Play from). */
+    fun moveToTop(configId: String) {
+        reorder(listOf(configId) + ordered().map { it.id })
     }
 
     private fun publish(next: List<SourceConfig>, persist: Boolean = true) {
@@ -657,6 +687,9 @@ object SourceRegistry {
 
 
     private const val KEY_SOURCES = "sources"
+
+    /** METH: set once the stored list was put in the old fixed order (D44). */
+    private const val KEY_ORDER_V1 = "order_is_priority_v1"
     /** Left over from BitChord's JioSaavn opt-in; removed on start-up. */
     private const val KEY_JIOSAAVN_OPT_IN_V1 = "jiosaavn_opt_in_v1"
     private const val PREFIX = "src:"

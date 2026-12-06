@@ -90,10 +90,9 @@ import kotlin.math.roundToInt
 /**
  * Where the app is allowed to get audio from.
  *
- * The order is fixed rather than something to argue with: the addons a user
- * added are tried first, because they are the sources chosen on purpose, and
- * YouTube Music is tried last, since it needs no setup and has the full
- * catalogue behind it. Nothing on this screen downloads code, and nothing on
+ * METH D44: the order is the listener's. Every song tries the sources from the
+ * top; "the song's own service" (YouTube Music or Spotify) is one row in it, and
+ * a new source goes just above it. Nothing on this screen downloads code, and nothing on
  * it can teach the app a new way to behave after it has shipped — an addon
  * answers questions with JSON, and this app is the only thing here running
  * anything.
@@ -220,22 +219,13 @@ fun SourcesScreen(
                 }
             },
         ) {
-            // The addons are split out from the rest because they are the only
-            // rows whose order is the *user's*. Everything else ranks by kind,
-            // which is fixed in [SourceKind] and not something a drag should be
-            // able to argue with — a gesture that let JioSaavn be dragged above
-            // an addon would be offering a choice the resolver does not
-            // actually honour.
-            //
-            // They are still one continuously numbered list. The numbers say
-            // what order the sources are tried in, and restarting the count
-            // under a second heading would break the one thing this screen is
-            // for.
-            val addons = configs.filter { it.kind.isUserAdded }
-            // METH: Monochrome is switched on and off in the Lossless card above; listing it here
-            // too showed it twice.
-            val fixed = configs.filterNot { it.kind.isUserAdded || it.kind == SourceKind.MONOCHROME }
-                .sortedBy { it.kind.rank }
+            // METH D44: one list in the order songs try the sources, all of it draggable. The
+            // song's own service (YouTube Music for YouTube songs, Spotify for Spotify songs) is
+            // one row: sources above it are tried first, sources below only when it fails.
+            // Monochrome is listed while it is on (its switch is the Lossless card's).
+            val ordered = SourceRegistry.inPriority(configs).filterNot {
+                it.kind == SourceKind.EXTENSION || (it.kind == SourceKind.MONOCHROME && !it.enabled)
+            }
 
             val row: @Composable (Int, SourceConfig, (@Composable () -> Unit)?) -> Unit =
                 { position, config, handle ->
@@ -269,18 +259,10 @@ fun SourcesScreen(
                 }
 
             ReorderableAddons(
-                addons = addons,
-                onReorder = { SourceRegistry.reorderAddons(it.map(SourceConfig::id)) },
+                addons = ordered,
+                onReorder = { SourceRegistry.reorder(it.map(SourceConfig::id)) },
                 row = row,
             )
-
-            // No leading divider when addons came first: each of those wrappers
-            // ends with one, which is what makes them all the same height for
-            // the drag to measure against.
-            fixed.forEachIndexed { index, config ->
-                if (index > 0) RowDivider()
-                row(addons.size + index + 1, config, null)
-            }
 
             // The one shut-out an addon can't tell apart from "not lossless":
             // headphones on LDAC, LHDC or SSC UHQ whose codec Android won't name without
@@ -491,7 +473,7 @@ private fun RemoteLibrarySection(
  * [detectDragGestures] there consumes the vertical drag before the scroll
  * container sees it, while a drag anywhere on the row would make the list
  * impossible to scroll past. And the order is only written back when the
- * gesture ends: [SourceRegistry.reorderAddons] persists to encrypted prefs and
+ * gesture ends: [SourceRegistry.reorder] persists to encrypted prefs and
  * rebuilds the source instances, which is not work to do on every frame of a
  * drag.
  *
@@ -499,7 +481,7 @@ private fun RemoteLibrarySection(
  * grip that cannot move anything is a control that lies.
  */
 @Composable
-private fun ReorderableAddons(
+internal fun ReorderableAddons(
     addons: List<SourceConfig>,
     onReorder: (List<SourceConfig>) -> Unit,
     row: @Composable (Int, SourceConfig, (@Composable () -> Unit)?) -> Unit,
@@ -840,12 +822,20 @@ private fun SourceRow(
                 .alpha(if (dimmed) 0.4f else 1f),
         ) {
             Text(
-                text = config.displayName,
+                // METH D44: YouTube Music's row stands for the song's own service.
+                text = if (config.kind == SourceKind.YOUTUBE) stringResource(R.string.meth_own_service) else config.displayName,
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onBackground,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
+            if (config.kind == SourceKind.YOUTUBE) {
+                Text(
+                    text = stringResource(R.string.meth_own_service_sub),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             // Read off the stored manifest, so it can still be set while the
             // addon is down or waiting on a lossless output. One line whatever
             // the label's length, so it adds the same height to every addon;

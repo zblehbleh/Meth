@@ -14,8 +14,8 @@ import org.junit.Test
  *
  * Worth its own tests because the ordering is *implicit*: there is no rank
  * field, the stored list order is the priority, and what makes that work is
- * that `active()` sorts by kind with a stable sort. A change that swapped in an
- * unstable sort, or that rebuilt the list through a map, would break priority
+ * that `active()` keeps the stored order (METH D44). A change that sorted it,
+ * or that rebuilt the list through a map, would break priority
  * silently — every source still present, every one of them tried, just not in
  * the order the user dragged them into.
  */
@@ -49,7 +49,7 @@ class AddonOrderTest {
     fun `reordering puts the addons in the order given`() {
         val (a, b, c) = seed("a", "b", "c").let { Triple(it[0], it[1], it[2]) }
 
-        SourceRegistry.reorderAddons(listOf(c.id, a.id, b.id))
+        SourceRegistry.reorder(listOf(c.id, a.id, b.id))
 
         assertEquals(listOf("c", "a", "b"), addonLabels())
     }
@@ -59,7 +59,7 @@ class AddonOrderTest {
     fun `reordering leaves the fixed-rank sources alone`() {
         val addons = seed("a", "b")
 
-        SourceRegistry.reorderAddons(listOf(addons[1].id, addons[0].id))
+        SourceRegistry.reorder(listOf(addons[1].id, addons[0].id))
 
         assertEquals(
             listOf(SourceKind.ADDON, SourceKind.ADDON, SourceKind.YOUTUBE),
@@ -76,7 +76,7 @@ class AddonOrderTest {
     fun `an addon missing from the order is kept rather than dropped`() {
         val addons = seed("a", "b", "c")
 
-        SourceRegistry.reorderAddons(listOf(addons[2].id, addons[0].id))
+        SourceRegistry.reorder(listOf(addons[2].id, addons[0].id))
 
         assertEquals(listOf("c", "a", "b"), addonLabels())
     }
@@ -85,7 +85,7 @@ class AddonOrderTest {
     fun `an unknown id in the order is ignored`() {
         val addons = seed("a", "b")
 
-        SourceRegistry.reorderAddons(listOf("not-an-id", addons[1].id, addons[0].id))
+        SourceRegistry.reorder(listOf("not-an-id", addons[1].id, addons[0].id))
 
         assertEquals(listOf("b", "a"), addonLabels())
     }
@@ -95,7 +95,7 @@ class AddonOrderTest {
     fun `a single addon is left untouched`() {
         val addons = seed("only")
 
-        SourceRegistry.reorderAddons(listOf(addons[0].id))
+        SourceRegistry.reorder(listOf(addons[0].id))
 
         assertEquals(listOf("only"), addonLabels())
     }
@@ -161,5 +161,33 @@ class AddonOrderTest {
         seed("a")
         assertNull(SourceRegistry.duplicateOf(""))
         assertNull(SourceRegistry.duplicateOf("   "))
+    }
+
+    /** METH D44: the song's own service moves like any source; Spotify's audio stays under YouTube Music. */
+    @Test
+    fun `a source moved below YouTube Music stays there and Spotify follows YouTube Music`() {
+        val addons = seed("a", "b")
+        SourceRegistry.configs.value = SourceRegistry.configs.value + SourceConfig(kind = SourceKind.EXTENSION)
+        val youtube = SourceRegistry.configs.value.first { it.kind == SourceKind.YOUTUBE }
+
+        SourceRegistry.reorder(listOf(addons[0].id, youtube.id, addons[1].id))
+
+        assertEquals(
+            listOf("a", "", "", "b"),
+            SourceRegistry.configs.value.map { it.label },
+        )
+        assertEquals(
+            listOf(SourceKind.ADDON, SourceKind.YOUTUBE, SourceKind.EXTENSION, SourceKind.ADDON),
+            SourceRegistry.configs.value.map { it.kind },
+        )
+    }
+
+    @Test
+    fun `moving to the top puts the source first`() {
+        val addons = seed("a", "b", "c")
+
+        SourceRegistry.moveToTop(addons[2].id)
+
+        assertEquals(listOf("c", "a", "b"), addonLabels())
     }
 }

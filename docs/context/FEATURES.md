@@ -168,7 +168,7 @@ issue #331 text in `archive/USER_REQUESTS.md` (Nov 24) and `HISTORY.md`.
 ## Meth batch 8 (2026-11-26) — Untested
 - Add-on and Monochrome songs start without a wait: the next 3 are found ahead. Settings: "Start songs in lossless" (on = wait at the start, off = swap during the song).
 - Quality line always shows something (Standard / Data-Saver for YouTube's smaller copies).
-- Tap the quality line → Play from: pick a source, it switches without a break; under it, what the audio is now and the full pipeline.
+- Tap the quality line → Play from: pick a source, it switches without a break; under it, what the audio is now and the full pipeline. "Try in this order": drag the sources; every song (YouTube or Spotify) tries them from the top, "the song's own service" is one row (D44). Picking an added source moves it to the top.
 - Sources → Lossless → Manage: Monochrome page with servers, Check servers, Test the module.
 - Speed & pitch and Sing are sheets from the player's three dots. Sing: Karaoke / Duet / Original, Classic / Band / Smart.
 - Don't play this artist: artist page (dots beside Share) and every song menu.

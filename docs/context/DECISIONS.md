@@ -229,3 +229,15 @@ An extension's audio file (no size in its link) is registered in `RangedStreams`
 `ChunkedDataSource` in small ranges, retrying on the other links. Automatic quality upgrades never
 switch a Spotify song or a hand-picked song, and only cut in during a song's first 60 s. A hand pick
 in Play from ignores the quality ceiling and is matched in three looser looks.
+
+## D44 · One source order for every song (2026-12-06)
+The stored source list is the whole priority order (`SourceRegistry.reorder`, `inPriority`); kind
+ranks only set it once (`KEY_ORDER_V1`). YouTube Music's row is "the song's own service" and
+Spotify's audio stays glued under it. Every song, YouTube's or Spotify's, tries the sources above
+that row first (YouTube songs: `DirectSourceGate`; Spotify songs: `PlaybackService.routeSpotifySong`,
+decided once per song and kept 1 h so a seek never mixes files), then its own service; sources below
+it only when its own service fails. Default: each song on its own service until the listener adds
+or moves a source. A new source goes just above the own-service row. Picking an added source in Play
+from moves it to the top (`moveToTop`), so the next songs follow; picking YouTube Music or Spotify
+still changes only the song playing (D41). Drag lists: Play from sheet and Settings → Sources.
+

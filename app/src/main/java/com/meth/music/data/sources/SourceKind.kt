@@ -38,12 +38,13 @@ enum class SourceKind(
      */
     val worthPrefetching: Boolean = false,
     /**
-     * Where this kind sits in the walk, low first.
+     * Where this kind sat in the walk, low first. METH: since D44 it only sets the starting
+     * order once (see SourceRegistry.init); after that the stored list is the order.
      *
      * Separate from [ordinal] because two kinds share a position: an addon and
      * a module index are both sources the user added on purpose, and which of
      * *those* is asked first is theirs to set by dragging — see
-     * [SourceRegistry.reorderAddons][com.meth.music.data.sources.SourceRegistry.reorderAddons].
+     * [SourceRegistry.reorder][com.meth.music.data.sources.SourceRegistry.reorder].
      * Sorting on `ordinal` made that impossible to express: a stable sort would
      * always put every addon ahead of every module index whatever order the
      * list was in, so the drag would have moved a row on screen and changed
