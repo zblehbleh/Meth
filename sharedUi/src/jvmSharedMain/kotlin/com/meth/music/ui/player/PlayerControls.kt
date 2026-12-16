@@ -19,6 +19,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.expandVertically
 import dev.chrisbanes.haze.HazeState
+import com.meth.music.ui.rememberIsForeground
 import com.meth.music.ui.components.liveMenuFrost
 import com.meth.music.ui.components.MenuFrostDark
 import com.meth.music.playback.PlaybackPosition
@@ -2433,16 +2434,11 @@ private fun LosslessLabel(
 }
 
 /**
- * "Lossless", with a highlight band sweeping left to right across it every
- * three seconds — confirmed, not just claimed, so it's worth the shine.
+ * Briefly highlights a newly displayed lossless label, then leaves it static.
  *
- * The band's width is measured off the text itself via [onSizeChanged]
- * rather than assumed, so the sweep always clears the word fully at both
- * ends instead of being sized for whatever length happened to be typical.
- *
- * [style] and [baseAlpha] default to the quality badge's own look; the output
- * caption under the transport passes its own so the same sweep can run across
- * a differently-sized, centred line without the badge's styling leaking in.
+ * The band is sized using the drawn label's width, so it clears the text at
+ * both ends. [style] and [baseAlpha] let the quality badge and output caption
+ * use the same effect.
  */
 @Composable
 private fun ShimmerText(
@@ -2454,31 +2450,25 @@ private fun ShimmerText(
     ),
     baseAlpha: Float = 0.55f,
 ) {
-    val transition = rememberInfiniteTransition(label = "lossless-shimmer")
-    val progress = transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 3_000, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart,
-        ),
-        label = "lossless-shimmer-progress",
-    )
+    val foreground = rememberIsForeground()
+    val reduceAnimation by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
+    val progress = remember(text) { Animatable(0f) }
+    val showSweep = foreground && !reduceAnimation && progress.isRunning
+    LaunchedEffect(progress, foreground, reduceAnimation) {
+        if (foreground && !reduceAnimation && progress.value == 0f) {
+            progress.animateTo(1f, tween(durationMillis = 900, easing = LinearEasing))
+        }
+    }
     val tint = Color.White.copy(alpha = if (LocalPlayerChrome.current) CHROME_FULL_ALPHA else 1f)
     val baseColor = chromeWhite(baseAlpha)
-    // The glyphs are laid out and drawn once, in the plain tint, and the moving
-    // band is painted over them in the draw phase with SrcIn — which keeps the
-    // glyphs' coverage and takes the gradient's colour, the same pixels a
-    // brush in the text style draws. As a brush the band was part of the
-    // style, so every frame of the sweep recomposed the text for the whole
-    // length of a lossless track.
+    // Read the animation in the draw phase and drop its layer once it settles.
     Text(
         text = text,
         style = style,
-        color = tint,
+        color = if (showSweep) tint else baseColor,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
-        modifier = modifier
+        modifier = if (showSweep) modifier
             .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
             .drawWithContent {
                 drawContent()
@@ -2493,7 +2483,7 @@ private fun ShimmerText(
                     ),
                     blendMode = BlendMode.SrcIn,
                 )
-            },
+            } else modifier,
     )
 }
 

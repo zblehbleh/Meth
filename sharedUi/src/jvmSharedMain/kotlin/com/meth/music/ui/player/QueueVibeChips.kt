@@ -3,7 +3,6 @@ package com.meth.music.ui.player
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
@@ -22,6 +21,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -36,6 +36,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.meth.music.playback.QueueVibe
+import com.meth.music.ui.rememberIsForeground
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -51,17 +52,21 @@ internal fun QueueVibeChips(modifier: Modifier = Modifier) {
     val selected by QueueVibe.selected.collectAsStateWithLifecycle()
     val loading by QueueVibe.loading.collectAsStateWithLifecycle()
     if (chips.size < 2) return
+    val distinctChips = remember(chips) { chips.distinctBy { it.title } }
+    val reduceAnimation by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
+    val animateRing = rememberIsForeground() && !reduceAnimation
     LazyRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         contentPadding = PaddingValues(bottom = 12.dp),
         modifier = modifier.fillMaxWidth(),
     ) {
-        items(chips.distinctBy { it.title }, key = { it.title }) { chip ->
+        items(distinctChips, key = { it.title }) { chip ->
             val chosen = if (selected == null) chip.isDefault else chip.title == selected
             VibeChip(
                 text = chip.title,
                 chosen = chosen,
                 busy = loading && chosen,
+                animateRing = animateRing,
                 onClick = { QueueVibe.select(if (chip.isDefault) null else chip.title) },
             )
         }
@@ -69,17 +74,23 @@ internal fun QueueVibeChips(modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun VibeChip(text: String, chosen: Boolean, busy: Boolean, onClick: () -> Unit) {
+private fun VibeChip(
+    text: String,
+    chosen: Boolean,
+    busy: Boolean,
+    animateRing: Boolean,
+    onClick: () -> Unit,
+) {
     val fill by animateColorAsState(if (chosen) Color.White else Color.White.copy(alpha = 0.12f), label = "vibe-fill")
     val ink by animateColorAsState(if (chosen) Color.Black else Color.White.copy(alpha = 0.88f), label = "vibe-ink")
-    val ring by animateFloatAsState(if (busy) 1f else 0f, tween(260), label = "vibe-ring")
-    val spin = rememberInfiniteTransition(label = "vibe-spin")
-    val angle by spin.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(tween(SPIN_MS, easing = LinearEasing)),
-        label = "vibe-angle",
-    )
+    val angle = if (busy && animateRing) {
+        rememberInfiniteTransition(label = "vibe-spin").animateFloat(
+            initialValue = 0f,
+            targetValue = 360f,
+            animationSpec = infiniteRepeatable(tween(SPIN_MS, easing = LinearEasing)),
+            label = "vibe-angle",
+        )
+    } else null
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
@@ -88,14 +99,14 @@ private fun VibeChip(text: String, chosen: Boolean, busy: Boolean, onClick: () -
             .background(fill)
             .drawWithContent {
                 drawContent()
-                if (ring <= 0f) return@drawWithContent
+                if (!busy) return@drawWithContent
                 // A comet of light running round the pill's edge: a gradient whose bright end
                 // turns about the centre, drawn only on the outline.
                 val reach = size.maxDimension
-                val turn = Math.toRadians(angle.toDouble())
+                val turn = Math.toRadians(angle?.value?.toDouble() ?: 0.0)
                 val arm = Offset((cos(turn) * reach / 2).toFloat(), (sin(turn) * reach / 2).toFloat())
                 val brush = Brush.linearGradient(
-                    colors = listOf(Color.Transparent, Color.Transparent, RING_A.copy(alpha = ring), RING_B.copy(alpha = ring)),
+                    colors = listOf(Color.Transparent, Color.Transparent, RING_A, RING_B),
                     start = center - arm,
                     end = center + arm,
                 )
