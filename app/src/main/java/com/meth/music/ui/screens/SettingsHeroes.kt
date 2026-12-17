@@ -62,12 +62,6 @@ import com.meth.music.ui.rememberIsForeground
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/*
- * METH: the drawings Settings pages open with, and the new main page's cards (owner-approved
- * mock, 2026-11-28). Each drawing shows the page's settings as they are now, so changing a
- * switch below changes the drawing above it.
- */
-
 /** The one line under each page's big title. */
 internal val SettingsCategory.lead: Int
     get() = when (this) {

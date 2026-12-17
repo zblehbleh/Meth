@@ -61,13 +61,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
 
-/*
- * METH: the parts of the new Settings look (owner-approved mock, 2026-11-28). Soft cards with the
- * title inside, dashed lines between rows, a round well behind every icon, picture tiles where
- * there are a few choices, and a step slider whose dots grow with the level. The square "key"
- * toggle is IosSwitch itself, so every switch in the app changes with it.
- */
-
 internal val CardShape = RoundedCornerShape(24.dp)
 internal val TileShape = RoundedCornerShape(16.dp)
 internal val WELL_SIZE = 34.dp
