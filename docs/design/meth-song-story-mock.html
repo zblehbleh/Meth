@@ -1,0 +1,223 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>METH — Song story</title>
+<style>
+:root{--acc:#FA2D48;--smooth:cubic-bezier(.22,1,.36,1);--spring:cubic-bezier(.34,1.56,.64,1)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:#0b0b0c;color:#eee;font-family:-apple-system,system-ui,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+body{display:flex;flex-direction:column;align-items:center;padding:18px 12px 48px;gap:14px}
+h2{margin:18px 0 0;font-size:20px;font-weight:800}
+.note{max-width:420px;text-align:center;color:#8E8E93;font-size:13px;line-height:1.45;margin:0}
+.row{display:flex;flex-wrap:wrap;gap:22px;justify-content:center}
+.col{display:flex;flex-direction:column;align-items:center;gap:8px}
+.tag{font-size:13px;font-weight:700;color:#fff;background:#232326;border-radius:20px;padding:5px 12px}
+.phone{position:relative;width:min(360px,92vw);height:740px;border-radius:46px;border:8px solid #1d1d1f;overflow:hidden;background:#060607;color:#fff;box-shadow:0 0 0 1.5px #3a3a3c,0 30px 70px rgba(0,0,0,.6)}
+.sc{position:absolute;inset:0;overflow-y:auto;scrollbar-width:none}
+.sc::-webkit-scrollbar{display:none}
+/* player top, as today */
+.pl{position:relative;padding:54px 22px 18px;background:linear-gradient(180deg,#5b2a3a 0%,#2a1520 55%,#060607 100%)}
+.cover{width:100%;aspect-ratio:1;border-radius:14px;background:linear-gradient(135deg,#ff8a5b,#c2185b 55%,#4a148c);box-shadow:0 18px 40px rgba(0,0,0,.45);animation:breathe 4s ease-in-out infinite}
+@keyframes breathe{50%{transform:scale(1.015)}}
+.t{margin-top:18px;font-size:21px;font-weight:800}.a{color:rgba(255,255,255,.62);font-size:16px;margin-top:2px}
+.bar{height:4px;border-radius:2px;background:rgba(255,255,255,.18);margin-top:16px;position:relative}.bar i{position:absolute;inset:0 62% 0 0;background:#fff;border-radius:2px}
+.ctl{display:flex;justify-content:space-around;align-items:center;margin-top:14px;font-size:30px}
+.hint{display:flex;justify-content:center;gap:6px;color:rgba(255,255,255,.5);font-size:12px;margin-top:16px}
+/* story cards */
+.cards{padding:6px 12px 40px;display:flex;flex-direction:column;gap:12px}
+.card{background:#1C1C1E;border-radius:26px;padding:16px;opacity:0;transform:translateY(14px);animation:up .6s var(--smooth) forwards}
+.card:nth-child(2){animation-delay:.08s}.card:nth-child(3){animation-delay:.16s}.card:nth-child(4){animation-delay:.24s}
+@keyframes up{to{opacity:1;transform:none}}
+.ct{font-size:13px;font-weight:700;color:rgba(255,255,255,.55);text-transform:uppercase;letter-spacing:.04em;margin-bottom:10px}
+.body{font-size:15px;line-height:1.45;color:rgba(255,255,255,.9)}
+.more{color:var(--acc);font-weight:600;font-size:14px;margin-top:8px;display:inline-block}
+.art{display:flex;gap:12px;align-items:center}
+.ph{width:58px;height:58px;border-radius:50%;background:linear-gradient(135deg,#90caf9,#5c6bc0);flex:none}
+.an{font-size:17px;font-weight:700}.as{color:rgba(255,255,255,.55);font-size:13px}
+.pill{margin-left:auto;background:#fff;color:#000;border-radius:20px;padding:8px 16px;font-weight:700;font-size:14px;border:0}
+.cr{display:flex;justify-content:space-between;padding:9px 0;border-top:.5px solid rgba(255,255,255,.08);font-size:15px}
+.cr:first-of-type{border-top:0}.cr span:last-child{color:rgba(255,255,255,.55)}
+.chips{display:flex;gap:8px;flex-wrap:wrap}.chip{background:#2C2C2E;border-radius:16px;padding:7px 12px;font-size:13px}
+/* home behind show all */
+.home{padding:54px 18px 0}
+.home h1{margin:0 0 14px;font-size:32px;font-weight:800}
+.sh{display:flex;justify-content:space-between;align-items:center;font-size:20px;font-weight:800;margin:14px 0 10px}
+.sh small{font-size:14px;font-weight:600;color:var(--acc)}
+.strip{display:flex;gap:10px;overflow:hidden}.strip div{width:120px;height:120px;border-radius:12px;flex:none}
+.c1{background:linear-gradient(135deg,#ff8a5b,#c2185b)}.c2{background:linear-gradient(135deg,#80deea,#3949ab)}.c3{background:linear-gradient(135deg,#a5d6a7,#00796b)}.c4{background:linear-gradient(135deg,#ffe082,#ef6c00)}.c5{background:linear-gradient(135deg,#ce93d8,#6a1b9a)}.c6{background:linear-gradient(135deg,#ef9a9a,#b71c1c)}
+/* sheet */
+.scrim{position:absolute;inset:0;background:rgba(0,0,0,.55)}
+.sheet{position:absolute;left:8px;right:8px;bottom:8px;top:120px;background:#1C1C1E;border-radius:34px;padding:9px 14px 14px;display:flex;flex-direction:column;animation:rise .5s var(--spring)}
+@keyframes rise{from{transform:translateY(60%)}}
+.grab{width:38px;height:5px;border-radius:3px;background:rgba(235,235,245,.3);margin:0 auto 12px}
+.stit{text-align:center;font-size:17px;font-weight:700;margin-bottom:12px}
+.list{overflow-y:auto;scrollbar-width:none;background:#2C2C2E;border-radius:20px}
+.li{display:flex;align-items:center;gap:12px;padding:9px 12px;border-top:.5px solid rgba(255,255,255,.08)}
+.li:first-child{border-top:0}.li .th{width:44px;height:44px;border-radius:8px;flex:none}
+.li b{display:block;font-size:15px;font-weight:600}.li span{font-size:13px;color:rgba(255,255,255,.55)}
+.playall{display:flex;gap:10px;margin-bottom:12px}.playall div{flex:1;background:#2C2C2E;border-radius:18px;padding:12px;text-align:center;font-weight:700;font-size:15px}
+.playall div:first-child{background:#fff;color:#000}
+/* page */
+.page{padding:50px 0 0}.back{padding:0 16px;font-size:16px;color:var(--acc);font-weight:600}
+.page h1{margin:8px 18px 12px;font-size:30px;font-weight:800}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;padding:0 18px}.grid div{aspect-ratio:1;border-radius:12px}
+.grid p{margin:6px 0 0;font-size:14px;font-weight:600}
+</style></head><body>
+
+<style>
+/* ---- Song story v2 ---- */
+.st{position:absolute;inset:0;overflow-y:auto;scrollbar-width:none;background:#060607}
+.st::-webkit-scrollbar{display:none}
+.glow{position:absolute;left:-30%;right:-30%;top:-10%;height:120%;background:radial-gradient(60% 40% at 30% 20%,rgba(255,110,90,.55),transparent 70%),radial-gradient(50% 40% at 80% 35%,rgba(140,40,180,.5),transparent 70%);filter:blur(30px);animation:glowb 7s ease-in-out infinite;pointer-events:none}
+@keyframes glowb{50%{transform:scale(1.08) translateY(10px);opacity:.8}}
+.mini{position:absolute;left:8px;right:8px;top:8px;z-index:5;display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:22px;background:rgba(28,28,30,.96);border:.5px solid rgba(255,255,255,.1);transform:translateY(-90px);transition:transform .45s var(--spring)}
+.mini.on{transform:none}
+.mini .mc{width:40px;height:40px;border-radius:9px;background:linear-gradient(135deg,#ff8a5b,#c2185b 55%,#4a148c)}
+.mini b{font-size:14px;display:block}.mini span{font-size:12px;color:rgba(255,255,255,.55)}
+.mini .pp{margin-left:auto;font-size:22px;padding:0 6px}
+.lyr{margin-top:16px;padding:12px 14px;border-radius:18px;background:rgba(0,0,0,.25);font-size:16px;font-weight:700;line-height:1.35}
+.lyr .dim{color:rgba(255,255,255,.4);font-weight:600;font-size:14px}
+.new{display:inline-block;background:var(--acc);color:#fff;font-size:10px;font-weight:800;border-radius:6px;padding:2px 6px;margin-left:6px;vertical-align:2px;letter-spacing:.04em}
+.scard{background:#1C1C1E;border-radius:26px;padding:16px;position:relative;opacity:0;transform:translateY(18px) scale(.98);transition:opacity .6s var(--smooth),transform .6s var(--spring)}
+.scard.in{opacity:1;transform:none}
+.kv{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:4px}
+.kv div{background:#2C2C2E;border-radius:16px;padding:10px 8px;text-align:center}
+.kv b{display:block;font-size:17px}.kv span{font-size:11px;color:rgba(255,255,255,.55)}
+.acts{display:flex;gap:8px;margin-top:12px}.acts div{flex:1;background:#2C2C2E;border-radius:16px;padding:11px 4px;text-align:center;font-size:13px;font-weight:600}
+.gold{background:linear-gradient(90deg,#FFD60A,#FFB800);color:#000;font-weight:800;border-radius:12px;padding:6px 10px;font-size:12px;display:inline-block;margin-bottom:10px}
+.quote{font-size:21px;font-weight:800;line-height:1.3;letter-spacing:-.01em}
+.quote small{display:block;font-size:13px;font-weight:600;color:rgba(255,255,255,.5);margin-top:8px}
+.clamp{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}.open .clamp{-webkit-line-clamp:unset}
+.pager{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;margin:0 -4px;padding:0 4px}
+.pager::-webkit-scrollbar{display:none}
+.pg{flex:0 0 88%;scroll-snap-align:start;background:#2C2C2E;border-radius:18px;padding:12px}
+.pg i{display:block;font-weight:700;color:#FFE27A;margin-bottom:6px}
+.up{color:rgba(255,255,255,.5);font-size:12px;margin-top:8px}
+.tog{float:right;width:42px;height:24px;border-radius:12px;background:#34C759;position:relative}.tog:after{content:"";position:absolute;right:2px;top:2px;width:20px;height:20px;border-radius:50%;background:#fff}
+.extra{display:none}.open .extra{display:block}
+.vid{height:150px;border-radius:18px;background:linear-gradient(135deg,#263238,#4a148c);display:flex;align-items:center;justify-content:center;font-size:40px}
+.bars{display:flex;align-items:flex-end;gap:5px;height:60px;margin-top:8px}.bars i{flex:1;background:linear-gradient(#FA2D48,#ff8a5b);border-radius:4px 4px 2px 2px}
+.ver{display:flex;gap:10px;overflow-x:auto;scrollbar-width:none}.ver div{flex:0 0 120px}.ver p{margin:6px 0 0;font-size:13px;font-weight:600}.ver small{color:rgba(255,255,255,.5);font-size:12px}
+.ver .th2{width:120px;height:120px;border-radius:14px}
+.fans{display:flex;gap:14px;overflow-x:auto;scrollbar-width:none}.fans div{text-align:center;flex:0 0 72px;font-size:12px}.fans .fa{width:64px;height:64px;border-radius:50%;margin:0 auto 6px}
+.share{display:flex;align-items:center;justify-content:center;gap:8px;background:#fff;color:#000;border-radius:24px;padding:14px;font-weight:800;font-size:15px}
+.skel{height:14px;border-radius:7px;background:linear-gradient(90deg,#2C2C2E,#3a3a3c,#2C2C2E);background-size:200% 100%;animation:sh 1.2s linear infinite;margin-top:8px}
+@keyframes sh{to{background-position:-200% 0}}
+
+/* credits orbit */
+.orbit{position:relative;height:250px;margin:4px 0 6px}
+.ring{position:absolute;left:50%;top:50%;border:1px dashed rgba(255,255,255,.12);border-radius:50%;transform:translate(-50%,-50%)}
+.r1{width:192px;height:192px;animation:spin 60s linear infinite}.r2{width:116px;height:116px;animation:spin 40s linear infinite reverse}
+@keyframes spin{to{transform:translate(-50%,-50%) rotate(360deg)}}
+.core{position:absolute;left:50%;top:50%;width:62px;height:62px;margin:-31px 0 0 -31px;border-radius:14px;background:linear-gradient(135deg,#ff8a5b,#c2185b 55%,#4a148c);box-shadow:0 0 40px rgba(250,45,72,.45);animation:breathe 4s ease-in-out infinite}
+.who{position:absolute;left:50%;top:50%;width:48px;height:48px;margin:-24px 0 0 -24px;border-radius:50%;
+  transform:rotate(var(--a)) translate(var(--r)) rotate(calc(-1 * var(--a)));transition:transform .5s var(--spring),box-shadow .3s}
+.who span{display:flex;width:100%;height:100%;border-radius:50%;align-items:center;justify-content:center;font-weight:800;font-size:14px;color:#fff;background:#2C2C2E;border:2.5px solid var(--c)}
+.who.sm{width:38px;height:38px;margin:-19px 0 0 -19px}.who.sm span{font-size:11px}
+.who.on{transform:rotate(var(--a)) translate(var(--r)) rotate(calc(-1 * var(--a))) scale(1.22);box-shadow:0 0 0 6px color-mix(in srgb,var(--c) 30%,transparent),0 0 24px var(--c)}
+.w-vo{--c:#FA2D48}.w-wr{--c:#FFD60A}.w-pr{--c:#5AC8FA}.w-en{--c:#34C759}.w-pl{--c:#BF5AF2}
+.legend{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;font-size:12px;color:rgba(255,255,255,.6)}
+.legend span:before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;background:var(--c)}
+.d-vo{--c:#FA2D48}.d-wr{--c:#FFD60A}.d-pr{--c:#5AC8FA}.d-en{--c:#34C759}.d-pl{--c:#BF5AF2}
+.meet{margin-top:12px;background:#2C2C2E;border-radius:18px;padding:12px 14px;transition:opacity .25s}
+.meet b{display:block;font-size:17px}.meet>span{font-size:13px;color:rgba(255,255,255,.6)}
+.also{font-size:13px;margin-top:8px;color:rgba(255,255,255,.75)}.also i{font-style:normal;color:#fff;font-weight:600}
+/* fans bubbles */
+.bub{position:relative;height:180px}
+.b{position:absolute;width:var(--s);height:var(--s);border-radius:50%;background:var(--g);display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;
+  box-shadow:inset 0 -8px 18px rgba(0,0,0,.25),0 10px 24px rgba(0,0,0,.35);animation:float 6s ease-in-out infinite;animation-delay:var(--d);transition:transform .4s var(--spring)}
+.b b{font-size:14px}.b small{font-size:10px;opacity:.85}
+.b:active{transform:scale(.9)}
+.b.fol:after{content:"✓";position:absolute;right:-2px;top:-2px;width:22px;height:22px;border-radius:50%;background:#fff;color:#000;font-size:13px;font-weight:800;display:flex;align-items:center;justify-content:center}
+@keyframes float{50%{transform:translateY(-8px) scale(1.03)}}
+</style>
+
+<h2>1 · Song story as cards</h2>
+<p class="note">The player stays as it is. Scroll it up and the story rises in cards, one after another, over a soft glow made from the cover's colours. A small player sticks to the top while you read. Tap <b>Read more</b>, <b>Show all</b> and swipe the lyric notes to try them. <span class="new">NEW</span> marks ideas that are not in today's story.</p>
+<div class="phone">
+ <div class="st" id="st">
+  <div class="glow"></div>
+  <div class="pl" style="background:none">
+    <div class="cover"></div>
+    <div class="t">Midnight Drive</div><div class="a">Nova Lane</div>
+    <div class="bar"><i></i></div>
+    <div class="ctl"><span>⏮</span><span style="font-size:44px">⏸</span><span>⏭</span></div>
+    <div class="hint">▲ Scroll up for the story</div>
+  </div>
+  <div class="cards" style="position:relative">
+    <div class="scard">
+      <span class="gold">★ Billions Club</span>
+      <div class="kv"><div><b>1.2B</b><span>plays on Spotify</span></div><div><b>8.4M</b><span>likes</span></div><div><b>24</b><span>your plays<span class="new">NEW</span></span></div></div>
+      <div class="acts"><div>📻 Start radio</div><div>💿 Album</div><div>👤 Artist</div></div>
+    </div>
+    <div class="scard"><div class="quote">“I wrote it in one night, driving home with the windows down.”<small>— Nova Lane</small></div></div>
+    <div class="scard" onclick="this.classList.toggle('open')"><div class="ct">About the song</div>
+      <div class="body clamp">Written in one night on a long drive home, the song started as a voice memo over a single synth chord. The band finished it in two days, keeping the first vocal take because the late-night tiredness in it felt right. It went on to become their biggest song, and the video was shot on the same road.</div>
+      <span class="more">Read more</span></div>
+    <div class="scard"><div class="ct">Lyric notes <span style="float:right;text-transform:none;letter-spacing:0">Genius <span class="tog"></span></span></div>
+      <div class="pager">
+        <div class="pg"><i>“City lights like a slow parade”</i>The line is about the street she grew up on, seen from the car at 2 a.m.<div class="up">▲ 214 · <span style="color:var(--acc)">Read on Genius</span></div></div>
+        <div class="pg"><i>“Keep the radio low”</i>Her father's old habit on night drives, so the kids could sleep.<div class="up">▲ 96 · <span style="color:var(--acc)">Read on Genius</span></div></div>
+        <div class="pg"><i>“Midnight, don't let me go”</i>The chorus was the last thing written, sung once and kept.<div class="up">▲ 51 · <span style="color:var(--acc)">Read on Genius</span></div></div>
+      </div>
+      <div class="up" style="text-align:center">● ○ ○ · swipe for more lines</div></div>
+    <div class="scard"><div class="ct">Music video<span class="new">NEW</span></div><div class="vid">▶</div>
+      <div class="up">Plays in the player, switch back to audio any time</div></div>
+    <div class="scard"><div class="ct">The people behind it</div>
+      <div class="orbit" id="orbit">
+        <div class="ring r1"></div><div class="ring r2"></div>
+        <div class="core"></div>
+        <button class="who w-vo on" style="--a:0deg;--r:96px" data-n="Nova Lane" data-r="Vocals · Writer" data-x="Blue Hour · Violet Sky · Slow Parade"><span>NL</span></button>
+        <button class="who w-pr" style="--a:72deg;--r:96px" data-n="J. Okafor" data-r="Producer" data-x="Kaze — Red Light · Ari — Violet"><span>JO</span></button>
+        <button class="who w-wr" style="--a:144deg;--r:96px" data-n="S. Bello" data-r="Writer" data-x="Fern — Green Hours"><span>SB</span></button>
+        <button class="who w-en" style="--a:216deg;--r:96px" data-n="M. Reyes" data-r="Mixing" data-x="Sol — Sunday Morning"><span>MR</span></button>
+        <button class="who w-pl" style="--a:288deg;--r:96px" data-n="A. Diaz" data-r="Guitar" data-x="Nova Lane — Night Roads (album)"><span>AD</span></button>
+        <button class="who w-en sm" style="--a:36deg;--r:58px" data-n="T. Kim" data-r="Mastering" data-x="Kaze — Live in Lagos"><span>TK</span></button>
+        <button class="who w-pr sm" style="--a:180deg;--r:58px" data-n="Night Roads Ltd" data-r="Label" data-x="12 songs on METH"><span>NR</span></button>
+      </div>
+      <div class="legend"><span class="d-vo">Voice</span><span class="d-wr">Words</span><span class="d-pr">Production</span><span class="d-en">Sound</span><span class="d-pl">Players</span></div>
+      <div class="meet" id="meet"><b>Nova Lane</b><span>Vocals · Writer</span><div class="also">Also on: <i>Blue Hour · Violet Sky · Slow Parade</i></div></div>
+      <div class="as" style="margin-top:10px;text-align:center">From Genius · 9 people · <span class="more" style="margin:0">Show all as a list</span></div></div>
+    <div class="scard"><div class="ct">You and this song<span class="new">NEW</span></div>
+      <div class="body">First played <b>12 March</b> · <b>#3</b> in your Replay this year</div>
+      <div class="bars"><i style="height:30%"></i><i style="height:55%"></i><i style="height:40%"></i><i style="height:80%"></i><i style="height:100%"></i><i style="height:70%"></i><i style="height:45%"></i></div>
+      <div class="up">Your plays by month</div></div>
+    <div class="scard"><div class="ct">About the artist</div>
+      <div class="art"><div class="ph"></div><div><div class="an">Nova Lane</div><div class="as">2.4M monthly listeners</div></div><button class="pill">Open</button></div>
+      <div class="body" style="margin-top:12px">Singer and producer known for night-time synth pop.</div></div>
+    <div class="scard"><div class="ct">Other versions<span class="new">NEW</span></div>
+      <div class="ver"><div><div class="th2 c2b" style="background:linear-gradient(135deg,#80deea,#3949ab)"></div><p>Live in Lagos</p><small>Live</small></div><div><div class="th2" style="background:linear-gradient(135deg,#a5d6a7,#00796b)"></div><p>Acoustic</p><small>Version</small></div><div><div class="th2" style="background:linear-gradient(135deg,#ffe082,#ef6c00)"></div><p>Kaze Remix</p><small>Remix</small></div></div></div>
+    <div class="scard"><div class="ct">More from Nova Lane</div>
+      <div class="li" style="padding:6px 0"><div class="th c2"></div><div><b>Blue Hour</b><span>Song</span></div></div>
+      <div class="li" style="padding:6px 0"><div class="th c5"></div><div><b>Violet Sky</b><span>Song</span></div></div>
+      <div class="li" style="padding:6px 0"><div class="th c3"></div><div><b>Slow Parade</b><span>Song</span></div></div></div>
+    <div class="scard"><div class="ct">Fans also like<span class="new">NEW</span></div>
+      <div class="bub">
+        <button class="b" style="--s:104px;left:4%;top:16px;--g:linear-gradient(135deg,#ef9a9a,#b71c1c);--d:0s"><b>Kaze</b><small>92% match</small></button>
+        <button class="b" style="--s:84px;left:40%;top:4px;--g:linear-gradient(135deg,#ce93d8,#6a1b9a);--d:-1.2s"><b>Ari</b><small>87%</small></button>
+        <button class="b" style="--s:70px;left:70%;top:30px;--g:linear-gradient(135deg,#a5d6a7,#00796b);--d:-2.1s"><b>Fern</b><small>81%</small></button>
+        <button class="b" style="--s:62px;left:36%;top:104px;--g:linear-gradient(135deg,#ffe082,#ef6c00);--d:-.6s"><b>Sol</b><small>76%</small></button>
+        <button class="b" style="--s:52px;left:62%;top:116px;--g:linear-gradient(135deg,#80deea,#3949ab);--d:-3s"><b>Juno</b><small>70%</small></button>
+      </div>
+      <div class="up" style="text-align:center">Bigger bubble = closer to Nova Lane · tap to follow</div></div>
+    <div class="scard"><div class="share">↗ Share this story<span class="new">NEW</span></div></div>
+    <div class="scard"><div class="ct">While it loads (today's look kept)</div><div class="skel" style="width:90%"></div><div class="skel" style="width:70%"></div><div class="skel" style="width:80%"></div>
+      <div class="up">If nothing is found: "No story for this song yet" · on error: Retry</div></div>
+  </div>
+ </div>
+ <div class="mini" id="mini"><div class="mc"></div><div><b>Midnight Drive</b><span>Nova Lane</span></div><div class="pp">⏸</div></div>
+</div>
+<script>
+(function(){
+  var st=document.getElementById('st'),mini=document.getElementById('mini');
+  var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting)e.target.classList.add('in')})},{root:st,threshold:.15});
+  st.querySelectorAll('.scard').forEach(function(c){io.observe(c)});
+  st.addEventListener('scroll',function(){mini.classList.toggle('on',st.scrollTop>420)});
+  var meet=document.getElementById('meet');
+  document.querySelectorAll('#orbit .who').forEach(function(w){w.addEventListener('click',function(){
+    document.querySelectorAll('#orbit .who').forEach(function(o){o.classList.remove('on')});w.classList.add('on');
+    meet.style.opacity=0;setTimeout(function(){meet.innerHTML='<b>'+w.dataset.n+'</b><span>'+w.dataset.r+'</span><div class="also">Also on: <i>'+w.dataset.x+'</i></div>';meet.style.opacity=1},160);
+  })});
+  document.querySelectorAll('.bub .b').forEach(function(b){b.addEventListener('click',function(){b.classList.toggle('fol')})});
+})();
+</script>
+
+</body></html>

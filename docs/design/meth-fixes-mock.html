@@ -1,0 +1,277 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>METH — fixes from the phone test</title>
+<style>
+:root{--acc:#FA2D48;--spring:cubic-bezier(.34,1.56,.64,1);--smooth:cubic-bezier(.22,1,.36,1)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:#0b0b0c;color:#eee;font-family:-apple-system,"SF Pro Display",system-ui,Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+body{display:flex;flex-direction:column;align-items:center;padding:16px 10px 60px;gap:10px}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.top{position:sticky;top:8px;z-index:50;display:flex;gap:6px;background:#1c1c1e;border-radius:22px;padding:4px;border:.5px solid rgba(255,255,255,.1)}
+.top button{padding:8px 18px;border-radius:18px;font-weight:700;font-size:14px;color:#aaa}.top button.on{background:#fff;color:#000}
+h2{margin:26px 0 0;font-size:19px;font-weight:800;text-align:center}
+.note{max-width:400px;text-align:center;color:#8E8E93;font-size:13px;line-height:1.45;margin:0}
+.row{display:flex;flex-wrap:wrap;gap:20px;justify-content:center}
+/* phone + theme */
+.phone{position:relative;width:min(360px,94vw);height:720px;border-radius:46px;border:8px solid #1d1d1f;overflow:hidden;box-shadow:0 0 0 1.5px #3a3a3c,0 30px 70px rgba(0,0,0,.55);
+  --bg:#060607;--sheet:#1C1C1E;--card:#2C2C2E;--txt:#fff;--sub:rgba(235,235,245,.6);--faint:rgba(235,235,245,.35);--line:rgba(255,255,255,.09);--pillOn:#fff;--pillOnT:#000;--scrim:rgba(0,0,0,.55);
+  background:var(--bg);color:var(--txt);transition:background .4s,color .3s}
+body.light .phone{--bg:#F2F2F7;--sheet:#FFFFFF;--card:#F2F2F7;--txt:#0B0B0C;--sub:rgba(60,60,67,.62);--faint:rgba(60,60,67,.35);--line:rgba(60,60,67,.12);--pillOn:#0B0B0C;--pillOnT:#fff;--scrim:rgba(0,0,0,.28)}
+.sc{position:absolute;inset:0;overflow-y:auto;scrollbar-width:none}.sc::-webkit-scrollbar{display:none}
+.scrim{position:absolute;inset:0;background:var(--scrim)}
+.sheet{position:absolute;left:8px;right:8px;bottom:8px;background:var(--sheet);border-radius:34px;padding:9px 14px 16px;box-shadow:0 -10px 40px rgba(0,0,0,.25);animation:rise .45s var(--spring)}
+@keyframes rise{from{transform:translateY(40%);opacity:.4}}
+.grab{width:38px;height:5px;border-radius:3px;background:var(--faint);margin:0 auto 10px}
+.stitle{text-align:center;font-size:17px;font-weight:700;margin-bottom:12px}
+.group{background:var(--card);border-radius:20px;overflow:hidden}
+.glabel{font-size:13px;font-weight:600;color:var(--sub);margin:14px 6px 7px}
+.gi{display:flex;align-items:center;gap:12px;min-height:54px;padding:0 14px;border-bottom:.5px solid var(--line);font-size:16px}
+.gi:last-child{border-bottom:0}
+.gi .sub{display:block;font-size:12.5px;color:var(--sub);margin-top:1px}
+.gi .nm{flex:1;min-width:0;padding:8px 0}
+.chev{color:var(--faint)}
+.ico{width:30px;height:30px;border-radius:8px;display:flex;align-items:center;justify-content:center;color:#fff;flex:none}
+.ico svg.i{width:17px;height:17px}
+.sw{width:51px;height:31px;border-radius:16px;background:var(--faint);position:relative;flex:none;transition:background .3s}
+.sw:after{content:"";position:absolute;left:2px;top:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 2px 4px rgba(0,0,0,.2);transition:transform .3s var(--spring)}
+.sw.on{background:#34C759}.sw.on:after{transform:translateX(20px)}
+.seg{display:flex;background:var(--card);border-radius:14px;padding:3px;position:relative}
+.seg button{flex:1;padding:9px 4px;border-radius:11px;font-size:14px;font-weight:600;color:var(--sub);position:relative;z-index:1;display:flex;align-items:center;justify-content:center;gap:6px;transition:color .25s}
+.seg button.on{color:var(--txt)}
+.seg i{position:absolute;top:3px;bottom:3px;border-radius:11px;background:var(--sheet);box-shadow:0 1px 4px rgba(0,0,0,.18);transition:left .35s var(--spring),width .35s var(--spring)}
+body:not(.light) .seg i{background:#48484A}
+.dot{width:16px;height:16px;border-radius:50%;flex:none;display:inline-block}
+.yt{background:#FF0033}.sp{background:#1DB954}
+.cv{border-radius:10px;flex:none;background-size:cover}
+.g1{background:linear-gradient(135deg,#f5c542,#a86b00)}.g2{background:linear-gradient(135deg,#ef9a9a,#b71c1c)}.g3{background:linear-gradient(135deg,#80deea,#3949ab)}.g4{background:linear-gradient(135deg,#a5d6a7,#00796b)}.g5{background:linear-gradient(135deg,#ce93d8,#6a1b9a)}.g6{background:linear-gradient(135deg,#ffe082,#ef6c00)}
+/* 1 song story */
+.story{background:linear-gradient(180deg,#6b4a12 0%,#3a2807 40%,#0b0a08 75%)}
+body.light .story{background:linear-gradient(180deg,#f3dfb4 0%,#f6ecd8 40%,#F2F2F7 75%)}
+.shero{padding:54px 20px 0;text-align:center}
+.shero .cv{width:150px;height:150px;border-radius:18px;margin:0 auto;box-shadow:0 18px 40px rgba(0,0,0,.35)}
+.shero h3{margin:16px 0 2px;font-size:26px;font-weight:800;letter-spacing:-.02em}
+.shero .by{color:var(--sub);font-size:16px}
+.nums{display:flex;justify-content:center;align-items:baseline;gap:0;margin-top:16px;font-size:13px;color:var(--sub)}
+.nums div{padding:0 12px;text-align:center}.nums div+div{border-left:.5px solid var(--line)}
+.nums b{display:block;font-size:20px;color:var(--txt);font-weight:800;letter-spacing:-.01em}
+.gold{display:inline-flex;align-items:center;gap:5px;margin-top:12px;font-size:12px;font-weight:700;color:#8a6400;background:linear-gradient(90deg,#FFE08A,#FFC94D);border-radius:12px;padding:4px 10px}
+.btns{display:flex;gap:8px;justify-content:center;margin-top:16px}
+.pill{display:inline-flex;align-items:center;gap:7px;height:40px;padding:0 16px;border-radius:20px;font-size:14px;font-weight:700;background:rgba(127,127,127,.18);color:var(--txt)}
+.pill.on{background:var(--pillOn);color:var(--pillOnT)}
+.sec{padding:26px 20px 0}.sec h4{margin:0 0 12px;font-size:20px;font-weight:800}
+.people{display:flex;gap:16px;overflow-x:auto;scrollbar-width:none;margin:0 -20px;padding:0 20px}.people::-webkit-scrollbar{display:none}
+.pp{flex:0 0 84px;text-align:center}
+.pp .av{width:76px;height:76px;border-radius:50%;margin:0 auto 8px;display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:700;color:var(--sub);background:var(--card)}
+.pp b{display:block;font-size:13.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pp span{font-size:12px;color:var(--sub)}
+.roles{display:flex;gap:6px;margin-bottom:14px;flex-wrap:wrap}.roles button{padding:6px 12px;border-radius:15px;font-size:13px;font-weight:600;background:rgba(127,127,127,.16);color:var(--sub)}.roles button.on{background:var(--pillOn);color:var(--pillOnT)}
+/* 2 account */
+.avbig{width:92px;height:92px;border-radius:50%;margin:4px auto 0;padding:3px;background:var(--acc)}
+.avbig div{width:100%;height:100%;border-radius:50%;border:3px solid var(--sheet);background:linear-gradient(135deg,#90a4ae,#37474f)}
+.who{text-align:center;margin:10px 0 16px}.who b{display:block;font-size:22px;font-weight:800}.who span{font-size:13px;color:var(--sub);display:inline-flex;align-items:center;gap:6px;margin-top:4px}
+/* 3 customise */
+.shead{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+.cb{width:36px;height:36px;border-radius:50%;background:var(--card);display:flex;align-items:center;justify-content:center}
+.cb.ok{background:var(--pillOn);color:var(--pillOnT)}
+.tabs{display:flex;gap:22px;font-size:16px;font-weight:700}.tabs button{color:var(--sub);position:relative;padding:6px 0}.tabs button.on{color:var(--txt)}
+.tabs button:after{content:"";position:absolute;left:50%;right:50%;bottom:0;height:2px;border-radius:1px;background:var(--txt);transition:.3s var(--spring)}.tabs button.on:after{left:0;right:0}
+.h{color:var(--faint);cursor:grab}
+.custbody{height:540px;overflow-y:auto;scrollbar-width:none}
+/* 4 new */
+.new .ico{width:34px;height:34px;border-radius:10px}
+/* 5 home play all */
+.home{padding:54px 18px 0}.home h1{margin:0 0 8px;font-size:32px;font-weight:800}
+.shelfh{display:flex;align-items:center;justify-content:space-between;margin:18px 0 10px}
+.shelfh b{font-size:21px;font-weight:800}
+.pa{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 13px;border-radius:16px;background:var(--pillOn);color:var(--pillOnT);font-size:13px;font-weight:700}
+.qp{display:grid;grid-template-rows:repeat(3,1fr);grid-auto-flow:column;grid-auto-columns:86%;gap:10px 14px;overflow-x:auto;scrollbar-width:none}.qp::-webkit-scrollbar{display:none}
+.qr{display:flex;align-items:center;gap:12px}.qr .cv{width:50px;height:50px}.qr b{display:block;font-size:15px;font-weight:600}.qr span{font-size:13px;color:var(--sub)}
+/* 6 chips */
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{height:38px;padding:0 15px;border-radius:19px;font-size:14px;font-weight:600;background:var(--card);color:var(--txt);display:inline-flex;align-items:center;gap:6px;border:1px solid transparent;transition:background .25s,color .25s,transform .3s var(--spring)}
+.chip.on{background:var(--pillOn);color:var(--pillOnT)}
+.chip.old{background:rgba(127,127,127,.12)}.chip.old.on{background:rgba(127,127,127,.22);color:var(--txt)}
+.vs{display:flex;gap:10px;align-items:center;font-size:12px;color:var(--sub);margin:4px 0 8px}
+/* 7 new playlist */
+.field{background:var(--card);border-radius:16px;padding:14px;font-size:17px;display:flex;align-items:center}
+.caret{width:2px;height:22px;background:var(--acc);margin-left:1px;animation:blink 1s steps(1) infinite}@keyframes blink{50%{opacity:0}}
+.kb{position:absolute;left:0;right:0;bottom:0;height:250px;background:#2b2b2d;border-top:.5px solid rgba(255,255,255,.08);display:grid;grid-template-columns:repeat(10,1fr);gap:6px;padding:10px 4px;align-content:start}
+body.light .kb{background:#D1D3D9}
+.kb i{height:40px;border-radius:6px;background:#4a4a4c}body.light .kb i{background:#fff}
+.cnote{font-size:12.5px;color:var(--sub);margin:8px 6px 0;line-height:1.4}
+</style></head><body>
+
+<div class="top"><button class="on" data-t="dark">Dark</button><button data-t="light">Light</button></div>
+<p class="note">Every screen below in the menus' look. Switch Dark / Light above: both are designed, not just inverted.</p>
+
+<svg width="0" height="0" style="position:absolute"><defs>
+<symbol id="radio" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2"/><path d="M8 8a5.6 5.6 0 0 0 0 8M16 8a5.6 5.6 0 0 1 0 8M5 5a10 10 0 0 0 0 14M19 5a10 10 0 0 1 0 14"/></symbol>
+<symbol id="disc" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/></symbol>
+<symbol id="person" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></symbol>
+<symbol id="gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></symbol>
+<symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+<symbol id="sliders" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></symbol>
+<symbol id="swap" viewBox="0 0 24 24"><path d="M7 7h12l-3-3M17 17H5l3 3"/></symbol>
+<symbol id="chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+<symbol id="x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+<symbol id="check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+<symbol id="lines" viewBox="0 0 24 24"><path d="M4 8h16M4 12h16M4 16h16"/></symbol>
+<symbol id="list" viewBox="0 0 24 24"><path d="M4 6h11M4 11h11M4 16h7"/><path d="M18 13v7M15 17h6"/></symbol>
+<symbol id="people" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c1-3.5 3.5-5 6.5-5s5.5 1.5 6.5 5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 15c2 .6 3.2 2.2 3.5 5"/></symbol>
+<symbol id="blend" viewBox="0 0 24 24"><circle cx="9" cy="12" r="6"/><circle cx="15" cy="12" r="6"/></symbol>
+<symbol id="wave" viewBox="0 0 24 24"><path d="M4 12h2M8 8v8M12 5v14M16 8v8M20 12h0"/></symbol>
+<symbol id="link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></symbol>
+<symbol id="file" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/></symbol>
+<symbol id="play" viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z" fill="currentColor" stroke="none"/></symbol>
+<symbol id="globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></symbol>
+<symbol id="lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
+<symbol id="eye" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+</defs></svg>
+
+<!-- 1 -->
+<h2>1 · Song story: the top, and the people</h2>
+<p class="note">No more big boxes. The numbers sit in one line under the title like a magazine. The three actions are slim pills. Credits are faces in a row you swipe, sorted by what they did. Cards appear at once, no slow rise.</p>
+<div class="phone story"><div class="sc">
+  <div class="shero">
+    <div class="cv g1"></div>
+    <h3>Kudos</h3><div class="by">Harmonize · 31 · 2026</div>
+    <div class="nums"><div><b>204K</b>Spotify plays</div><div><b>68K</b>YouTube views</div><div><b>832</b>likes</div></div>
+    <div class="btns"><button class="pill on"><svg class="i"><use href="#radio"/></svg>Radio</button><button class="pill"><svg class="i"><use href="#disc"/></svg>Album</button><button class="pill"><svg class="i"><use href="#person"/></svg>Artist</button></div>
+  </div>
+  <div class="sec"><h4>The people behind it</h4>
+    <div class="roles" id="roles"><button class="on" data-r="all">All 7</button><button data-r="v">Voice</button><button data-r="w">Words</button><button data-r="p">Production</button><button data-r="s">Sound</button></div>
+    <div class="people" id="people">
+      <div class="pp" data-r="v w"><div class="av g1" style="color:#fff"></div><b>Harmonize</b><span>Vocals, writer</span></div>
+      <div class="pp" data-r="p"><div class="av">AB</div><b>Abbah</b><span>Producer</span></div>
+      <div class="pp" data-r="w"><div class="av">LM</div><b>Lizer M.</b><span>Writer</span></div>
+      <div class="pp" data-r="s"><div class="av">JK</div><b>J. Kasim</b><span>Mixing</span></div>
+      <div class="pp" data-r="s"><div class="av">TM</div><b>T. Mwakyusa</b><span>Mastering</span></div>
+      <div class="pp" data-r="v"><div class="av">RN</div><b>Rayvanny</b><span>Featured</span></div>
+      <div class="pp" data-r="p"><div class="av">KN</div><b>Konde Music</b><span>Label</span></div>
+    </div>
+    <p class="cnote" style="margin:12px 0 0">From Genius · tap a face for their other songs</p>
+  </div>
+  <div class="sec"><h4>You might also like</h4>
+    <div class="qr" style="margin-bottom:10px"><div class="cv g2" style="width:50px;height:50px"></div><div><b>NYR</b><span>Bensoul, Scar Mkadinali</span></div></div>
+    <div class="qr"><div class="cv g3" style="width:50px;height:50px"></div><div><b>Beautiful</b><span>Harmonize</span></div></div>
+  </div><div style="height:40px"></div>
+</div></div>
+
+<!-- 2 -->
+<h2>2 · Your account (tap your picture)</h2>
+<p class="note">Like the approved mock: your picture big with the red ring, your name, who is signed in, then the places you go from here. Switch account sits last, apart.</p>
+<div class="phone"><div class="home" style="opacity:.5"><h1>Home</h1></div><div class="scrim"></div>
+  <div class="sheet"><div class="grab"></div>
+    <div class="avbig"><div></div></div>
+    <div class="who"><b>Baraka</b><span><i class="dot yt"></i><i class="dot sp" style="margin-left:-10px;border:2px solid var(--sheet)"></i>YouTube Music and Spotify signed in</span></div>
+    <div class="group">
+      <div class="gi"><span class="ico" style="background:#5E5CE6"><svg class="i"><use href="#person"/></svg></span><div class="nm">Your profile</div><svg class="i chev"><use href="#chev"/></svg></div>
+      <div class="gi"><span class="ico" style="background:#8E8E93"><svg class="i"><use href="#gear"/></svg></span><div class="nm">Settings</div><svg class="i chev"><use href="#chev"/></svg></div>
+      <div class="gi"><span class="ico" style="background:#FF9F0A"><svg class="i"><use href="#clock"/></svg></span><div class="nm">History</div><svg class="i chev"><use href="#chev"/></svg></div>
+      <div class="gi"><span class="ico" style="background:#FA2D48"><svg class="i"><use href="#sliders"/></svg></span><div class="nm">Customise Home</div><svg class="i chev"><use href="#chev"/></svg></div>
+    </div>
+    <div class="group" style="margin-top:12px"><div class="gi"><span class="ico" style="background:#30B0C7"><svg class="i"><use href="#swap"/></svg></span><div class="nm">Switch account</div><svg class="i chev"><use href="#chev"/></svg></div></div>
+  </div></div>
+
+<!-- 3 -->
+<h2>3 · Customise Home, as in the mock</h2>
+<p class="note">✕ cancels, ✓ saves. Three tabs: <b>Rows</b> (drag ≡, switch on/off, each row's service), <b>Moods</b> (drag the chips), <b>Look</b> (where Home comes from, mood chips and pictures, card size, logos, greeting). Home behind changes as you go.</p>
+<div class="phone"><div class="home" style="opacity:.5"><h1>Home</h1></div><div class="scrim"></div>
+  <div class="sheet" style="top:70px"><div class="grab"></div>
+    <div class="shead"><button class="cb"><svg class="i"><use href="#x"/></svg></button>
+      <div class="tabs" id="ctabs"><button class="on" data-c="rows">Rows</button><button data-c="moods">Moods</button><button data-c="look">Look</button></div>
+      <button class="cb ok"><svg class="i"><use href="#check"/></svg></button></div>
+    <div class="custbody" id="cbody"></div>
+  </div></div>
+
+<!-- 4 -->
+<h2>4 · New (Library ＋)</h2>
+<p class="note">Grouped, so it reads at a glance: <b>Create</b>, <b>With friends</b>, <b>Import</b>. Each thing has its own colour. The sheet keeps the same height when you switch YouTube Music / Spotify, so nothing jumps.</p>
+<div class="phone"><div class="home" style="opacity:.5"><h1>Library</h1></div><div class="scrim"></div>
+  <div class="sheet new" style="height:600px"><div class="grab"></div><div class="stitle">New</div>
+    <div class="seg" id="nseg"><i></i><button class="on" data-s="yt"><span class="dot yt"></span>YouTube Music</button><button data-s="sp"><span class="dot sp"></span>Spotify</button></div>
+    <div id="nbody"></div>
+  </div></div>
+
+<!-- 5 -->
+<h2>5 · Play all on Home rows</h2>
+<p class="note">Quick picks, Recents and Listen again get a small <b>Play all</b> next to the title: one tap plays the whole row, the first song first.</p>
+<div class="phone"><div class="sc"><div class="home">
+  <h1>Home</h1>
+  <div class="shelfh"><b>Quick picks</b><button class="pa"><svg class="i" style="width:14px;height:14px"><use href="#play"/></svg>Play all</button></div>
+  <div class="qp">
+    <div class="qr"><div class="cv g1"></div><div><b>Kudos</b><span>Harmonize</span></div></div>
+    <div class="qr"><div class="cv g2"></div><div><b>NYR</b><span>Bensoul</span></div></div>
+    <div class="qr"><div class="cv g3"></div><div><b>Beautiful</b><span>Harmonize</span></div></div>
+    <div class="qr"><div class="cv g4"></div><div><b>Forever</b><span>Whozu</span></div></div>
+    <div class="qr"><div class="cv g5"></div><div><b>Let Them Know</b><span>Njerae</span></div></div>
+    <div class="qr"><div class="cv g6"></div><div><b>Presha</b><span>Mutoriah</span></div></div>
+  </div>
+  <div class="shelfh"><b>Listen again</b><button class="pa"><svg class="i" style="width:14px;height:14px"><use href="#play"/></svg>Play all</button></div>
+  <div style="display:flex;gap:10px"><div class="cv g4" style="width:120px;height:120px;border-radius:14px"></div><div class="cv g5" style="width:120px;height:120px;border-radius:14px"></div><div class="cv g6" style="width:120px;height:120px;border-radius:14px"></div></div>
+</div></div></div>
+
+<!-- 6 -->
+<h2>6 · Picked choices you can actually see</h2>
+<p class="note">Today the picked chip is barely lighter. Now it is solid white (black in light theme) with dark text. Tap them.</p>
+<div class="phone"><div class="scrim" style="background:transparent"></div>
+  <div class="sheet"><div class="grab"></div><div class="stitle">Speed & pitch</div>
+    <div class="vs">Before</div>
+    <div class="chips"><span class="chip old">0.75×</span><span class="chip old on">1×</span><span class="chip old">1.25×</span><span class="chip old">1.5×</span></div>
+    <div class="vs" style="margin-top:16px">After</div>
+    <div class="chips" id="chips"><button class="chip">0.75×</button><button class="chip on">1×</button><button class="chip">1.25×</button><button class="chip">1.5×</button><button class="chip">Slowed + reverb</button><button class="chip">Nightcore</button></div>
+    <div class="glabel">Audio</div>
+    <div class="group"><div class="gi"><div class="nm">Keep pitch when speed changes</div><span class="sw on"></span></div></div>
+  </div></div>
+
+<!-- 7 -->
+<h2>7 · New playlist: the keyboard stays up</h2>
+<p class="note">Who can see it is a switch right under the name, so you never leave the box and the keyboard doesn't close. The sheet sits on top of the keyboard and doesn't jump.</p>
+<div class="phone"><div class="scrim"></div>
+  <div class="sheet" style="bottom:258px"><div class="grab"></div><div class="stitle">New playlist</div>
+    <div class="field">Road trip<span class="caret"></span></div>
+    <div class="seg" id="vseg" style="margin-top:10px"><i></i><button class="on"><svg class="i" style="width:15px;height:15px"><use href="#lock"/></svg>Private</button><button><svg class="i" style="width:15px;height:15px"><use href="#eye"/></svg>Unlisted</button><button><svg class="i" style="width:15px;height:15px"><use href="#globe"/></svg>Public</button></div>
+    <div class="cnote">Only you can see it.</div>
+    <button class="pill on" style="width:100%;justify-content:center;margin-top:12px;height:48px;border-radius:24px">Create</button>
+  </div>
+  <div class="kb"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+</div>
+
+<!-- 8 -->
+<h2>8 · Clearer words</h2>
+<p class="note">Under <b>Don't play this artist</b>, today: "Skipped in playlists, radio, Autoplay and the DJ." New: <b>"METH won't play this artist anywhere: not in your playlists, radio, Autoplay or the DJ."</b></p>
+
+<script>
+const $=id=>document.getElementById(id);
+document.querySelectorAll('.top button').forEach(b=>b.onclick=()=>{document.querySelectorAll('.top button').forEach(x=>x.classList.toggle('on',x===b));document.body.classList.toggle('light',b.dataset.t==='light');document.querySelectorAll('.seg').forEach(place)});
+function place(s){const b=s.querySelector('button.on'),i=s.querySelector('i');if(b&&i){i.style.left=b.offsetLeft+'px';i.style.width=b.offsetWidth+'px'}}
+function segs(){document.querySelectorAll('.seg').forEach(s=>{place(s);s.querySelectorAll('button').forEach(b=>b.onclick=()=>{s.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));place(s);if(s.id==='nseg')drawNew(b.dataset.s);if(s.id==='vseg')s.nextElementSibling.textContent=['Only you can see it.','Anyone with the link can see it.','Anyone can find and see it.'][[...s.querySelectorAll('button')].indexOf(b)]})})}
+/* story roles */
+document.querySelectorAll('#roles button').forEach(b=>b.onclick=()=>{document.querySelectorAll('#roles button').forEach(x=>x.classList.toggle('on',x===b));const r=b.dataset.r;document.querySelectorAll('#people .pp').forEach(p=>p.style.display=(r==='all'||p.dataset.r.includes(r))?'':'none')});
+/* customise */
+const ROWS=[['Recents','yt sp',1],['Quick picks','yt',1],['Made for you','sp',1],['Listen again','yt',1],['Top Picks for You','sp',0],['Find your mood','yt',0],['Music videos','yt',0]];
+const MOODS=['Podcasts','Energize','Feel good','Relax','Workout','Party','Focus'];
+const sw=(on,k)=>`<span class="sw ${on?'on':''}" ${k?`data-k="${k}"`:''}></span>`;
+const dots=s=>s.split(' ').map(x=>`<span class="dot ${x}" style="width:12px;height:12px"></span>`).join('');
+function drawCust(t){const B=$('cbody');
+ if(t==='rows')B.innerHTML=`<div class="glabel">On Home, in this order</div><div class="group">${ROWS.map(([n,s,on])=>`<div class="gi" style="${on?'':'opacity:.5'}"><span class="h"><svg class="i"><use href="#lines"/></svg></span><div class="nm">${n}</div>${dots(s)}${sw(on)}</div>`).join('')}</div><div class="cnote">Drag ≡ to move a row. Switched off rows stay here, dimmed.</div>`;
+ else if(t==='moods')B.innerHTML=`<div class="glabel">Mood chips, in this order</div><div class="group">${MOODS.map((m,i)=>`<div class="gi"><span class="h"><svg class="i"><use href="#lines"/></svg></span><span class="cv g${i%6+1}" style="width:32px;height:32px;border-radius:50%"></span><div class="nm">${m}</div>${dots(i%2?'sp':'yt sp')}</div>`).join('')}</div><div class="cnote">You can also hold a chip on Home and drag it.</div>`;
+ else B.innerHTML=`<div class="glabel">Home comes from</div><div class="seg"><i></i><button><span class="dot sp"></span>Spotify</button><button class="on"><span class="dot yt"></span><span class="dot sp" style="margin-left:-10px"></span>Both</button><button><span class="dot yt"></span>YouTube</button></div>
+ <div class="glabel">Moods</div><div class="group"><div class="gi"><div class="nm">Mood chips<span class="sub">Tap one and all of Home becomes that mood</span></div>${sw(1)}</div><div class="gi"><div class="nm">Mood pictures<span class="sub">A picture behind the top that changes with the mood</span></div>${sw(1)}</div></div>
+ <div class="glabel">Look</div><div class="group"><div class="gi"><div class="nm">Card size</div><div class="seg" style="width:130px"><i></i><button>S</button><button class="on">M</button><button>L</button></div></div><div class="gi"><div class="nm">Service logos on titles</div>${sw(1)}</div><div class="gi"><div class="nm">Greeting</div>${sw(0)}</div><div class="gi"><div class="nm">Kilex DJ card</div>${sw(0)}</div></div><div style="height:20px"></div>`;
+ B.querySelectorAll('.sw').forEach(w=>w.onclick=()=>w.classList.toggle('on'));segs()}
+document.querySelectorAll('#ctabs button').forEach(b=>b.onclick=()=>{document.querySelectorAll('#ctabs button').forEach(x=>x.classList.toggle('on',x===b));drawCust(b.dataset.c)});
+/* new */
+const ic=(c,s)=>`<span class="ico" style="background:${c}"><svg class="i"><use href="#${s}"/></svg></span>`;
+const gi=(c,s,t,sub)=>`<div class="gi">${ic(c,s)}<div class="nm">${t}<span class="sub">${sub}</span></div><svg class="i chev"><use href="#chev"/></svg></div>`;
+function drawNew(w){$('nbody').innerHTML=w==='yt'?
+ `<div class="glabel">Create</div><div class="group">${gi('#FA2D48','list','Playlist','Songs, videos and podcasts you pick')}${gi('#FF9F0A','wave','Mix','Pick artists, METH makes a mix')}</div>
+  <div class="glabel">With friends</div><div class="group">${gi('#5E5CE6','people','Collaborative playlist','Friends add songs with your link')}${gi('#BF5AF2','blend','Taste match','Your tastes blended into one playlist')}</div>
+  <div class="glabel">Import</div><div class="group">${gi('#30B0C7','link','From a Spotify link','Copy any Spotify playlist here')}${gi('#8E8E93','file','From a file','CSV or a list of songs')}</div>`:
+ `<div class="glabel">Create</div><div class="group">${gi('#1DB954','list','Playlist','Saved to Spotify')}</div>
+  <div class="glabel">With friends</div><div class="group">${gi('#5E5CE6','people','Collaborative playlist','Friends add songs with your link')}${gi('#BF5AF2','blend','Blend','Your taste and a friend\'s in one playlist')}</div>
+  <div class="glabel">Import</div><div class="group">${gi('#30B0C7','link','From a YouTube Music link','Copy a YouTube Music playlist to Spotify')}</div>`}
+/* chips */
+document.querySelectorAll('#chips .chip').forEach(c=>c.onclick=()=>document.querySelectorAll('#chips .chip').forEach(x=>x.classList.toggle('on',x===c)));
+drawCust('rows');drawNew('yt');segs();window.addEventListener('load',segs);
+</script>
+</body></html>

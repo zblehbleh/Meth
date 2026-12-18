@@ -1,0 +1,88 @@
+package com.meth.music.extension
+
+import android.content.Context
+import android.net.ConnectivityManager
+import androidx.media3.common.Player
+import com.meth.music.data.model.Provider
+import com.meth.music.data.settings.AppSettings
+import com.meth.music.playback.toSong
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
+
+/**
+ * METH: tells the extension that sends listens (Spotify) what plays now, so the listen reaches
+ * the service's history. The playback service calls [onPlayer] on every song change, play, pause,
+ * seek and speed change of the player heard. Nothing is sent while "Send listens" is off, on
+ * mobile data with "Wi-Fi only", or away from 1x speed (which reads as paused).
+ *
+ * The app only says what plays; the extension does the rest in its own time (rule 2 and 3).
+ */
+object ListenMirror {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val wanted = MutableStateFlow<ListenState?>(null)
+    @Volatile private var raw: ListenState? = null
+    @Volatile private var context: Context? = null
+
+    /** METH: the id of the song the heard player is on, for [com.meth.music.data.sources.ExtensionPlayback.awaitHeard]. */
+    val current = MutableStateFlow<String?>(null)
+
+    init {
+        scope.launch {
+            wanted.collect { state ->
+                val extension = ExtensionHost.serving(ExtensionFeature.LISTENS).firstOrNull() ?: return@collect
+                ExtensionCalls.listen(extension, state)
+            }
+        }
+    }
+
+    /** Main thread: reads [player] (the one heard). */
+    fun onPlayer(context: Context, player: Player) {
+        this.context = context.applicationContext
+        val item = player.currentMediaItem
+        current.value = item?.mediaId
+        val song = item?.toSong()
+        raw = song?.let {
+            ListenState(
+                key = it.videoId,
+                serviceId = com.meth.music.data.sources.ExtensionPlayback.markedTrack(it.videoId)
+                    ?: it.externalId?.takeIf { _ -> it.origin == Provider.EXTENSION },
+                title = it.title,
+                artist = it.artist,
+                durationMs = player.duration.takeIf { d -> d > 0 } ?: 0L,
+                positionMs = player.currentPosition.coerceAtLeast(0),
+                playing = player.isPlaying && player.playbackParameters.speed == 1f,
+                atMs = System.currentTimeMillis(),
+            )
+        }
+        publish()
+    }
+
+    /** Nothing plays any more (the service is going). */
+    fun stop() {
+        raw = null
+        current.value = null
+        publish()
+    }
+
+    /** Settings changed: send what plays, or stop sending. */
+    fun publish() {
+        val state = raw
+        // A song heard from the extension's own audio is followed whatever "Send listens" says
+        // only while the service must play it on its side to hand METH the audio (Free, where an
+        // ad may come first). On Premium the file comes on its own (loadsAhead), so "Send listens"
+        // and "Only on Wi-Fi" decide, as for every other song.
+        val heard = com.meth.music.data.sources.ExtensionPlayback.isHeard(state?.key) &&
+            !com.meth.music.data.sources.ExtensionPlayback.loadsAhead()
+        val allowed = heard || AppSettings.sendListens.value &&
+            !(AppSettings.sendListensWifiOnly.value && metered())
+        wanted.value = if (allowed) state else null
+    }
+
+    private fun metered(): Boolean {
+        val cm = context?.getSystemService(ConnectivityManager::class.java) ?: return false
+        return cm.isActiveNetworkMetered
+    }
+}

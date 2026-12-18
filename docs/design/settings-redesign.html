@@ -1,0 +1,531 @@
+<title>METH Settings Redesign</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap">
+<style>
+/* Layout: a long reading column; each settings page is one section with "Today" and "New" side by side, and a phone drawing where the flow is hard. */
+:root{
+  --bg:#f6f5f4; --fg:#1b1a1a; --muted:#5f5b58; --line:#e2dfdc; --card:#ffffff;
+  --accent:#d8343a; --accent-soft:#fbe7e7; --good:#1f7a4d; --good-soft:#e3f3ea; --warn:#8a5a00; --warn-soft:#fbf0d9;
+  --ph-bg:#0f0f10; --ph-card:#1c1c1e; --ph-fg:#f2f2f2; --ph-muted:#9a9a9f; --ph-line:#2c2c2f; --ph-accent:#ff4b4f; --ph-chip:#2a2a2d;
+  --display:"Space Grotesk", "Segoe UI", system-ui, sans-serif; --body:"Inter", "Segoe UI", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#121112;--fg:#ecebea;--muted:#a7a2a0;--line:#2a2829;--card:#1b1a1b;--accent:#ff5a5f;--accent-soft:#3a1c1e;--good:#5fd39a;--good-soft:#16301f;--warn:#f0c060;--warn-soft:#33270f;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#121112;--fg:#ecebea;--muted:#a7a2a0;--line:#2a2829;--card:#1b1a1b;--accent:#ff5a5f;--accent-soft:#3a1c1e;--good:#5fd39a;--good-soft:#16301f;--warn:#f0c060;--warn-soft:#33270f;color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font-family:var(--body);font-size:15px;line-height:1.6;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:24px 64px}
+.wrap{max-width:1040px;margin:0 auto;display:flex;flex-direction:column;gap:40px}
+h1,h2,h3{font-family:var(--display);text-wrap:balance;margin:0;font-weight:600}
+h1{font-size:clamp(28px,5vw,40px);line-height:1.1}
+h2{font-size:24px}
+h3{font-size:16px}
+p{margin:0}
+.lead{color:var(--muted);max-width:66ch;margin-top:10px}
+.eyebrow{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--accent);font-weight:600}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 20px;min-width:0;display:flex;flex-direction:column;gap:8px}
+.box ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:6px}
+.tag{display:inline-block;font-size:12px;font-weight:600;padding:2px 9px;border-radius:999px;width:fit-content}
+.t-now{background:var(--warn-soft);color:var(--warn)}
+.t-new{background:var(--good-soft);color:var(--good)}
+.t-ask{background:var(--accent-soft);color:var(--accent)}
+section.page{display:flex;flex-direction:column;gap:14px;border-top:1px solid var(--line);padding-top:28px}
+.pagehead{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.pagehead .from{color:var(--muted);font-size:13px}
+.split{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:20px;align-items:start}
+@media (max-width:760px){.split{grid-template-columns:minmax(0,1fr)}}
+.rules{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}
+.rule{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:6px;min-width:0}
+.rule b{font-family:var(--display);font-size:15px}
+.rule span{color:var(--muted);font-size:14px}
+.rule a{font-size:12px;color:var(--accent)}
+code{font-size:13px;background:var(--line);padding:1px 5px;border-radius:5px}
+/* phone drawings: the app is dark, so the drawings are dark in both themes */
+.phone{background:var(--ph-bg);color:var(--ph-fg);border-radius:30px;padding:14px 12px 18px;border:6px solid #2a2a2c;font-size:12.5px;line-height:1.35;display:flex;flex-direction:column;gap:8px;max-width:300px;width:100%;justify-self:center}
+.phone .ttl{font-family:var(--display);font-size:22px;font-weight:600;padding:4px 6px}
+.phone .hd{font-size:10.5px;letter-spacing:.06em;color:var(--ph-muted);padding:6px 8px 0;text-transform:uppercase}
+.phone .crd{background:var(--ph-card);border-radius:14px;overflow:hidden}
+.phone .r{display:flex;align-items:center;gap:10px;padding:9px 11px;border-top:1px solid var(--ph-line)}
+.phone .r:first-child{border-top:none}
+.phone .ic{width:18px;text-align:center;font-size:14px;flex:none;color:var(--ph-fg)}
+.phone .m{flex:1;min-width:0}
+.phone .m b{display:block;font-weight:500;font-size:13px}
+.phone .m i{display:block;font-style:normal;color:var(--ph-muted);font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.phone .ch{color:var(--ph-muted)}
+.sw{width:30px;height:18px;border-radius:9px;background:var(--ph-accent);position:relative;flex:none}
+.sw:after{content:"";position:absolute;right:2px;top:2px;width:14px;height:14px;border-radius:50%;background:#fff}
+.sw.off{background:#3a3a3d}.sw.off:after{right:auto;left:2px}
+.search{background:var(--ph-chip);border-radius:10px;padding:7px 10px;color:var(--ph-muted)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;padding:8px 10px}
+.chip{background:var(--ph-chip);border-radius:999px;padding:4px 10px;font-size:11.5px}
+.chip.on{background:var(--ph-fg);color:var(--ph-bg)}
+.seg{display:flex;background:var(--ph-chip);border-radius:9px;padding:2px;margin:0 10px 10px}
+.seg span{flex:1;text-align:center;padding:5px 0;border-radius:7px;font-size:11.5px}
+.seg span.on{background:var(--ph-fg);color:var(--ph-bg)}
+.btn{background:var(--ph-fg);color:var(--ph-bg);border-radius:12px;padding:10px;text-align:center;font-weight:600}
+.btn.ghost{background:var(--ph-chip);color:var(--ph-fg)}
+.field{background:var(--ph-chip);border-radius:10px;padding:9px 10px;display:flex;justify-content:space-between;gap:8px;margin:0 10px}
+.field em{font-style:normal;color:var(--ph-muted)}
+.ok{color:#5fd39a;font-size:11.5px;padding:4px 12px 10px}
+.dc{background:#232428;border-radius:12px;padding:10px;display:flex;gap:10px;margin:10px}
+.dc .art{width:54px;height:54px;border-radius:8px;background:#7a3b2e;flex:none;position:relative}
+.dc .art:after{content:"";position:absolute;right:-4px;bottom:-4px;width:18px;height:18px;border-radius:50%;background:var(--ph-accent);border:2px solid #232428}
+.dc .tap{outline:1px dashed #6d6f78;border-radius:4px;padding:0 3px}
+.dots{display:flex;gap:5px;justify-content:center}.dots span{width:6px;height:6px;border-radius:50%;background:#3a3a3d}.dots span.on{background:var(--ph-fg);width:18px;border-radius:3px}
+.bar{height:10px;border-radius:5px;overflow:hidden;display:flex;margin:4px 10px}
+.bar span{display:block;height:100%}
+.legend{display:flex;gap:10px;flex-wrap:wrap;padding:2px 10px 10px;color:var(--ph-muted);font-size:11px}
+.sheet{background:var(--ph-card);border-radius:18px 18px 0 0;padding:12px 0 6px;display:flex;flex-direction:column;gap:8px}
+.grab{width:36px;height:4px;border-radius:2px;background:#48484b;margin:0 auto}
+.steps{counter-reset:s;display:flex;flex-direction:column;gap:8px;margin:0;padding:0;list-style:none}
+.steps li{counter-increment:s;display:flex;gap:10px}
+.steps li:before{content:counter(s);font-family:var(--display);font-weight:600;color:var(--accent);min-width:18px}
+.qa{display:flex;flex-direction:column;gap:10px}
+.qa .box p.q{font-weight:600}
+.src{font-size:13px;color:var(--muted);display:flex;flex-direction:column;gap:4px}
+.src a{color:var(--accent);word-break:break-word}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+
+<div class="wrap">
+
+<header style="display:flex;flex-direction:column;gap:6px">
+  <span class="eyebrow">METH · Settings</span>
+  <h1>Every settings page, made simple</h1>
+  <p class="lead">All 15 settings pages and about 160 rows, read one by one. For each page: what is wrong today, and how it will work. Only places, words and the way you change things are new. Every setting keeps its saved value and its meaning, so nobody loses anything.</p>
+</header>
+
+<section style="display:flex;flex-direction:column;gap:14px">
+  <h2>The 8 rules every page follows</h2>
+  <div class="rules">
+    <div class="rule"><b>1. Few choices at a time</b><span>The more choices on a screen, the longer people take to decide (Hick's law). At most 6 rows in a card and 4 cards on a page.</span></div>
+    <div class="rule"><b>2. Simple first, expert later</b><span>The rows most people need come first. Expert rows (USB DAC, own server, API links) sit behind one "More" row. Research shows this cuts mistakes for new users.</span><a href="https://www.nngroup.com/articles/progressive-disclosure/">NN/g, progressive disclosure</a></div>
+    <div class="rule"><b>3. Show what is on now</b><span>Fewer than 5% of people ever change a setting. So each row says what is set ("High on Wi-Fi") and people can check without opening anything.</span><a href="https://archive.uie.com/brainsparks/2011/09/14/do-users-change-their-settings/">UIE, do users change settings</a></div>
+    <div class="rule"><b>4. Change it where you see it</b><span>Where there is a preview (Discord card, player), you tap the part you want to change. No editing a form and scrolling up to look.</span></div>
+    <div class="rule"><b>5. Never make people type what the app can find</b><span>Every link box has a Paste button. METH adds a missing https://, removes spaces, tests the link straight away, and never clears what was typed when the test fails.</span><a href="https://www.nngroup.com/articles/mobile-input-checklist/">NN/g, mobile input checklist</a></div>
+    <div class="rule"><b>6. Hard setups are short steps</b><span>Things like installing on a watch become 3 to 5 steps, one per screen, each with a picture and a Next button, and a clear fix when a step fails.</span><a href="https://www.nngroup.com/articles/smart-device-onboarding/">NN/g, device setup</a></div>
+    <div class="rule"><b>7. Show a row only when it matters</b><span>DAC rows appear when a DAC is plugged in. The Spotify cookie box appears only when someone is not signed in.</span></div>
+    <div class="rule"><b>0. It stays METH</b><span>Same dark look, same fonts, the same rounded cards, white icons, switches and segmented buttons the app has today. New things are built from METH's own pieces, so nothing looks added on. The drawings here are rough. The real pages use the app's own style.</span></div>
+    <div class="rule"><b>8. Say it the positive way</b><span>"Show song meanings" instead of "Hide song meanings". Switch on means the thing is there. The saved value doesn't change, only how the switch reads.</span></div>
+  </div>
+</section>
+
+<section class="qa">
+  <h2>What I understood from your answers</h2>
+  <div class="grid2">
+    <div class="box"><span class="tag t-new">Found in the code</span><p class="q">There is already only one Spotify sign-in</p><p>The Account → Spotify sign-in, the extension and Spotify Canvas all use the same saved Spotify sign-in. So nothing has to be removed. The fix is in the words and the places: sign in once, and the library, the extension and Canvas all work.</p></div>
+    <div class="box"><span class="tag t-new">Your answer</span><p class="q">Spotify Canvas stays, with an on/off switch</p><p>People without the extension can still use it. If someone is signed in to Spotify, Canvas just works: no cookie box. If they are not, they get a "Sign in to Spotify" button. Pasting a cookie by hand moves to "Other way to sign in".</p></div>
+    <div class="box"><span class="tag t-new">Your answer</span><p class="q">Last.fm and ListenBrainz hidden until they're back</p><p>The "Back in a future version" rows go. The saved connections stay and come back when the feature returns.</p></div>
+    <div class="box"><span class="tag t-ask">Please confirm</span><p class="q">No colored icon tiles</p><p>I read your answer as: keep the white icons and don't use colored tiles. All drawings below use white icons. Tell me if I got that wrong.</p></div>
+  </div>
+</section>
+
+<section class="page">
+  <div class="pagehead"><h2>Main Settings page</h2><span class="from">Today: 2 top rows, an "Audio quality" card, then 11 categories</span></div>
+  <div class="split">
+    <div class="grid2" style="grid-template-columns:minmax(0,1fr)">
+      <div class="box"><span class="tag t-now">Today</span><ul>
+        <li>Audio quality, Sources, Extensions and Dolby Atmos sit loose on the main page, before the categories.</li>
+        <li>11 categories with no order. "Miscellaneous", "Content preferences" and "Your data" don't say what is inside.</li>
+        <li>Icons repeat: the puzzle icon twice, the sound-wave icon four times.</li>
+      </ul></div>
+      <div class="box"><span class="tag t-new">New</span><ul>
+        <li>Search at the top, then one Accounts card that shows what is connected.</li>
+        <li>13 pages in 4 named groups: Listening, Your music, Sharing and your data, App.</li>
+        <li>Each row says what is set right now, so people can read their settings without opening anything.</li>
+        <li>Each icon is used once and matches its row.</li>
+        <li>Search finds rows by everyday words too ("bass" finds Equalizer, "battery" finds Speed and battery).</li>
+      </ul></div>
+    </div>
+    <div class="phone" aria-label="Drawing of the new main settings page">
+      <div class="ttl">Settings</div>
+      <div class="search">Search settings</div>
+      <div class="crd"><div class="r"><span class="ic" style="width:30px;height:30px;border-radius:50%;background:#3a3a3d;line-height:30px">B</span><div class="m"><b>Your accounts</b><i>YouTube Music · Spotify Premium · Discord</i></div><span class="ch">›</span></div></div>
+      <div class="hd">Listening</div>
+      <div class="crd">
+        <div class="r"><span class="ic">♫</span><div class="m"><b>Sound</b><i>High on Wi-Fi · Medium on data</i></div><span class="ch">›</span></div>
+        <div class="r"><span class="ic">⇄</span><div class="m"><b>Playback and queue</b><i>Automix on</i></div><span class="ch">›</span></div>
+        <div class="r"><span class="ic">▭</span><div class="m"><b>Player screen</b><i>What shows while a song plays</i></div><span class="ch">›</span></div>
+        <div class="r"><span class="ic">❝</span><div class="m"><b>Lyrics</b><i>3 sources · translate to English</i></div><span class="ch">›</span></div>
+      </div>
+      <div class="hd">Your music</div>
+      <div class="crd">
+        <div class="r"><span class="ic">⇆</span><div class="m"><b>YouTube Music and Spotify</b><i>Who fills Home, search and likes</i></div><span class="ch">›</span></div>
+        <div class="r"><span class="ic">⌂</span><div class="m"><b>Home</b><i>12 rows · 2 hidden</i></div><span class="ch">›</span></div>
+        <div class="r"><span class="ic">↓</span><div class="m"><b>Downloads and storage</b><i>1.2 GB used · Wi-Fi only</i></div><span class="ch">›</span></div>
+        <div class="r"><span class="ic">▣</span><div class="m"><b>Music on this phone</b><i>All audio folders</i></div><span class="ch">›</span></div>
+      </div>
+      <div class="hd">Sharing and your data</div>
+      <div class="crd">
+        <div class="r"><span class="ic">◎</span><div class="m"><b>Listen together</b><i>Not in a party</i></div><span class="ch">›</span></div>
+        <div class="r"><span class="ic">⌁</span><div class="m"><b>Discord and watch</b><i>Discord on · no watch</i></div><span class="ch">›</span></div>
+        <div class="r"><span class="ic">◔</span><div class="m"><b>Replay and backup</b><i>Drive synced today</i></div><span class="ch">›</span></div>
+      </div>
+      <div class="hd">App</div>
+      <div class="crd">
+        <div class="r"><span class="ic">◐</span><div class="m"><b>Look and language</b><i>Dark · English</i></div><span class="ch">›</span></div>
+        <div class="r"><span class="ic">⚡</span><div class="m"><b>Speed and battery</b><i>Balanced</i></div><span class="ch">›</span></div>
+        <div class="r"><span class="ic">✦</span><div class="m"><b>Beta features</b><i>Sing · METH DJ</i></div><span class="ch">›</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="page">
+  <div class="pagehead"><h2>Your accounts</h2><span class="from">Today: "Account and integrations"</span></div>
+  <div class="grid2">
+    <div class="box"><span class="tag t-now">Today</span><ul>
+      <li>One page mixes YouTube, Spotify, Discord and Last.fm, so Discord is hard to find.</li>
+      <li>The Spotify note says "Playback uses YouTube Music", which is no longer true.</li>
+      <li>Two "Only scrobble primary artist" rows, plus paused rows that say "Back in a future version".</li>
+    </ul></div>
+    <div class="box"><span class="tag t-new">New</span><ul>
+      <li><b>YouTube Music</b> card: photo, name, email, "Listen as" (choose a profile), "I have YouTube Premium" switch. Sign out sits last, in red.</li>
+      <li><b>Spotify</b> card: "Signed in · Premium" or a "Sign in to Spotify" button. Under it: "Used for your Spotify library, Spotify on Home, Canvas and Send listens". Disconnect sits last, in red.</li>
+      <li>Discord moves to "Discord and watch". Last.fm is hidden while it's paused.</li>
+    </ul></div>
+  </div>
+</section>
+
+<section class="page">
+  <div class="pagehead"><h2>Sound</h2><span class="from">Today: split across the main page and "Playback"</span></div>
+  <div class="grid2">
+    <div class="box"><span class="tag t-now">Today</span><ul>
+      <li>Quality is on the main page, while effects are in "Playback" mixed with crossfade and queue switches.</li>
+      <li>7 USB DAC rows show for everyone, even with no DAC. "Output precision" is jargon.</li>
+    </ul></div>
+    <div class="box"><span class="tag t-new">New</span><ul>
+      <li><b>Quality:</b> On Wi-Fi, On mobile data, Start in best quality.</li>
+      <li><b>Sound effects:</b> Equalizer, Volume levelling (+ off on the phone speaker), Spatial audio, Dolby Atmos, Skip silence.</li>
+      <li><b>USB DAC:</b> one row, "USB DAC and bit-perfect". It opens all the DAC rows, and the page shows them by itself when a DAC is plugged in. "Output precision" becomes "Audio detail (16, 24 or 32-bit)" with one line saying what it does.</li>
+      <li>"Smart audio alignment" becomes "Keep my place when switching versions" and moves to Playback.</li>
+    </ul></div>
+  </div>
+</section>
+
+<section class="page">
+  <div class="pagehead"><h2>Playback and queue</h2><span class="from">Today: "Playback" + half of "Miscellaneous"</span></div>
+  <div class="grid2">
+    <div class="box"><span class="tag t-now">Today</span><ul>
+      <li>"Play next on swipe" has a switch, and you need its note to know what "off" does.</li>
+      <li>Queue switches are in Miscellaneous, far from crossfade and Automix.</li>
+      <li>The Automix model download, CPU limit and art switches sit in the middle of the page.</li>
+    </ul></div>
+    <div class="box"><span class="tag t-new">New</span><ul>
+      <li><b>Between songs:</b> Crossfade slider, Automix. Its model, CPU limit and art transitions go in a small "Automix settings" page.</li>
+      <li><b>Queue:</b> "Swiping a song" with two choices you can see, "Play next" and "Add to end". Then Don't repeat songs this session, Show songs already played, Keep my place when switching versions.</li>
+      <li><b>Stopping:</b> Fade out before pausing, Stop when swiped away from recent apps.</li>
+    </ul></div>
+  </div>
+</section>
+
+<section class="page">
+  <div class="pagehead"><h2>Player screen</h2><span class="from">Today: split across Appearance and Miscellaneous</span></div>
+  <div class="split">
+    <div class="grid2" style="grid-template-columns:minmax(0,1fr)">
+      <div class="box"><span class="tag t-now">Today</span><ul>
+        <li>About 15 player rows are spread over two pages, and half say "Hide…", so off means shown.</li>
+        <li>"Set up Spotify Canvas" asks you to paste a cookie even when you're already signed in to Spotify.</li>
+        <li>"Signature API URL" is a bare link box with no test.</li>
+      </ul></div>
+      <div class="box"><span class="tag t-new">New</span><ul>
+        <li>A small drawing of the player at the top. Each switch lights up the part of the player it changes.</li>
+        <li><b>Cover:</b> Player style, Full-screen cover, Moving covers (+ on mobile data), Spotify Canvas ›, Artist signatures.</li>
+        <li><b>Show on the player:</b> Lyrics line, Volume bar, "Playing from" text, Listen Together button, Best part button, Comments and moments, Song details (codec, bitrate), and Full song length instead of time left.</li>
+        <li><b>Screen:</b> Show the clock and battery while the player is open.</li>
+        <li>Spotify Canvas page: an "Use Spotify Canvas" switch at the top. If signed in, it says "Using your Spotify sign-in ✓". If not, there's one "Sign in to Spotify" button. The cookie box moves to "Other way to sign in".</li>
+      </ul></div>
+    </div>
+    <div class="phone" aria-label="Drawing of the new Spotify Canvas page">
+      <div class="ttl">Spotify Canvas</div>
+      <div class="crd">
+        <div class="r"><div class="m"><b>Use Spotify Canvas</b><i>The short looping video on songs that have one</i></div><span class="sw"></span></div>
+        <div class="r"><div class="m"><b>Try Spotify first</b><i>Before Apple Music and others</i></div><span class="sw"></span></div>
+        <div class="r"><div class="m"><b>Hide the controls while it plays</b><i>They come back when you tap</i></div><span class="sw off"></span></div>
+      </div>
+      <div class="hd">Spotify</div>
+      <div class="crd"><div class="r"><span class="ic">✓</span><div class="m"><b>Using your Spotify sign-in</b><i>Nothing else to set up</i></div></div></div>
+      <div class="hd">When not signed in</div>
+      <div class="btn">Sign in to Spotify</div>
+      <div class="crd"><div class="r"><div class="m"><b>Other way to sign in</b><i>Paste a cookie from a computer</i></div><span class="ch">›</span></div></div>
+    </div>
+  </div>
+</section>
+
+<section class="page">
+  <div class="pagehead"><h2>Lyrics</h2><span class="from">Today: 5 rows at the bottom of Appearance, sources in a pop-up</span></div>
+  <div class="grid2">
+    <div class="box"><span class="tag t-now">Today</span><ul>
+      <li>The lyrics sources open in a pop-up. Its icon is the "language" globe.</li>
+      <li>"Hide song meanings" is a double negative.</li>
+    </ul></div>
+    <div class="box"><span class="tag t-new">New</span><ul>
+      <li><b>Where lyrics come from:</b> the sources as a list on the page. Drag to change the order, with a switch on each.</li>
+      <li><b>Reading:</b> Translate to (language), Dim the other lines, Show song meanings (Genius).</li>
+      <li>The lyrics line on the player stays in Player screen, with a link to it from here.</li>
+    </ul></div>
+  </div>
+</section>
+
+<section class="page">
+  <div class="pagehead"><h2>YouTube Music and Spotify</h2><span class="from">Today: Sources, Extensions and "Content preferences → Sources" are three places</span></div>
+  <div class="split">
+    <div class="grid2" style="grid-template-columns:minmax(0,1fr)">
+      <div class="box"><span class="tag t-now">Today</span><ul>
+        <li>"Home shows", "Search opens on" and "Liked songs go to" are hidden in Content preferences.</li>
+        <li>Sources has three separate "add" rows (addon, WebDAV, SMB), and each form asks for a link with no Paste button and no test before saving.</li>
+        <li>The Bluetooth permission row shows even when it's not needed.</li>
+      </ul></div>
+      <div class="box"><span class="tag t-new">New</span><ul>
+        <li><b>Your services</b> at the top: YouTube Music and Spotify, each with its state ("Signed in", "Premium").</li>
+        <li><b>Who does what:</b> Home, Search, Library, Explore and Radio, Liked songs, Recommendations. Each is one row with three buttons: YouTube · Both · Spotify.</li>
+        <li><b>Where songs play from:</b> Sources ›, Song length tolerance, Prefer the audio version, SponsorBlock.</li>
+        <li><b>Extensions:</b> the installed ones, Add, Update automatically, Send listens.</li>
+        <li>One "Add a source" button opens a sheet with three clear choices, and each form gets Paste, an automatic fix and a test (drawing).</li>
+      </ul></div>
+    </div>
+    <div class="phone" aria-label="Drawing of the add-a-source sheet">
+      <div class="ttl" style="font-size:18px">Sources</div>
+      <div class="crd" style="opacity:.55">
+        <div class="r"><span class="ic">≡</span><div class="m"><b>YouTube Music</b><i>Always on</i></div></div>
+        <div class="r"><span class="ic">≡</span><div class="m"><b>Spotify</b><i>Premium · Play from</i></div></div>
+      </div>
+      <div class="sheet">
+        <div class="grab"></div>
+        <div style="padding:0 12px;font-weight:600">Add a source</div>
+        <div class="seg"><span class="on">Addon link</span><span>Home server</span><span>File share</span></div>
+        <div class="field"><span>my-addon.example.com</span><em>Paste</em></div>
+        <div class="ok">✓ Found "Lossless addon" · can search and stream</div>
+        <div style="padding:0 10px"><div class="btn">Add</div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="page">
+  <div class="pagehead"><h2>Home</h2><span class="from">Today: "Customise Home", inside Content preferences</span></div>
+  <div class="grid2">
+    <div class="box"><span class="tag t-now">Today</span><ul>
+      <li>It works well: drag rows and tap the eye. But it's two levels deep, and METH DJ, mood chips and mood pictures sit in a separate card above the rows.</li>
+    </ul></div>
+    <div class="box"><span class="tag t-new">New</span><ul>
+      <li>One step from the main page.</li>
+      <li><b>On top of Home:</b> METH DJ (Top · After first row · Bottom), Mood chips, Mood pictures.</li>
+      <li><b>Rows:</b> the list as it is today. "Reset to the services' order" sits last, and asks before it resets.</li>
+    </ul></div>
+  </div>
+</section>
+
+<section class="page">
+  <div class="pagehead"><h2>Downloads and storage</h2><span class="from">Today: two pages, "Downloads" and "Storage"</span></div>
+  <div class="split">
+    <div class="grid2" style="grid-template-columns:minmax(0,1fr)">
+      <div class="box"><span class="tag t-now">Today</span><ul>
+        <li>You can't see how much space METH uses before you clear something.</li>
+        <li>"Export compatible downloads" is unclear. It means "also save downloads to the phone's Music folder", and that folder is still called "BitChord".</li>
+        <li>"Blocking" shows under Wi-Fi only with no explanation.</li>
+      </ul></div>
+      <div class="box"><span class="tag t-new">New</span><ul>
+        <li>A space bar at the top: Downloads, Song cache and Pictures, each with its size.</li>
+        <li><b>Downloads:</b> Quality, Only on Wi-Fi, Keep downloaded playlists up to date, Download songs I like, Also save to the Music folder (folder renamed to METH, with old files kept where they are).</li>
+        <li><b>Cache:</b> Cache limit, Show cached songs in Library, Clear song cache, Clear pictures. Each "Clear" says how much space it frees.</li>
+      </ul></div>
+    </div>
+    <div class="phone" aria-label="Drawing of the storage page">
+      <div class="ttl" style="font-size:18px">Downloads and storage</div>
+      <div class="crd">
+        <div style="padding:10px 11px 0;font-weight:600">METH uses 2.1 GB</div>
+        <div class="bar"><span style="width:55%;background:#ff4b4f"></span><span style="width:30%;background:#f2f2f2"></span><span style="width:6%;background:#9a9a9f"></span><span style="flex:1;background:#2a2a2d"></span></div>
+        <div class="legend"><span>● Downloads 1.2 GB</span><span>● Song cache 820 MB</span><span>● Pictures 90 MB</span></div>
+      </div>
+      <div class="hd">Downloads</div>
+      <div class="crd">
+        <div class="r"><div class="m"><b>Quality</b></div><i style="font-style:normal;color:var(--ph-muted)">High ›</i></div>
+        <div class="r"><div class="m"><b>Only on Wi-Fi</b></div><span class="sw"></span></div>
+        <div class="r"><div class="m"><b>Download songs I like</b></div><span class="sw off"></span></div>
+      </div>
+      <div class="hd">Cache</div>
+      <div class="crd"><div class="r"><div class="m"><b style="color:#ff6b6f">Clear song cache</b><i>Frees 820 MB</i></div></div></div>
+    </div>
+  </div>
+</section>
+
+<section class="page">
+  <div class="pagehead"><h2>Music on this phone</h2><span class="from">Today: "Local music"</span></div>
+  <div class="box"><span class="tag t-new">New</span><ul>
+    <li>The same three rows: Folder, Use all folders, Skip voice notes and short clips. The page title says what it's about, and the folder row shows the folder's name.</li>
+  </ul></div>
+</section>
+
+<section class="page">
+  <div class="pagehead"><h2>Listen together</h2><span class="from">Today: one long page with the server boxes in the middle</span></div>
+  <div class="grid2">
+    <div class="box"><span class="tag t-now">Today</span><ul>
+      <li>The custom server link box sits next to the party controls, so most people see something they don't need.</li>
+      <li>The server link checks give 8 different error messages.</li>
+    </ul></div>
+    <div class="box"><span class="tag t-new">New</span><ul>
+      <li><b>Not in a party:</b> two big buttons, "Start a party" and "Join with a code". Join opens 6 code boxes that fill from a pasted code.</li>
+      <li><b>In a party:</b> the code in big letters with Copy and Share, then the people, then host controls.</li>
+      <li><b>Your own server</b> moves under "More". The link box gets Paste and fixes the link by itself (adds https://, cuts paths). It tests at once and gives one plain error: "Can't reach this server. Check the address."</li>
+    </ul></div>
+  </div>
+</section>
+
+<section class="page">
+  <div class="pagehead"><h2>Discord</h2><span class="from">Today: one long page of 4 settings cards and 5 customise sections</span></div>
+  <div class="split">
+    <div class="grid2" style="grid-template-columns:minmax(0,1fr)">
+      <div class="box"><span class="tag t-now">Today</span><ul>
+        <li>The preview card scrolls away, so you change a line far below and must scroll up to see it.</li>
+        <li>The lines need codes like <code>{title}</code> and <code>{artist}</code>, typed by hand from a list.</li>
+        <li>Status and Activity open pop-ups one at a time.</li>
+        <li>The long token warning sits on the page even after you've connected.</li>
+      </ul></div>
+      <div class="box"><span class="tag t-new">New</span><ul>
+        <li><b>Not connected:</b> one "Connect Discord" button and a one-line note, with "Read the risk" to open the full warning.</li>
+        <li><b>Connected:</b> the preview card stays pinned at the top while you scroll.</li>
+        <li><b>Style:</b> three ready looks, Simple · Detailed · Custom. Most people tap one and are done.</li>
+        <li><b>Tap the card to edit it.</b> Tap a line, a picture or a button on the preview. A small sheet opens with that field and buttons like "+ Song", "+ Artist", "+ Quality", so nobody types a code.</li>
+        <li>Status (Online · Idle · Busy) and Activity (Listening · Playing · Watching) become buttons on the page, not pop-ups.</li>
+        <li>Switches: Show on Discord, Song name first, Clear when paused. Disconnect sits last, in red.</li>
+      </ul></div>
+    </div>
+    <div class="phone" aria-label="Drawing of the new Discord page">
+      <div class="ttl" style="font-size:18px">Discord</div>
+      <div class="crd">
+        <div style="padding:8px 11px 0;color:var(--ph-muted);font-size:10.5px">LISTENING TO METH · tap a part to change it</div>
+        <div class="dc"><div class="art"></div><div style="display:flex;flex-direction:column;gap:3px;min-width:0"><b class="tap">Calm Down</b><span class="tap" style="color:#b5b8c0">Rema</span><span class="tap" style="color:#b5b8c0">High quality</span><span style="color:#b5b8c0">1:12 ━━━━─── 3:59</span></div></div>
+        <div class="chips" style="padding-top:0"><span class="chip">Listen on YouTube Music</span><span class="chip">Find it on Spotify</span></div>
+      </div>
+      <div class="hd">Style</div>
+      <div class="seg" style="margin:0"><span>Simple</span><span class="on">Detailed</span><span>Custom</span></div>
+      <div class="crd">
+        <div class="r"><div class="m"><b>Show on Discord</b></div><span class="sw"></span></div>
+        <div class="r"><div class="m"><b>Status</b></div></div>
+        <div class="chips" style="padding-top:0"><span class="chip on">Online</span><span class="chip">Idle</span><span class="chip">Busy</span></div>
+      </div>
+      <div class="sheet">
+        <div class="grab"></div>
+        <div style="padding:0 12px;font-weight:600">Second line</div>
+        <div class="field"><span>Artist · Album</span><em>Clear</em></div>
+        <div class="chips"><span class="chip">+ Song</span><span class="chip">+ Artist</span><span class="chip">+ Album</span><span class="chip">+ Quality</span><span class="chip">+ Year</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="page">
+  <div class="pagehead"><h2>Watch (Wear OS)</h2><span class="from">Today: shown twice; install is a list of developer steps in one card</span></div>
+  <div class="split">
+    <div class="grid2" style="grid-template-columns:minmax(0,1fr)">
+      <div class="box"><span class="tag t-now">Today</span><ul>
+        <li>The watch row shows on the main page and again in Storage.</li>
+        <li>All install steps and the pairing code sit in one block of text.</li>
+      </ul></div>
+      <div class="box"><span class="tag t-new">New</span><ul>
+        <li>One row in "Discord and watch".</li>
+        <li>The install becomes 4 steps, one per screen, with dots to show progress: Same Wi-Fi → Turn on developer options (Galaxy or Pixel, chosen with one tap) → Turn on wireless debugging → Enter the 6-digit code.</li>
+        <li>Each step checks itself where it can ("Found your watch ✓") and says how to fix a failure.</li>
+      </ul></div>
+    </div>
+    <div class="phone" aria-label="Drawing of a watch install step">
+      <div class="ttl" style="font-size:18px">Install on your watch</div>
+      <div class="dots"><span></span><span></span><span class="on"></span><span></span></div>
+      <div class="crd" style="padding:14px 12px;display:flex;flex-direction:column;gap:8px">
+        <b style="font-size:14px">Turn on wireless debugging</b>
+        <span style="color:var(--ph-muted)">On the watch: Settings → Developer options → Wireless debugging → On.</span>
+        <div class="seg" style="margin:0"><span class="on">Galaxy Watch</span><span>Pixel Watch</span></div>
+        <div class="ok" style="padding:0">✓ Found your watch on Wi-Fi</div>
+      </div>
+      <div class="btn">Next</div>
+      <div class="btn ghost">Back</div>
+    </div>
+  </div>
+</section>
+
+<section class="page">
+  <div class="pagehead"><h2>Replay and backup</h2><span class="from">Today: "Your data" + the Google Drive page</span></div>
+  <div class="grid2">
+    <div class="box"><span class="tag t-now">Today</span><ul>
+      <li>The Drive page opens with device names, "Choose this phone's device" and a restore list. That's hard to understand.</li>
+      <li>"Export data" / "Import data" don't say it's a backup file.</li>
+    </ul></div>
+    <div class="box"><span class="tag t-new">New</span><ul>
+      <li><b>Replay</b> first, with Work out genres under it.</li>
+      <li><b>Google Drive:</b> "Synced 2 hours ago", Sync now, Auto sync (Daily · Weekly · Monthly), Use mobile data. Devices, renaming and "Restore as another device" go under "More".</li>
+      <li><b>Backup file:</b> "Save a backup file" and "Restore from a file". Restore asks first and says it replaces what's on this phone.</li>
+    </ul></div>
+  </div>
+</section>
+
+<section class="page">
+  <div class="pagehead"><h2>Look and language</h2><span class="from">Today: Appearance, Language, and App icon in Miscellaneous</span></div>
+  <div class="box"><span class="tag t-new">New</span><ul>
+    <li>Theme (System · Light · Dark), Font ›, App language ›, App icon (pictures to tap, right on the page), Full-screen album and playlist covers, Square video pictures.</li>
+  </ul></div>
+</section>
+
+<section class="page">
+  <div class="pagehead"><h2>Speed and battery</h2><span class="from">Today: 6 effect rows in Appearance + 2 in Performance</span></div>
+  <div class="split">
+    <div class="grid2" style="grid-template-columns:minmax(0,1fr)">
+      <div class="box"><span class="tag t-now">Today</span><ul>
+        <li>When the phone gets hot or slow, people must know which of 8 switches to change.</li>
+        <li>Titles use random capitals ("Better Performance for Glass", "Progressive Blur").</li>
+      </ul></div>
+      <div class="box"><span class="tag t-new">New</span><ul>
+        <li>One choice at the top: <b>Save battery · Balanced · Best looks</b>. It only flips the switches that already exist, in one tap.</li>
+        <li>Below it, the switches themselves, for anyone who wants to choose one by one. Changing one shows the top choice as "Custom".</li>
+        <li>High performance mode and refresh rate are in the same place.</li>
+      </ul></div>
+    </div>
+    <div class="phone" aria-label="Drawing of the speed and battery page">
+      <div class="ttl" style="font-size:18px">Speed and battery</div>
+      <div class="seg" style="margin:0"><span>Save battery</span><span class="on">Balanced</span><span>Best looks</span></div>
+      <div style="color:var(--ph-muted);padding:0 8px">Glass and blur on, still player background, 60 Hz.</div>
+      <div class="crd">
+        <div class="r"><div class="m"><b>Liquid glass</b><i>Uses more power on the graphics chip</i></div><span class="sw"></span></div>
+        <div class="r"><div class="m"><b>Moving player background</b></div><span class="sw off"></span></div>
+        <div class="r"><div class="m"><b>Frosted glass</b></div><span class="sw"></span></div>
+        <div class="r"><div class="m"><b>Refresh rate</b></div><i style="font-style:normal;color:var(--ph-muted)">60 Hz ›</i></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="page">
+  <div class="pagehead"><h2>Beta features and Equalizer</h2><span class="from">Small changes</span></div>
+  <div class="grid2">
+    <div class="box"><span class="tag t-new">Beta</span><ul><li>Sing, METH DJ. Automix loses its "[BETA]" in the title and gets a Beta badge, so it reads the same as the others.</li></ul></div>
+    <div class="box"><span class="tag t-new">Equalizer</span><ul><li>Already good. Presets become chips at the top. "Tone" uses plain words (Warmer ↔ Brighter). The system equalizer stays last.</li></ul></div>
+  </div>
+</section>
+
+<section class="page">
+  <h2>Order of work</h2>
+  <div class="box">
+    <ol class="steps">
+      <li><span><b>New main page and pages.</b> Move every row to its new page and fix words and icons. No behaviour changes. One commit.</span></li>
+      <li><b>Links and forms.</b> The Add a source sheet, Paste and test on every link box (Sources, own server, signature link).</li>
+      <li><b>Discord.</b> Pinned preview, ready looks, tap to edit, "+ Song" buttons.</li>
+      <li><b>Spotify and accounts.</b> The Accounts page, and Canvas with the on/off switch and the single sign-in.</li>
+      <li><b>The rest.</b> Watch steps, Drive "More", storage bar, Speed and battery choice, Listen Together start page.</li>
+      <li><b>Check and hand over.</b> Tests, then one APK when everything is done.</li>
+    </ol>
+  </div>
+</section>
+
+<section class="src">
+  <h3 style="color:var(--fg)">Sources</h3>
+  <a href="https://www.nngroup.com/articles/progressive-disclosure/">Nielsen Norman Group: Progressive disclosure</a>
+  <a href="https://app.uxcel.com/lessons/hicks-law-475">Uxcel: Hick's law</a>
+  <a href="https://archive.uie.com/brainsparks/2011/09/14/do-users-change-their-settings/">UIE: Do users change their settings?</a>
+  <a href="https://www.nngroup.com/videos/the-danger-of-defaults/">Nielsen Norman Group: The danger of defaults</a>
+  <a href="https://www.nngroup.com/articles/mobile-input-checklist/">Nielsen Norman Group: Mobile input checklist</a>
+  <a href="https://www.nngroup.com/articles/smart-device-onboarding/">Nielsen Norman Group: Smart device onboarding</a>
+  <a href="https://developer.android.com/design/ui/mobile/guides/patterns/settings">Android: Settings pattern</a>
+  <a href="https://developer.apple.com/design/human-interface-guidelines/settings.md">Apple: Settings guidelines</a>
+  <a href="https://cdn.jsdelivr.net/wp/customize-inline-editing/tags/0.1.2/readme.txt">WordPress: Inline editing in the preview</a>
+</section>
+
+</div>
