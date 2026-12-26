@@ -48,6 +48,7 @@ fun AccountAndScrobblingScreen(
     onOpenLastfmLogin: () -> Unit,
     onOpenDiscord: () -> Unit,
     onOpenSpotify: () -> Unit,
+    onOpenFriendActivity: () -> Unit = {},
     contentPadding: PaddingValues,
     modifier: Modifier = Modifier,
 ) {
@@ -127,6 +128,13 @@ fun AccountAndScrobblingScreen(
             // in, small labels for what the one sign-in gives.
             SpotifyProfileHead(connected = spotifyConnected.isNotBlank(), onClick = onOpenSpotify)
             if (spotifyConnected.isNotBlank()) {
+                FullWidthDivider()
+                SettingsRow(
+                    icon = SfIcons.Groups,
+                    title = stringResource(R.string.meth_friend_activity),
+                    subtitle = stringResource(R.string.meth_friend_activity_sub),
+                    onClick = onOpenFriendActivity,
+                )
                 FullWidthDivider()
                 DestructiveRow(
                     label = stringResource(R.string.spotify_disconnect),

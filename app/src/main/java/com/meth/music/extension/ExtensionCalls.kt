@@ -184,6 +184,18 @@ object ExtensionCalls {
         return null
     }
 
+    /** METH: the first connected extension's Friend Activity, or null when it has none. */
+    suspend fun friendActivity(): Pair<InstalledExtension, List<com.meth.music.extension.ExtFriendActivity>>? {
+        val extensions = ExtensionHost.serving(ExtensionFeature.LIBRARY).ifEmpty {
+            ExtensionHost.extensions.value.filter { it.connected }
+        }
+        for (extension in extensions) {
+            val friends = call(extension, LIBRARY_TIMEOUT_MS) { it.service.friendActivity() } ?: continue
+            return extension to friends
+        }
+        return null
+    }
+
     /**
      * METH: the service's locked audio of [songId] to play now ([ExtensionService.drmAudio]).
      * On a Free account Spotify may play an ad first (heard in full), so this may take as long.

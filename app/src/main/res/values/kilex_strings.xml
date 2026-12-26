@@ -566,6 +566,11 @@
     <string name="meth_canvas_other">Other way: paste a cookie</string>
     <string name="meth_canvas_other_sub">For people who copy the sp_dc cookie from open.spotify.com on a computer</string>
     <string name="meth_spotify_account_footer">One Spotify sign-in for everything: your playlists and library, the Spotify extension, Spotify Canvas and sending what you play.</string>
+    <string name="meth_friend_activity">Friend Activity</string>
+    <string name="meth_friend_activity_sub">What people you follow are listening to on Spotify</string>
+    <string name="meth_friend_activity_lead">What people you follow are listening to right now</string>
+    <string name="meth_friend_activity_empty">No friend activity yet. When people you follow share what they play, it shows up here.</string>
+    <string name="meth_friend_activity_failed">Couldn\'t load friend activity. Check your connection and try again.</string>
     <string name="meth_badge_beta">Beta</string>
     <string name="meth_speed_preset">One tap</string>
     <string name="meth_speed_preset_sub">Sets the switches below together</string>

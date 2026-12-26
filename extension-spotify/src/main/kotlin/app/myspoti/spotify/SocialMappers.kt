@@ -42,11 +42,17 @@ internal fun buddyList(r: JsonElement?): List<FriendActivity> = r.list("friends"
     val userUri = f.str("user.uri") ?: return@mapNotNull null
     val t = f.obj("track")
     val track = t?.str("uri")?.let { uri ->
+        val artists = buildList {
+            t.obj("artist")?.let { a -> a.str("uri")?.let { add(ArtistRef(it, a.str("name") ?: "")) } }
+            t.list("artists").forEach { item ->
+                item.str("uri")?.let { add(ArtistRef(it, item.str("name") ?: "")) }
+            }
+        }.distinctBy { it.uri to it.name }
         Track(
             uri = uri,
             name = t.str("name") ?: "",
             durationMs = 0,
-            artists = listOfNotNull(t.obj("artist")?.let { a -> a.str("uri")?.let { ArtistRef(it, a.str("name") ?: "") } }),
+            artists = artists,
             album = t.obj("album")?.let { a -> a.str("uri")?.let { AlbumRef(it, a.str("name") ?: "") } },
         )
     }

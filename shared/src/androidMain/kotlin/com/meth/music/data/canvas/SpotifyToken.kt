@@ -116,6 +116,7 @@ object SpotifyToken {
             cachedClientId = null
             cachedClientToken = null
             clientTokenExpiresAtMs = 0L
+            clientDeviceId = null
         }
     }
 
@@ -125,10 +126,11 @@ object SpotifyToken {
      * shortly before it expires so a skip through a queue doesn't pay for
      * this per track.
      *
-     * Minted by loading the real web player in an offscreen WebView with the
-     * listener's cookie applied and reading the token it mints for itself —
-     * see [harvestViaWebView] for why signing the request ourselves isn't
-     * enough.
+     * Minted directly from `/api/token` with the web player's TOTP (see
+     * SpotifyWebAuth). If Spotify changes those parameters, the old route —
+     * loading the real web player in an offscreen WebView with the listener's
+     * cookie applied and reading the token it mints for itself — stays as the
+     * fallback.
      */
     suspend fun accessToken(): String? = harvestMutex.withLock {
         val (cookieAtStart, generation) = synchronized(tokenCacheLock) {
@@ -136,11 +138,18 @@ object SpotifyToken {
             if (currentCookie.isBlank()) return@withLock null
             val now = System.currentTimeMillis()
             cachedAccessToken?.let { if (now < accessTokenExpiresAtMs - 30_000) return@withLock it }
-            if (now - lastHarvestFailedAt < HARVEST_RETRY_MS) return@withLock null
             currentCookie to tokenGeneration
         }
-        val context = appContext ?: return@withLock null
-        val harvested = withContext(Dispatchers.Main) { harvestViaWebView(context, cookieAtStart) }
+        // METH: mint the web token directly first (Quackify's route), with the hidden WebView
+        // kept as a fallback in case Spotify changes the web-player TOTP parameters.
+        val native = withContext(Dispatchers.IO) {
+            runCatching { com.meth.music.data.spotify.SpotifyWebAuth.mintAccessToken(cookieAtStart) }.getOrNull()
+        }?.let { HarvestedToken(it.accessToken, it.expiresAtMs, it.clientId) }
+        val harvested = native ?: run {
+            if (System.currentTimeMillis() - lastHarvestFailedAt < HARVEST_RETRY_MS) return@withLock null
+            val context = appContext ?: return@withLock null
+            withContext(Dispatchers.Main) { harvestViaWebView(context, cookieAtStart) }
+        }
         synchronized(tokenCacheLock) {
             if (generation != tokenGeneration || cookieAtStart != cookie()) return@synchronized null
             if (harvested == null) {
@@ -150,6 +159,7 @@ object SpotifyToken {
             }
             cachedAccessToken = harvested.token
             accessTokenExpiresAtMs = harvested.expiresAt
+            lastHarvestFailedAt = 0L
             harvested.clientId?.let { cachedClientId = it }
             harvested.token
         }
@@ -322,8 +332,21 @@ object SpotifyToken {
         val now = System.currentTimeMillis()
         val (clientId, generation) = synchronized(tokenCacheLock) {
             cachedClientToken?.let { if (now < clientTokenExpiresAtMs - 30_000) return it }
-            val id = cachedClientId ?: return null
-            id to tokenGeneration
+            (cachedClientId ?: com.meth.music.data.spotify.SpotifyWebAuth.WEB_CLIENT_ID) to tokenGeneration
+        }
+        // METH: mint the client token straight from clienttoken.spotify.com (Quackify's route).
+        // The old web-player-session body stays as a fallback.
+        val nativeClientToken = runCatching {
+            com.meth.music.data.spotify.SpotifyWebAuth.mintClientToken(clientId, clientDeviceId(), now)
+        }.getOrNull()
+        if (nativeClientToken != null) {
+            val saved = synchronized(tokenCacheLock) {
+                if (generation != tokenGeneration) return@synchronized null
+                cachedClientToken = nativeClientToken.token
+                clientTokenExpiresAtMs = nativeClientToken.expiresAtMs
+                nativeClientToken.token
+            }
+            if (saved != null) return saved
         }
         val session = session() ?: return null
 
@@ -386,12 +409,17 @@ object SpotifyToken {
             ?.toLongOrNull() ?: 3600L
 
         return synchronized(tokenCacheLock) {
-            if (generation != tokenGeneration || clientId != cachedClientId) return@synchronized null
+            if (generation != tokenGeneration) return@synchronized null
             cachedClientToken = token
             clientTokenExpiresAtMs = now + ttlSeconds * 1000
             token
         }
     }
+
+    @Volatile private var clientDeviceId: String? = null
+
+    private fun clientDeviceId(): String =
+        clientDeviceId ?: java.util.UUID.randomUUID().toString().also { clientDeviceId = it }
 
     /**
      * [SessionInfo.clientVersion] and [SessionInfo.deviceId] both come off the

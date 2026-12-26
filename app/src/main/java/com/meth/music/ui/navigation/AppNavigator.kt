@@ -25,6 +25,7 @@ sealed interface AppRoute {
     data object History : AppRoute
     data object Discord : AppRoute
     data object Spotify : AppRoute
+    data object FriendActivity : AppRoute
     data object Downloads : AppRoute
 
     /** Settings → Backup and Restore → Google Drive backup. */
@@ -189,7 +190,7 @@ sealed interface AppDestination {
 /** METH: pages drawn in the Settings accent colour (Settings and every page it opens). */
 fun AppRoute?.isSettingsPage(): Boolean = when (this) {
     AppRoute.Settings, AppRoute.AccountScrobbling, AppRoute.Sources, AppRoute.ListenTogether,
-    AppRoute.Equalizer, AppRoute.Discord, AppRoute.Spotify, AppRoute.DriveBackup,
+    AppRoute.Equalizer, AppRoute.Discord, AppRoute.Spotify, AppRoute.FriendActivity, AppRoute.DriveBackup,
     AppRoute.DriveDevices, AppRoute.EqualizerPresets, AppRoute.CustomiseHome, AppRoute.Extensions,
     -> true
     is AppRoute.SettingsSection, is AppRoute.SettingsChoice -> true

@@ -287,6 +287,12 @@ interface ExtensionService {
     suspend fun history(): List<ExtSong>? = null
 
     /**
+     * METH: what the people the account follows are listening to, latest first (Quackify's
+     * Friend Activity). Null when the service did not answer, empty when nobody shares activity.
+     */
+    suspend fun friendActivity(): List<ExtFriendActivity>? = null
+
+    /**
      * METH: the service's own audio for song [songId], to play in METH now: a Widevine-locked
      * file the player opens, unlocked with [drmLicence]. Asked only when the song is about to be
      * heard. Null when the service won't play it now (an ad is due, or no file).
@@ -374,6 +380,21 @@ data class ExtProfile(
     val me: Boolean = false,
     val followed: Boolean = false,
     val blocked: Boolean = false,
+)
+
+/** METH: one friend in the service's Friend Activity feed (Quackify's buddylist). */
+@Serializable
+data class ExtFriendActivity(
+    val userId: String,
+    val userName: String,
+    val userImageUrl: String? = null,
+    /** Spotify track id, or the full uri for episodes and other items. */
+    val trackId: String? = null,
+    val trackTitle: String,
+    val artist: String = "",
+    val trackImageUrl: String? = null,
+    val contextName: String? = null,
+    val timestampMs: Long = 0L,
 )
 
 /** What [ExtensionService.invite] makes a link for. */

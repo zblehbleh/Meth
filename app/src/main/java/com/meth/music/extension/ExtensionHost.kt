@@ -241,6 +241,7 @@ object ExtensionHost {
         override suspend fun listen(state: com.meth.music.extension.ListenState?) = target().listen(state)
         override suspend fun listenStatus() = target().listenStatus()
         override suspend fun history() = target().history()
+        override suspend fun friendActivity() = target().friendActivity()
         override suspend fun drmAudio(songId: String) = target().drmAudio(songId)
         override suspend fun drmPrepare(songId: String) = target().drmPrepare(songId)
         override suspend fun drmFile(songId: String) = target().drmFile(songId)

@@ -3313,6 +3313,8 @@ private fun MethApp(
                                 onOpenTokenSetup = { showSpotifyCanvasAuth = true },
                                 contentPadding = listPadding,
                             )
+                        } else if (pageRoute == AppRoute.FriendActivity) {
+                            com.meth.music.ui.screens.FriendActivityScreen(contentPadding = listPadding)
                         } else if (pageRoute == AppRoute.Discord) {
                             DiscordScreen(
                                 song = player.song,
@@ -3340,6 +3342,7 @@ private fun MethApp(
                                 onOpenLastfmLogin = { showLastfmLogin = true },
                                 onOpenDiscord = { navigator.push(AppRoute.Discord) },
                                 onOpenSpotify = { navigator.push(AppRoute.Spotify) },
+                                onOpenFriendActivity = { navigator.push(AppRoute.FriendActivity) },
                                 contentPadding = listPadding,
                             )
                         } else if (pageRoute == AppRoute.Extensions) {
@@ -4199,6 +4202,7 @@ private fun MethApp(
                 FrostedTopBar(
                     title = when (route) {
                         AppRoute.Spotify -> stringResource(R.string.spotify)
+                        AppRoute.FriendActivity -> stringResource(R.string.meth_friend_activity)
                         AppRoute.Downloads -> stringResource(R.string.downloads)
                         AppRoute.Discord -> "Discord"
                         AppRoute.History -> stringResource(R.string.history)

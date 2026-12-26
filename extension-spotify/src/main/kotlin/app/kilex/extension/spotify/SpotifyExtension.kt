@@ -9,6 +9,8 @@ import com.meth.music.extension.ExtMood
 import com.meth.music.extension.ExtSearch
 import com.meth.music.extension.SearchKind
 import app.myspoti.api.best
+import app.myspoti.spotify.list
+import app.myspoti.spotify.str
 import app.myspoti.api.groupRecents
 import com.meth.music.extension.ExtPage
 import com.meth.music.extension.ExtRow
@@ -418,7 +420,7 @@ class SpotifyExtension : ExtensionService {
                 }
             }
         }
-        return tracks.mapNotNull { item ->
+        val songs = tracks.mapNotNull { item ->
             val id = item.uri.removePrefix(SpotifyRows.TRACK_PREFIX)
             if (id == item.uri) return@mapNotNull null
             ExtSong(
@@ -429,6 +431,37 @@ class SpotifyExtension : ExtensionService {
                 imageUrl = item.images.best(HISTORY_IMAGE_PX)?.url,
             )
         }.distinctBy { it.id }
+        if (songs.isNotEmpty()) return songs
+        // Quackify's Recently played data: the context rail also names the last track each
+        // context played, which keeps History useful when the grouped recents page is empty.
+        return recentlyPlayedTracks()
+    }
+
+    private suspend fun recentlyPlayedTracks(): List<ExtSong>? {
+        val me = runCatching { SpotifyEdits.account() }.getOrNull() ?: return null
+        val encoded = java.net.URLEncoder.encode(me, "UTF-8").replace("+", "%20")
+        val root = runCatching {
+            SpotifyGql.getJson(
+                "https://spclient.wg.spotify.com/recently-played/v3/user/$encoded/recently-played" +
+                    "?format=json&offset=0&limit=50&filter=default%2Ccollection-new-episodes&market=from_token",
+            )
+        }.getOrNull() ?: return null
+        val uris = root.list("playContexts")
+            .mapNotNull { it.str("lastPlayedTrackUri") }
+            .filter { it.startsWith(SpotifyRows.TRACK_PREFIX) }
+            .distinct()
+        return uris.mapNotNull { uri ->
+            runCatching { SpotifyRows.song(SpotifyGql.catalog.track(uri)) }.getOrNull()
+        }.distinctBy { it.id }
+    }
+
+    /** METH: the account's Friend Activity, read from the desktop web player's buddylist (Quackify). */
+    override suspend fun friendActivity(): List<com.meth.music.extension.ExtFriendActivity>? {
+        if (!SpotifyToken.hasCookie()) return null
+        val root = runCatching {
+            SpotifyGql.getJson("https://spclient.wg.spotify.com/presence-view/v1/buddylist")
+        }.getOrNull() ?: return null
+        return friendActivitiesFrom(root)
     }
 
     // METH: Spotify-only songs heard in METH, through the same hidden "METH" device (SpotifyMirror).
@@ -489,3 +522,21 @@ class SpotifyExtension : ExtensionService {
         private val NOT_MUSIC = listOf("podcast", "audiobook", "episode", "show", "comedy", "documentar", "book")
     }
 }
+
+/** Maps a desktop buddylist answer into the app's Friend Activity rows. */
+internal fun friendActivitiesFrom(root: kotlinx.serialization.json.JsonElement?): List<com.meth.music.extension.ExtFriendActivity> =
+    app.myspoti.spotify.buddyList(root).map { activity ->
+        val uri = activity.track?.uri.orEmpty()
+        com.meth.music.extension.ExtFriendActivity(
+            userId = activity.user.uri,
+            userName = activity.user.name,
+            userImageUrl = activity.user.imageUrl,
+            trackId = uri.takeIf { it.startsWith("spotify:track:") }?.removePrefix("spotify:track:")
+                ?: uri.takeIf { it.isNotBlank() },
+            trackTitle = activity.track?.name.orEmpty(),
+            artist = activity.track?.artists.orEmpty().joinToString(", ") { it.name },
+            trackImageUrl = activity.trackImageUrl,
+            contextName = activity.contextName,
+            timestampMs = activity.timestampMs,
+        )
+    }.filter { it.userName.isNotBlank() && it.trackTitle.isNotBlank() }
