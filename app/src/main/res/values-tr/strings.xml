@@ -318,6 +318,11 @@
     <string name="library_empty">Kitaplığında henüz bir şey yok</string>
     <string name="history_sign_in_required">Ne dinlediğini görmek için giriş yap</string>
     <string name="history_empty">Henüz bir şey çalınmadı</string>
+    <string name="history_online_title">Çevrimiçi geçmiş</string>
+    <string name="history_online_subtitle">%1$s kaynağından</string>
+    <string name="history_offline_title">Bu cihazdaki geçmiş</string>
+    <string name="history_offline_not_signed_in">Bu cihazda çalınan şarkılar. YouTube Music ve Spotify geçmişi için giriş yap.</string>
+    <string name="history_offline_unavailable">Çevrimiçi geçmiş yüklenemedi. Bu cihazda çalınan şarkılar gösteriliyor.</string>
     <string name="no_results">Sonuç yok</string>
     <string name="downloaded_playlist_empty">Bu çalma listesinden bu cihazda hiçbir şey kalmadı</string>
     <string name="no_local_audio_found">Bu cihazda ses dosyası bulunamadı</string>

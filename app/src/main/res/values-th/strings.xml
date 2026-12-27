@@ -314,6 +314,11 @@
     <string name="library_empty">ยังไม่มีอะไรในคลังเพลงของคุณ</string>
     <string name="history_sign_in_required">ลงชื่อเข้าใช้เพื่อดูสิ่งที่คุณเคยฟัง</string>
     <string name="history_empty">ยังไม่มีการเล่นเพลง</string>
+    <string name="history_online_title">ประวัติออนไลน์</string>
+    <string name="history_online_subtitle">จาก %1$s</string>
+    <string name="history_offline_title">ประวัติในอุปกรณ์นี้</string>
+    <string name="history_offline_not_signed_in">เพลงที่เล่นบนอุปกรณ์นี้ ลงชื่อเข้าใช้เพื่อดูประวัติ YouTube Music และ Spotify</string>
+    <string name="history_offline_unavailable">โหลดประวัติออนไลน์ไม่ได้ แสดงเพลงที่เล่นบนอุปกรณ์นี้</string>
     <string name="no_results">ไม่มีผลลัพธ์</string>
     <string name="downloaded_playlist_empty">ไม่มีเพลงจากเพลย์ลิสต์นี้เหลืออยู่ในอุปกรณ์นี้</string>
     <string name="no_local_audio_found">ไม่พบไฟล์เสียงในอุปกรณ์นี้</string>

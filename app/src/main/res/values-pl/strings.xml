@@ -296,6 +296,11 @@
     <string name="library_empty">Nie masz jeszcze nic w bibliotece</string>
     <string name="history_sign_in_required">Zaloguj się, aby zobaczyć, czego słuchałeś</string>
     <string name="history_empty">Nie odtworzono jeszcze nic</string>
+    <string name="history_online_title">Historia online</string>
+    <string name="history_online_subtitle">Z %1$s</string>
+    <string name="history_offline_title">Historia z tego urządzenia</string>
+    <string name="history_offline_not_signed_in">Utwory odtworzone na tym urządzeniu. Zaloguj się, aby zobaczyć historię YouTube Music i Spotify.</string>
+    <string name="history_offline_unavailable">Nie udało się wczytać historii online. Pokazujemy utwory odtworzone na tym urządzeniu.</string>
     <string name="no_results">Brak wyników</string>
     <string name="downloaded_playlist_empty">Nic z tej playlisty nie pozostało na tym urządzeniu</string>
     <string name="no_local_audio_found">Nie znaleziono plików audio na tym urządzeniu</string>

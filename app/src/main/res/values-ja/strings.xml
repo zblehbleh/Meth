@@ -293,6 +293,11 @@
     <string name="library_empty">ライブラリにはまだ何もありません</string>
     <string name="history_sign_in_required">これまでの再生履歴を見るにはログインしてください</string>
     <string name="history_empty">まだ何も再生されていません</string>
+    <string name="history_online_title">オンライン履歴</string>
+    <string name="history_online_subtitle">%1$s から</string>
+    <string name="history_offline_title">この端末の履歴</string>
+    <string name="history_offline_not_signed_in">この端末で再生した曲です。YouTube Music と Spotify の履歴を見るにはログインしてください。</string>
+    <string name="history_offline_unavailable">オンライン履歴を読み込めませんでした。この端末で再生した曲を表示しています。</string>
     <string name="no_results">結果がありません</string>
     <string name="downloaded_playlist_empty">このプレイリストの曲はこのデバイスに残っていません</string>
     <string name="no_local_audio_found">このデバイスにオーディオファイルが見つかりません</string>

@@ -3,21 +3,29 @@ package com.meth.music.ui.screens
 import com.meth.music.ui.motion.methFlingBehavior
 import com.meth.music.R
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.meth.music.data.model.Song
 import com.meth.music.data.model.UiState
 import com.meth.music.data.model.playingRowMatcher
+import com.meth.music.ui.HistoryFeed
 import com.meth.music.ui.components.MessageState
+import com.meth.music.ui.components.PAGE_GUTTER
 import com.meth.music.ui.components.ROW_DIVIDER_INSET
 import com.meth.music.ui.components.SongRow
 import com.meth.music.ui.components.songListSkeleton
@@ -35,7 +43,7 @@ import com.meth.music.ui.components.songListSkeleton
  */
 @Composable
 fun HistoryScreen(
-    state: UiState<List<Song>>,
+    state: UiState<HistoryFeed>,
     listState: LazyListState,
     onSongClick: (List<Song>, Int) -> Unit,
     onSongLongPress: (Song) -> Unit,
@@ -67,7 +75,9 @@ fun HistoryScreen(
             }
 
             is UiState.Success -> {
-                val songs = state.data
+                val feed = state.data
+                val songs = feed.songs
+                item(key = "history:source") { HistorySourceBanner(feed) }
                 val isCurrentRow = playingRowMatcher(songs, currentSong)
                 // The videoId alone is not a key here: the feed is deduplicated
                 // on it, but a list keyed on something that could repeat is one
@@ -91,6 +101,47 @@ fun HistoryScreen(
                     }
                 }
             }
+        }
+    }
+}
+
+/** Says whether the list comes from online accounts or this device's own history. */
+@Composable
+private fun HistorySourceBanner(feed: HistoryFeed) {
+    val online = feed is HistoryFeed.Online
+    val title = when (feed) {
+        is HistoryFeed.Online -> stringResource(R.string.history_online_title)
+        is HistoryFeed.Offline -> stringResource(R.string.history_offline_title)
+    }
+    val subtitle = when (feed) {
+        is HistoryFeed.Online -> stringResource(R.string.history_online_subtitle, feed.sources.joinToString(" + "))
+        is HistoryFeed.Offline -> stringResource(
+            if (feed.signedIn) R.string.history_offline_unavailable else R.string.history_offline_not_signed_in,
+        )
+    }
+    val colors = if (online) {
+        MaterialTheme.colorScheme.secondaryContainer to MaterialTheme.colorScheme.onSecondaryContainer
+    } else {
+        MaterialTheme.colorScheme.tertiaryContainer to MaterialTheme.colorScheme.onTertiaryContainer
+    }
+    Surface(
+        color = colors.first,
+        contentColor = colors.second,
+        shape = RoundedCornerShape(16.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = PAGE_GUTTER, vertical = 8.dp),
+    ) {
+        Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+            )
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall,
+            )
         }
     }
 }

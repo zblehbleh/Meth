@@ -62,6 +62,7 @@ import com.meth.music.data.lyrics.EmbeddedLyrics
 import com.meth.music.data.lyrics.LyricLine
 import com.meth.music.data.lyrics.LyricsRepository
 import com.meth.music.data.lyrics.LyricsSource
+import com.meth.music.data.local.ListenHistory
 import com.meth.music.data.settings.AppSettings
 import com.meth.music.ui.navigation.AppNavigator
 import com.meth.music.data.innertube.Innertube
@@ -1155,13 +1156,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val _activeProfileId = MutableStateFlow(authStore.activeProfileId)
     val activeProfileId: StateFlow<String?> = _activeProfileId.asStateFlow()
 
-    private val _history = MutableStateFlow<UiState<List<Song>>>(UiState.Loading)
-    val history: StateFlow<UiState<List<Song>>> = _history.asStateFlow()
+    private val _history = MutableStateFlow<UiState<HistoryFeed>>(UiState.Loading)
+    val history: StateFlow<UiState<HistoryFeed>> = _history.asStateFlow()
 
     /** In-memory cache is partitioned by account and profile; it is never shared. */
     private data class ListenerSnapshot(
         val account: Account?, val library: UiState<LibraryPage>,
-        val history: UiState<List<Song>>, val playlists: List<UserPlaylist>,
+        val history: UiState<HistoryFeed>, val playlists: List<UserPlaylist>,
         val owned: Map<String, Boolean>,
     )
     private val listenerCache = mutableMapOf<String, ListenerSnapshot>()
@@ -4097,70 +4098,53 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /**
-     * The account's listening history.
+     * What the listener has been playing, most recent first.
      *
-     * Loaded on each visit rather than cached: it is a page whose whole subject
-     * is what happened most recently, and one that opened showing the state it
-     * was in last time would be answering a different question. Guests get the
-     * signed-out message straight away, since there is no account to have a
-     * history on.
+     * Signed-in YouTube Music and a connected extension's Spotify history are
+     * merged newest-first into one online feed; when neither answers, the
+     * songs played on this device stand in. Loaded on each visit rather than
+     * cached: it is a page whose whole subject is what happened most recently.
      */
     fun loadHistory() {
         val identity = listenerKey()
         _history.value = UiState.Loading
         viewModelScope.launch {
-            // METH: the account's real Spotify "Recently played" when the extension is connected.
-            // Only when no extension can answer does History fall back to the local send-listen log.
-            val extensionHistory = runCatching { ExtensionCalls.history() }.getOrNull()
-            val songs = if (extensionHistory != null) {
-                extensionHistory.second.map { song ->
-                    Song(
-                        videoId = SPOTIFY_MISSING_PREFIX + song.id,
-                        title = song.title,
-                        artist = song.artist,
-                        thumbnailUrl = song.imageUrl,
-                        durationText = song.durationMs.takeIf { it > 0 }?.let { ms ->
-                            "%d:%02d".format(ms / 60000, ms / 1000 % 60)
-                        },
-                        albumName = song.album,
-                        externalId = song.id,
-                        origin = Provider.EXTENSION,
-                    )
-                }
+            val signedIn = _signedIn.value
+            val (youtube, extensionHistory) = coroutineScope {
+                val youtubeCall = if (signedIn) async { YtMusicRepository.history().getOrNull() } else null
+                val extensionCall = async { runCatching { ExtensionCalls.history() }.getOrNull() }
+                youtubeCall?.await() to extensionCall.await()
+            }
+            val spotifySongs = extensionHistory?.second.orEmpty().map { song ->
+                Song(
+                    videoId = SPOTIFY_MISSING_PREFIX + song.id,
+                    title = song.title,
+                    artist = song.artist,
+                    thumbnailUrl = song.imageUrl,
+                    durationText = song.durationMs.takeIf { it > 0 }?.let { ms ->
+                        "%d:%02d".format(ms / 60000, ms / 1000 % 60)
+                    },
+                    albumName = song.album,
+                    externalId = song.id,
+                    origin = Provider.EXTENSION,
+                )
+            }
+            val sources = buildList {
+                if (youtube != null) add("YouTube Music")
+                extensionHistory?.let { add(it.first.name) }
+            }
+            val feed = if (sources.isNotEmpty()) {
+                HistoryFeed.Online(mergeHistory(youtube.orEmpty(), spotifySongs), sources)
             } else {
-                val context = getApplication<Application>()
-                runCatching { com.meth.music.extension.SentListens.load(context) }
-                com.meth.music.extension.SentListens.entries.value.map { entry ->
-                    val origin = entry.origin?.let { name -> runCatching { Provider.valueOf(name) }.getOrNull() }
-                        ?: Provider.EXTENSION
-                    Song(
-                        videoId = entry.trackId?.takeIf { it.isNotBlank() }
-                            ?.let { SPOTIFY_MISSING_PREFIX + it }
-                            ?: ("sent:" + entry.title + "\u0000" + entry.artist),
-                        title = entry.title,
-                        artist = entry.artist,
-                        thumbnailUrl = entry.art,
-                        durationText = entry.durationText,
-                        albumName = entry.album,
-                        externalId = entry.trackId,
-                        origin = origin,
-                    )
-                }
-            }.distinctBy(::historyIdentity).take(200)
-            val next = if (songs.isEmpty()) UiState.Error(text(R.string.history_empty)) else UiState.Success(songs)
+                val local = withContext(Dispatchers.IO) { ListenHistory.recent() }
+                HistoryFeed.Offline(
+                    local,
+                    signedIn = signedIn || ExtensionHost.serving(ExtensionFeature.LIBRARY).isNotEmpty(),
+                )
+            }
+            val next = if (feed.songs.isEmpty()) UiState.Error(text(R.string.history_empty)) else UiState.Success(feed)
             if (identity == listenerKey()) _history.value = next
         }
-    }
-
-    private fun historyIdentity(song: Song): String {
-        if (song.videoId.startsWith(SPOTIFY_MISSING_PREFIX)) {
-            return "sp:" + song.videoId.removePrefix(SPOTIFY_MISSING_PREFIX)
-        }
-        if (song.videoId.startsWith("src:")) {
-            song.videoId.substringAfter("::", "").takeIf { it.isNotEmpty() }?.let { return "sp:$it" }
-        }
-        song.externalId?.takeIf { it.isNotEmpty() }?.let { return "sp:$it" }
-        return song.videoId
     }
 
     /** Removes a track from the account's listening history via its feedback token. Optimistically removes it from the in-memory list on success; leaves the list untouched on failure. */
@@ -4170,7 +4154,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 // Optimistically remove only the first entry whose feedbackToken matches, so the list updates immediately without a loading flash
                 val current = _history.value
                 if (current is UiState.Success) {
-                    _history.value = current.copy(data = current.data.filterNot { it.feedbackToken == token })
+                    val feed = current.data
+                    val remaining = feed.songs.filterNot { it.feedbackToken == token }
+                    _history.value = current.copy(
+                        data = when (feed) {
+                            is HistoryFeed.Online -> feed.copy(songs = remaining)
+                            is HistoryFeed.Offline -> feed.copy(songs = remaining)
+                        },
+                    )
                 }
                 // Invalidate the in-memory history cache so the next load fetches fresh data from YouTube
                 YtMusicRepository.invalidateHistoryCache()

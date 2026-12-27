@@ -293,6 +293,11 @@
     <string name="library_empty">你的资料库还是空的</string>
     <string name="history_sign_in_required">登录后即可查看你的收听记录</string>
     <string name="history_empty">尚未播放过任何内容</string>
+    <string name="history_online_title">在线历史记录</string>
+    <string name="history_online_subtitle">来自 %1$s</string>
+    <string name="history_offline_title">本机历史记录</string>
+    <string name="history_offline_not_signed_in">在本设备上播放过的歌曲。登录后可查看 YouTube Music 和 Spotify 的历史记录。</string>
+    <string name="history_offline_unavailable">无法加载在线历史记录，显示在本设备上播放过的歌曲。</string>
     <string name="no_results">没有结果</string>
     <string name="downloaded_playlist_empty">此设备上已没有该播放列表中的任何内容</string>
     <string name="no_local_audio_found">此设备上未找到音频文件</string>

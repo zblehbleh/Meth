@@ -497,6 +497,11 @@
     <string name="library_empty">Nothing in your library yet</string>
     <string name="history_sign_in_required">Sign in to see what you have been listening to</string>
     <string name="history_empty">Nothing played yet</string>
+    <string name="history_online_title">Online history</string>
+    <string name="history_online_subtitle">From %1$s</string>
+    <string name="history_offline_title">Offline history</string>
+    <string name="history_offline_not_signed_in">Songs played on this device. Sign in for YouTube Music and Spotify history.</string>
+    <string name="history_offline_unavailable">Couldn\'t load online history, showing songs played on this device.</string>
     <string name="no_results">No results</string>
     <string name="downloaded_playlist_empty">Nothing from this playlist remains on this device</string>
     <string name="no_local_audio_found">No audio files found on this device</string>

@@ -297,6 +297,11 @@
     <string name="library_empty">שום דבר בספרייה שלך עדיין</string>
     <string name="history_sign_in_required">היכנס כדי לראות למה האזנת</string>
     <string name="history_empty">שום דבר לא הושמע עדיין</string>
+    <string name="history_online_title">היסטוריה מקוונת</string>
+    <string name="history_online_subtitle">מתוך %1$s</string>
+    <string name="history_offline_title">היסטוריה במכשיר</string>
+    <string name="history_offline_not_signed_in">שירים שנוגנו במכשיר הזה. היכנס כדי לראות היסטוריה של YouTube Music ו-Spotify.</string>
+    <string name="history_offline_unavailable">לא ניתן לטעון היסטוריה מקוונת. מוצגים שירים שנוגנו במכשיר הזה.</string>
     <string name="no_results">אין תוצאות</string>
     <string name="downloaded_playlist_empty">שום דבר מרשימת ההשמעה הזו לא נשאר במכשיר הזה</string>
     <string name="no_local_audio_found">לא נמצאו קבצי שמע במכשיר זה</string>
