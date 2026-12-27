@@ -1073,6 +1073,7 @@ private fun MethApp(
     val activeAccountId by viewModel.activeAccountId.collectAsStateWithLifecycle()
     val activeProfileId by viewModel.activeProfileId.collectAsStateWithLifecycle()
     val historyState by viewModel.history.collectAsStateWithLifecycle()
+    val historyFilter by viewModel.historyFilter.collectAsStateWithLifecycle()
     val lyrics by viewModel.lyrics.collectAsStateWithLifecycle()
     val lyricsSource by viewModel.lyricsSource.collectAsStateWithLifecycle()
     val lyricsChecked by viewModel.lyricsChecked.collectAsStateWithLifecycle()
@@ -3230,6 +3231,8 @@ private fun MethApp(
                         if (pageRoute == AppRoute.History) {
                             HistoryScreen(
                                 state = historyState,
+                                filter = historyFilter,
+                                onFilterChange = viewModel::setHistoryFilter,
                                 listState = historyListState,
                                 currentSong = player.song,
                                 isPlaying = player.isPlaying,

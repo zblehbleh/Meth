@@ -1159,6 +1159,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private val _history = MutableStateFlow<UiState<HistoryFeed>>(UiState.Loading)
     val history: StateFlow<UiState<HistoryFeed>> = _history.asStateFlow()
+    private val _historyFilter = MutableStateFlow(HistoryFilter.BOTH)
+    val historyFilter: StateFlow<HistoryFilter> = _historyFilter.asStateFlow()
 
     /** In-memory cache is partitioned by account and profile; it is never shared. */
     private data class ListenerSnapshot(
@@ -4106,15 +4108,24 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * songs played on this device stand in. Loaded on each visit rather than
      * cached: it is a page whose whole subject is what happened most recently.
      */
+    fun setHistoryFilter(filter: HistoryFilter) {
+        if (_historyFilter.value == filter) return
+        _historyFilter.value = filter
+        loadHistory()
+    }
+
     fun loadHistory() {
         val identity = listenerKey()
+        val filter = _historyFilter.value
         _history.value = UiState.Loading
         viewModelScope.launch {
             val signedIn = _signedIn.value
             val (youtube, extensionHistory) = coroutineScope {
-                val youtubeCall = if (signedIn) async { YtMusicRepository.history().getOrNull() } else null
-                val extensionCall = async { runCatching { ExtensionCalls.history() }.getOrNull() }
-                youtubeCall?.await() to extensionCall.await()
+                val wantYoutube = filter == HistoryFilter.BOTH || filter == HistoryFilter.YOUTUBE
+                val wantSpotify = filter == HistoryFilter.BOTH || filter == HistoryFilter.SPOTIFY
+                val youtubeCall = if (signedIn && wantYoutube) async { YtMusicRepository.history().getOrNull() } else null
+                val extensionCall = if (wantSpotify) async { runCatching { ExtensionCalls.history() }.getOrNull() } else null
+                youtubeCall?.await() to extensionCall?.await()
             }
             val spotifySongs = extensionHistory?.second.orEmpty().map { song ->
                 // METH: Spotify history rows play Spotify's audio when direct playback is on,
@@ -4152,7 +4163,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 )
                 if (feed.songs.isEmpty()) UiState.Error(text(R.string.history_empty)) else UiState.Success(feed)
             }
-            if (identity == listenerKey()) _history.value = next
+            if (identity == listenerKey() && filter == _historyFilter.value) _history.value = next
         }
     }
 

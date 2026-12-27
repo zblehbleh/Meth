@@ -3,6 +3,16 @@ package com.meth.music.ui
 import com.meth.music.data.model.SPOTIFY_MISSING_PREFIX
 import com.meth.music.data.model.Song
 
+/** Which history the History page shows: online sources or this device's own log. */
+enum class HistoryFilter {
+    BOTH,
+    YOUTUBE,
+    SPOTIFY,
+    OFFLINE;
+
+    val isOnline: Boolean get() = this != OFFLINE
+}
+
 /** What the History page shows, and whether it came from online accounts or this device. */
 sealed interface HistoryFeed {
     val songs: List<Song>
