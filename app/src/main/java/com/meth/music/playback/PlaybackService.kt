@@ -762,6 +762,7 @@ class PlaybackService : MediaLibraryService() {
     private var discordRpc: DiscordRPC? = null
     /** METH: the Spotify show_activity value METH last applied to this Discord connection, null until done. */
     @Volatile private var discordSpotifyActivityApplied: Boolean? = null
+    private val discordSpotifyActivityLock = Mutex()
 
     /**
      * The in-flight presence push. Held so the next one can cancel it: the
@@ -9233,7 +9234,6 @@ class PlaybackService : MediaLibraryService() {
                 AppSettings.discordActivityType,
                 AppSettings.discordPresence,
                 AppSettings.playbackSpeed,
-                AppSettings.listenActivity,
             ) { it.toList() }
                 .distinctUntilChanged()
                 // Dropped so the collector's first emission — which arrives at
@@ -9249,6 +9249,8 @@ class PlaybackService : MediaLibraryService() {
         scope.launch {
             AppSettings.listenActivity
                 .drop(1)
+                .distinctUntilChanged()
+                .debounce(DISCORD_EDIT_DEBOUNCE_MS)
                 .collect { show ->
                     val rpc = discordRpc ?: return@collect
                     withContext(Dispatchers.IO) { applyDiscordSpotifyActivity(rpc, show) }
@@ -9370,31 +9372,32 @@ class PlaybackService : MediaLibraryService() {
      * Off hides Discord's Spotify card while Spotify listens still go through ListenMirror; the
      * previous value is stored so turning it back on restores the user's own Discord setting.
      */
-    private suspend fun applyDiscordSpotifyActivity(rpc: DiscordRPC, showSpotify: Boolean) {
-        if (!showSpotify) {
-            if (discordSpotifyActivityApplied == false) return
-            val result = runCatching { rpc.setSpotifyActivityShown(false) }.getOrNull() ?: return
-            if (result.isFailure) return
-            val previous = result.getOrNull()
-            if (previous == null) {
+    private suspend fun applyDiscordSpotifyActivity(rpc: DiscordRPC, showSpotify: Boolean) =
+        discordSpotifyActivityLock.withLock {
+            if (!showSpotify) {
+                if (discordSpotifyActivityApplied == false) return@withLock
+                val result = runCatching { rpc.setSpotifyActivityShown(false) }.getOrNull() ?: return@withLock
+                if (result.isFailure) return@withLock
+                val previous = result.getOrNull()
+                if (previous == null) {
+                    discordSpotifyActivityApplied = false
+                    return@withLock
+                }
+                if (previous) AppSettings.setDiscordSpotifyActivityBeforeMeth(true)
                 discordSpotifyActivityApplied = false
-                return
+            } else {
+                if (discordSpotifyActivityApplied == true) return@withLock
+                val before = AppSettings.discordSpotifyActivityBeforeMeth()
+                if (before != null) {
+                    if (runCatching { rpc.setSpotifyActivityShown(before) }.getOrNull()?.isSuccess != true) return@withLock
+                    AppSettings.setDiscordSpotifyActivityBeforeMeth(null)
+                }
+                discordSpotifyActivityApplied = true
             }
-            if (previous) AppSettings.setDiscordSpotifyActivityBeforeMeth(true)
-            discordSpotifyActivityApplied = false
-        } else {
-            if (discordSpotifyActivityApplied == true) return
-            val before = AppSettings.discordSpotifyActivityBeforeMeth()
-            if (before != null) {
-                if (runCatching { rpc.setSpotifyActivityShown(before) }.getOrNull()?.isSuccess != true) return
-                AppSettings.setDiscordSpotifyActivityBeforeMeth(null)
-            }
-            discordSpotifyActivityApplied = true
         }
-    }
 
-    private suspend fun restoreDiscordSpotifyActivity(rpc: DiscordRPC) {
-        val before = AppSettings.discordSpotifyActivityBeforeMeth() ?: return
+    private suspend fun restoreDiscordSpotifyActivity(rpc: DiscordRPC) = discordSpotifyActivityLock.withLock {
+        val before = AppSettings.discordSpotifyActivityBeforeMeth() ?: return@withLock
         if (runCatching { rpc.setSpotifyActivityShown(before) }.getOrNull()?.isSuccess == true) {
             AppSettings.setDiscordSpotifyActivityBeforeMeth(null)
             discordSpotifyActivityApplied = null
