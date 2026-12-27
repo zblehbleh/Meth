@@ -4140,7 +4140,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             // the exact play times that put online rows most-recent-first.
             val local = withContext(Dispatchers.IO) { ListenHistory.recentTimed() }
             val playedAt = LinkedHashMap<String, Long>()
-            for (entry in local) playedAt.putIfAbsent(historyIdentity(entry.song), entry.at)
+            for (entry in local) {
+                for (key in historyIdentities(entry.song)) playedAt.putIfAbsent(key, entry.at)
+            }
             val next = if (sources.isNotEmpty()) {
                 val feed = HistoryFeed.Online(
                     mergeHistory(youtube.orEmpty(), spotifySongs, playedAt = playedAt),

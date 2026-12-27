@@ -26,6 +26,23 @@ internal fun historyIdentity(song: Song): String {
 }
 
 /**
+ * Every identity [song] can be matched by in a combined feed. A local listen of a
+ * Spotify-matched song played from YouTube keeps both its YouTube video id and its
+ * Spotify id, while the online YouTube history row only carries the video id.
+ */
+internal fun historyIdentities(song: Song): Set<String> {
+    val out = LinkedHashSet<String>()
+    out += historyIdentity(song)
+    val videoId = song.videoId
+    if (videoId.isNotBlank() && !videoId.startsWith(SPOTIFY_MISSING_PREFIX)) out += videoId
+    if (videoId.startsWith("src:")) {
+        videoId.substringAfter("::", "").takeIf { it.isNotEmpty() }?.let { out += "sp:$it" }
+    }
+    song.externalId?.takeIf { it.isNotEmpty() }?.let { out += "sp:$it" }
+    return out
+}
+
+/**
  * Interleaves two newest-first histories, one row from each in turn, keeping
  * each side's order and one row per track. When [playedAt] has local play
  * times for tracks, those anchor the merge and the result is newest-first

@@ -4,6 +4,7 @@ import com.meth.music.data.model.Provider
 import com.meth.music.data.model.SPOTIFY_MISSING_PREFIX
 import com.meth.music.data.model.Song
 import com.meth.music.data.model.isMatchMissing
+import com.meth.music.ui.historyIdentities
 import com.meth.music.ui.historyIdentity
 import com.meth.music.ui.mergeHistory
 import org.junit.Assert.assertEquals
@@ -95,6 +96,30 @@ class HistoryFeedTest {
         )
         assertEquals(
             listOf("src:ext::s1", "y1", "src:ext::s2", "y2"),
+            merged.map { it.videoId },
+        )
+    }
+
+    @Test
+    fun `youtube-source listen carries both ids so it anchors the youtube row`() {
+        val local = Song(
+            videoId = "ytVideo",
+            title = "Song",
+            artist = "Artist",
+            thumbnailUrl = null,
+            externalId = "spTrack",
+            origin = Provider.EXTENSION,
+        )
+        val keys = historyIdentities(local)
+        assertEquals(setOf("sp:spTrack", "ytVideo"), keys)
+        val playedAt = keys.associateWith { 2_000L }
+        val merged = mergeHistory(
+            youtube = listOf(yt("ytVideo"), yt("ytOld")),
+            spotify = listOf(spotify("spNew", videoId = "src:ext::spNew")),
+            playedAt = playedAt + mapOf("sp:spNew" to 5_000L, "ytOld" to 1_000L),
+        )
+        assertEquals(
+            listOf("src:ext::spNew", "ytVideo", "ytOld"),
             merged.map { it.videoId },
         )
     }

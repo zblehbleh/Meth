@@ -108,7 +108,6 @@ fun HistoryScreen(
 /** Says whether the list comes from online accounts or this device's own history. */
 @Composable
 private fun HistorySourceBanner(feed: HistoryFeed) {
-    val online = feed is HistoryFeed.Online
     val title = when (feed) {
         is HistoryFeed.Online -> stringResource(R.string.history_online_title)
         is HistoryFeed.Offline -> stringResource(R.string.history_offline_title)
@@ -119,14 +118,9 @@ private fun HistorySourceBanner(feed: HistoryFeed) {
             if (feed.signedIn) R.string.history_offline_unavailable else R.string.history_offline_not_signed_in,
         )
     }
-    val colors = if (online) {
-        MaterialTheme.colorScheme.secondaryContainer to MaterialTheme.colorScheme.onSecondaryContainer
-    } else {
-        MaterialTheme.colorScheme.tertiaryContainer to MaterialTheme.colorScheme.onTertiaryContainer
-    }
     Surface(
-        color = colors.first,
-        contentColor = colors.second,
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
         shape = RoundedCornerShape(16.dp),
         modifier = Modifier
             .fillMaxWidth()
@@ -136,7 +130,8 @@ private fun HistorySourceBanner(feed: HistoryFeed) {
             Text(
                 text = title,
                 style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface,
+                fontWeight = FontWeight.SemiBold,
             )
             Text(
                 text = subtitle,
