@@ -4741,6 +4741,14 @@ class PlaybackService : MediaLibraryService() {
         alreadyAudible: Boolean = false,
     ) {
         val exoPlayer = player ?: return
+        // A Spotify route that fell back to Spotify belonged to the play that made it. Once its
+        // track is done, forget that answer: a source lookup which finished before the next play
+        // (a radio repeat, a replay from history) must be allowed to win instead of being hidden
+        // behind this hour-long cache entry.
+        lastSpotifyRouteTrack?.takeIf { it != mediaItem?.mediaId }?.let { ended ->
+            spotifyRoutes[ended]?.takeIf { it.stream == null }?.let { spotifyRoutes.remove(ended, it) }
+        }
+        lastSpotifyRouteTrack = mediaItem?.mediaId
         if (skipBlockedArtist(exoPlayer, mediaItem, reason)) return
         SongSound.onTrack(mediaItem?.mediaId)
         PlayFrom.onTrack(mediaItem?.mediaId)
@@ -5886,6 +5894,9 @@ class PlaybackService : MediaLibraryService() {
     private class SpotifyRoute(val stream: SourceStream?, val atMs: Long)
 
     private val spotifyRoutes = java.util.concurrent.ConcurrentHashMap<String, SpotifyRoute>()
+
+    /** The track whose Spotify route is in force, so a fallback is forgotten once that play ends. */
+    private var lastSpotifyRouteTrack: String? = null
 
     /**
      * METH D44: the stream from a source above the song's own service for Spotify song [uri],

@@ -53,6 +53,23 @@ class SpotifyLibraryTest {
     }
 
     @Test
+    fun radioPlaylistTracksReadTrackDuration() {
+        val root = json.parseToJsonElement(
+            """
+            {"data":{"playlistV2":{"content":{"totalCount":1,"items":[
+              {"itemV2":{"data":{
+                "name":"Song","uri":"spotify:track:t1",
+                "artists":{"items":[{"uri":"spotify:artist:a","profile":{"name":"Artist"}}]},
+                "albumOfTrack":{"name":"Album"},
+                "trackDuration":{"totalMilliseconds":191000}
+              }}}
+            ]}}}}
+            """.trimIndent(),
+        ).jsonObject
+        assertEquals(191000, parseTrackPage(root).first.single().durationMs)
+    }
+
+    @Test
     fun playlistIdsComeFromLinksAndUris() {
         val id = "37i9dQZF1DXcBWIGoYBM5M"
         assertEquals(id, SpotifyImporter.extractPlaylistId("https://open.spotify.com/playlist/$id"))
