@@ -468,8 +468,8 @@
     <string name="meth_send_listens_subtitle">Off. Nothing you play here goes to %1$s.</string>
     <string name="meth_send_listens_on">On. Songs you play here also go to your %1$s history, Wrapped and top artists.</string>
     <string name="meth_listen_activity">Listening activity</string>
-    <string name="meth_listen_activity_subtitle">Show what you play on Instagram and Discord</string>
-    <string name="meth_send_listens_activity_off">Listening activity is off, so nothing is sent to %1$s.</string>
+    <string name="meth_listen_activity_subtitle">Show Spotify\'s card on Discord. Off hides it and still sends listens.</string>
+    <string name="meth_send_listens_activity_off">Listening activity is off. Listens still send to %1$s; Spotify\'s Discord card is hidden.</string>
     <string name="meth_send_listens_wifi">Send to %1$s only on Wi-Fi</string>
     <string name="meth_send_listens_wifi_subtitle">On: sent only on Wi-Fi. Off: sent on mobile data too.</string>
     <string name="meth_extensions_updates_header">Updates</string>

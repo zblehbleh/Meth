@@ -520,7 +520,11 @@ object AppSettings {
 
     /** METH: send what plays to the extension's service history (Spotify). On by default. */
     val sendListens = MutableStateFlow(true)
-    /** METH: show what plays as a native listening activity on Instagram, Discord and elsewhere. On by default. */
+    /**
+     * METH: show Spotify's own listening card on Discord. Off keeps sending listens to
+     * Spotify and hides that Discord Spotify card by toggling its connection's show_activity.
+     * On by default.
+     */
     val listenActivity = MutableStateFlow(true)
     /** METH: only on Wi-Fi. Off by default so history still works on mobile data. */
     val sendListensWifiOnly = MutableStateFlow(false)
@@ -2694,6 +2698,17 @@ object AppSettings {
         prefs.edit().putBoolean(KEY_DISCORD_RPC_ENABLED, value).apply()
     }
 
+    /** METH: whether the Discord Spotify connection showed activity before METH hid it, or null if untouched. */
+    fun discordSpotifyActivityBeforeMeth(): Boolean? =
+        if (prefs.contains(KEY_DISCORD_SPOTIFY_ACTIVITY_BEFORE)) prefs.getBoolean(KEY_DISCORD_SPOTIFY_ACTIVITY_BEFORE, true) else null
+
+    fun setDiscordSpotifyActivityBeforeMeth(value: Boolean?) {
+        prefs.edit().apply {
+            if (value == null) remove(KEY_DISCORD_SPOTIFY_ACTIVITY_BEFORE)
+            else putBoolean(KEY_DISCORD_SPOTIFY_ACTIVITY_BEFORE, value)
+        }.apply()
+    }
+
     fun setDiscordUseDetails(value: Boolean) {
         discordUseDetails.value = value
         prefs.edit().putBoolean(KEY_DISCORD_USE_DETAILS, value).apply()
@@ -3289,6 +3304,7 @@ object AppSettings {
     private const val KEY_DISCORD_NAME = "discord_name"
     private const val KEY_DISCORD_AVATAR = "discord_avatar"
     private const val KEY_DISCORD_RPC_ENABLED = "discord_rpc_enabled"
+    private const val KEY_DISCORD_SPOTIFY_ACTIVITY_BEFORE = "discord_spotify_activity_before_meth"
     private const val KEY_DISCORD_USE_DETAILS = "discord_use_details"
     private const val KEY_DISCORD_SHOW_AUDIO_QUALITY = "discord_show_audio_quality"
     private const val KEY_DISCORD_ADVANCED_MODE = "discord_advanced_mode"

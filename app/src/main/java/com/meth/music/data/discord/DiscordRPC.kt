@@ -69,6 +69,15 @@ class DiscordRPC(
         return spotifyCard == true
     }
 
+    /** METH: turns Discord's Spotify status card on/off and keeps [spotifyCardShows] in step. */
+    suspend fun setSpotifyActivityShown(show: Boolean): Result<Boolean?> =
+        setSpotifyConnectionActivity(show).also { result ->
+            if (result.isSuccess) {
+                spotifyCard = show
+                spotifyCardAt = System.currentTimeMillis()
+            }
+        }
+
     suspend fun updateSong(
         song: Song,
         currentPlaybackTimeMillis: Long,
