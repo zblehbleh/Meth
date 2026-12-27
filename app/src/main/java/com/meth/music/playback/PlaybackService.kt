@@ -5910,7 +5910,9 @@ class PlaybackService : MediaLibraryService() {
             val target = SourceResolver.targetIn(uri)
             runBlocking(about) {
                 try {
-                    DirectSourceGate.lookup(id, target, DirectSourceGate.START_WAIT_MS)
+                    // Give a source ranked above Spotify time to answer instead of falling back
+                    // to Spotify after 1.5s while the addon is still searching.
+                    DirectSourceGate.lookup(id, target, DirectSourceGate.LOOKUP_TIMEOUT_MS)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {

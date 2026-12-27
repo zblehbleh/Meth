@@ -3,8 +3,11 @@ package com.meth.music
 import com.meth.music.data.model.Provider
 import com.meth.music.data.model.SPOTIFY_MISSING_PREFIX
 import com.meth.music.data.model.Song
+import com.meth.music.data.model.isMatchMissing
+import com.meth.music.ui.historyIdentity
 import com.meth.music.ui.mergeHistory
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Test
 
 class HistoryFeedTest {
@@ -73,6 +76,46 @@ class HistoryFeedTest {
         assertEquals(
             listOf(SPOTIFY_MISSING_PREFIX + "s1", SPOTIFY_MISSING_PREFIX + "s2"),
             mergeHistory(emptyList(), listOf(spotify("s1"), spotify("s2"))).map { it.videoId },
+        )
+    }
+
+    @Test
+    fun `orders both services by local play time when timestamps are known`() {
+        val spotify1 = spotify("s1", videoId = "src:ext::s1")
+        val spotify2 = spotify("s2", videoId = "src:ext::s2")
+        val merged = mergeHistory(
+            youtube = listOf(yt("y1"), yt("y2")),
+            spotify = listOf(spotify1, spotify2),
+            playedAt = mapOf(
+                "y1" to 3_000L,
+                "y2" to 1_000L,
+                "sp:s1" to 4_000L,
+                "sp:s2" to 2_000L,
+            ),
+        )
+        assertEquals(
+            listOf("src:ext::s1", "y1", "src:ext::s2", "y2"),
+            merged.map { it.videoId },
+        )
+    }
+
+    @Test
+    fun `direct Spotify rows are playable and not marked missing`() {
+        val row = spotify("s1", videoId = "src:ext::s1")
+        assertFalse(row.isMatchMissing)
+        assertEquals("sp:s1", historyIdentity(row))
+    }
+
+    @Test
+    fun `unmarked remote rows keep the service order around anchored rows`() {
+        val merged = mergeHistory(
+            youtube = listOf(yt("y1"), yt("y2"), yt("y3")),
+            spotify = listOf(spotify("s1", videoId = "src:ext::s1")),
+            playedAt = mapOf("y1" to 10_000L, "y3" to 5_000L, "sp:s1" to 7_600L),
+        )
+        assertEquals(
+            listOf("y1", "src:ext::s1", "y2", "y3"),
+            merged.map { it.videoId },
         )
     }
 

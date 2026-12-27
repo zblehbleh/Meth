@@ -51,6 +51,7 @@ import com.meth.music.extension.ExtensionCalls
 import com.meth.music.extension.ExtensionContent
 import com.meth.music.extension.ExtensionFeature
 import com.meth.music.extension.ExtensionHost
+import com.meth.music.extension.KilexSpotify
 import com.meth.music.data.model.Provider
 import com.meth.music.data.model.durationMillis
 import com.meth.music.data.spotify.SPOTIFY_PAGE_PREFIX
@@ -4116,7 +4117,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 youtubeCall?.await() to extensionCall.await()
             }
             val spotifySongs = extensionHistory?.second.orEmpty().map { song ->
-                Song(
+                // METH: Spotify history rows play Spotify's audio when direct playback is on,
+                // rather than carrying the unavailable "no YouTube match" prefix and looking greyed out.
+                KilexSpotify.directSong(song) ?: Song(
                     videoId = SPOTIFY_MISSING_PREFIX + song.id,
                     title = song.title,
                     artist = song.artist,
@@ -4133,16 +4136,24 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 if (youtube != null) add("YouTube Music")
                 extensionHistory?.let { add(it.first.name) }
             }
-            val feed = if (sources.isNotEmpty()) {
-                HistoryFeed.Online(mergeHistory(youtube.orEmpty(), spotifySongs), sources)
+            // Always read while History loads: it supplies the local fallback and
+            // the exact play times that put online rows most-recent-first.
+            val local = withContext(Dispatchers.IO) { ListenHistory.recentTimed() }
+            val playedAt = LinkedHashMap<String, Long>()
+            for (entry in local) playedAt.putIfAbsent(historyIdentity(entry.song), entry.at)
+            val next = if (sources.isNotEmpty()) {
+                val feed = HistoryFeed.Online(
+                    mergeHistory(youtube.orEmpty(), spotifySongs, playedAt = playedAt),
+                    sources,
+                )
+                if (feed.songs.isEmpty()) UiState.Error(text(R.string.history_empty)) else UiState.Success(feed)
             } else {
-                val local = withContext(Dispatchers.IO) { ListenHistory.recent() }
-                HistoryFeed.Offline(
-                    local,
+                val feed = HistoryFeed.Offline(
+                    local.map { it.song },
                     signedIn = signedIn || ExtensionHost.serving(ExtensionFeature.LIBRARY).isNotEmpty(),
                 )
+                if (feed.songs.isEmpty()) UiState.Error(text(R.string.history_empty)) else UiState.Success(feed)
             }
-            val next = if (feed.songs.isEmpty()) UiState.Error(text(R.string.history_empty)) else UiState.Success(feed)
             if (identity == listenerKey()) _history.value = next
         }
     }
