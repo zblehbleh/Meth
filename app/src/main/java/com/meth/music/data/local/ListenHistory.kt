@@ -75,14 +75,8 @@ object ListenHistory {
         }.onFailure { TrackLog.w("ListenHistory", "could not record history: ${it.message}") }
     }
 
-    /** One song heard on this phone and when it started, newest first. */
-    data class Recent(val song: Song, val at: Long)
-
     /** The most recent listens on this phone, newest first, one row per track. */
-    fun recent(limit: Int = 200): List<Song> = recentTimed(limit).map { it.song }
-
-    /** Like [recent], with each listen's timestamp for ordering the History page. */
-    fun recentTimed(limit: Int = 200): List<Recent> {
+    fun recent(limit: Int = 200): List<Song> {
         val f = file ?: return emptyList()
         return synchronized(lock) {
             if (!f.exists()) return emptyList()
@@ -92,8 +86,8 @@ object ListenHistory {
                 }
             }.getOrDefault(emptyList())
             rows.asReversed()
-                .mapNotNull { row -> toSong(row)?.let { Recent(it, row.at) } }
-                .distinctBy { it.song.videoId }
+                .mapNotNull(::toSong)
+                .distinctBy { it.videoId }
                 .take(limit)
         }
     }

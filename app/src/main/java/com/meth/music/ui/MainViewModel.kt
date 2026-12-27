@@ -4137,21 +4137,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 extensionHistory?.let { add(it.first.name) }
             }
             // Always read while History loads: it supplies the local fallback and
-            // the exact play times that put online rows most-recent-first.
-            val local = withContext(Dispatchers.IO) { ListenHistory.recentTimed() }
-            val playedAt = LinkedHashMap<String, Long>()
-            for (entry in local) {
-                for (key in historyIdentities(entry.song)) playedAt.putIfAbsent(key, entry.at)
-            }
+            // the phone's own newest-first play order for online rows.
+            val local = withContext(Dispatchers.IO) { ListenHistory.recent() }
             val next = if (sources.isNotEmpty()) {
                 val feed = HistoryFeed.Online(
-                    mergeHistory(youtube.orEmpty(), spotifySongs, playedAt = playedAt),
+                    mergeHistory(youtube.orEmpty(), spotifySongs, localRecent = local),
                     sources,
                 )
                 if (feed.songs.isEmpty()) UiState.Error(text(R.string.history_empty)) else UiState.Success(feed)
             } else {
                 val feed = HistoryFeed.Offline(
-                    local.map { it.song },
+                    local,
                     signedIn = signedIn || ExtensionHost.serving(ExtensionFeature.LIBRARY).isNotEmpty(),
                 )
                 if (feed.songs.isEmpty()) UiState.Error(text(R.string.history_empty)) else UiState.Success(feed)

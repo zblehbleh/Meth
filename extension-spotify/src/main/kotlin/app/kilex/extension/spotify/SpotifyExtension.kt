@@ -11,7 +11,8 @@ import com.meth.music.extension.SearchKind
 import app.myspoti.api.best
 import app.myspoti.spotify.list
 import app.myspoti.spotify.str
-import app.myspoti.api.groupRecents
+import app.myspoti.api.MediaKind
+import app.myspoti.api.RecentEntry
 import com.meth.music.extension.ExtPage
 import com.meth.music.extension.ExtRow
 import com.meth.music.extension.ExtSong
@@ -413,24 +414,7 @@ class SpotifyExtension : ExtensionService {
                 pages++
             }
         }
-        val tracks = groupRecents(entries).flatMap { section ->
-            section.groups.filter { it.music && !it.saved }.flatMap { group ->
-                group.plays.filter { it.kind == app.myspoti.api.MediaKind.TRACK }.ifEmpty {
-                    if (group.context.kind == app.myspoti.api.MediaKind.TRACK) listOf(group.context) else emptyList()
-                }
-            }
-        }
-        val songs = tracks.mapNotNull { item ->
-            val id = item.uri.removePrefix(SpotifyRows.TRACK_PREFIX)
-            if (id == item.uri) return@mapNotNull null
-            ExtSong(
-                id = id,
-                title = item.title,
-                artist = item.subtitle.orEmpty(),
-                durationMs = item.durationMs.toInt(),
-                imageUrl = item.images.best(HISTORY_IMAGE_PX)?.url,
-            )
-        }.distinctBy { it.id }
+        val songs = historySongsFromEntries(entries, HISTORY_IMAGE_PX)
         if (songs.isNotEmpty()) return songs
         // Quackify's Recently played data: the context rail also names the last track each
         // context played, which keeps History useful when the grouped recents page is empty.
@@ -540,3 +524,23 @@ internal fun friendActivitiesFrom(root: kotlinx.serialization.json.JsonElement?)
             timestampMs = activity.timestampMs,
         )
     }.filter { it.userName.isNotBlank() && it.trackTitle.isNotBlank() }
+
+
+/** Keeps Spotify's own newest-first play order; grouping by playlist interleaves older plays wrongly. */
+internal fun historySongsFromEntries(entries: List<RecentEntry>, imagePx: Int = 300): List<ExtSong> =
+    entries.asSequence()
+        .filter { !it.saved && it.music && it.item.kind == MediaKind.TRACK }
+        .mapNotNull { entry ->
+            val item = entry.item
+            val id = item.uri.removePrefix(SpotifyRows.TRACK_PREFIX)
+            if (id == item.uri) return@mapNotNull null
+            ExtSong(
+                id = id,
+                title = item.title,
+                artist = item.subtitle.orEmpty(),
+                durationMs = item.durationMs.toInt(),
+                imageUrl = item.images.best(imagePx)?.url,
+            )
+        }
+        .distinctBy { it.id }
+        .toList()
