@@ -33,8 +33,9 @@ internal class ScrollPolicyController {
         val scrollTimeMs = timeMs + leadMs.coerceAtLeast(0L)
         // Between lines the view stays on the last target; only a jump into
         // a gap needs somewhere to land.
+        val previousTarget = lastTargetIndex?.takeIf { it in lines.indices }
         val target = selectTargetIndex(lines, scrollTimeMs)
-            ?: if (jumped) lastStartedIndex(lines, scrollTimeMs) else lastTargetIndex
+            ?: if (jumped || previousTarget == null) lastStartedIndex(lines, scrollTimeMs) else previousTarget
         val motion = when {
             target == null -> ScrollMotion.NONE
             jumped -> ScrollMotion.SNAP

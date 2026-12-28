@@ -12,6 +12,23 @@ import kotlin.random.Random
 class ScrollPolicyControllerTest {
 
     @Test
+    fun staleTargetFromLongerSongIsNeverReturnedForShorterSongInGap() {
+        val controller = ScrollPolicyController()
+        val longLines = (0 until 121).map { i ->
+            Line(emptyList(), i * 1_000L, i * 1_000L + 400L, role = LineRole.LEAD, groupId = i)
+        }
+        assertEquals(120, controller.decide(longLines, timeMs = 120_200L).targetIndex)
+
+        val shortLines = (0 until 45).map { i ->
+            Line(emptyList(), i * 1_000L, i * 1_000L + 500L, role = LineRole.LEAD, groupId = i)
+        }
+        val decision = controller.decide(shortLines, timeMs = 120_500L)
+        val target = decision.targetIndex
+        assertEquals(true, target == null || target in shortLines.indices)
+        if (target != null) shortLines[target]
+    }
+
+    @Test
     fun targetMatchesTheListBasedReference() {
         val random = Random(7)
         repeat(60) {

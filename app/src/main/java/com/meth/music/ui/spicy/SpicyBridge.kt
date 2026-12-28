@@ -275,6 +275,9 @@ fun SpicyLyricsCanvas(
     showBackground: Boolean = true,
 ) {
     val spicyLines = remember(lines, subLines) { lines.toSpicyLines(subLines) }
+    // LyricsView keys its animator, scroll and line states by documentId. A constant id kept the
+    // previous song's line indices when the next song had fewer lines.
+    val documentId = remember(lines, coverUrl) { "${coverUrl.orEmpty()}|${lines.hashCode()}" }
     // Translations ride on the converted lines (one per host line), so present them as the
     // renderer's under-line supplements.
     val translation = remember(spicyLines) {
@@ -307,7 +310,7 @@ fun SpicyLyricsCanvas(
         }
         LyricsView(
             lines = spicyLines,
-            documentId = "",
+            documentId = documentId,
             footer = LyricsFooter(),
             currentTimeMs = positionMs,
             onSeekWord = onSeek,
