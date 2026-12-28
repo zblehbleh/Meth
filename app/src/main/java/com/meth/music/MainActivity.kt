@@ -704,7 +704,10 @@ private fun MethApp(
     // Top Picks turns over each hour; coming back to the app after a
     // turn-over is an open too.
     LaunchedEffect(appForeground) {
-        if (appForeground) viewModel.refreshTopPicksIfStale()
+        if (appForeground) {
+            viewModel.refreshTopPicksIfStale()
+            viewModel.checkForUpdate()
+        }
     }
     // Where the two ends of opening and closing the player meet: the mini
     // player's cover reports itself here, the sheet its offset, and the player
@@ -995,11 +998,10 @@ private fun MethApp(
     val topPicks by viewModel.topPicks.collectAsStateWithLifecycle()
     val topPicksLoading by viewModel.topPicksLoading.collectAsStateWithLifecycle()
 
-    // The top bar's icon is the quiet, always-there nudge; this is the
-    // once-per-launch popup version of the same news. `updateDialogShown`
-    // rides out configuration changes on rememberSaveable so a rotation
-    // doesn't bring it back — only a fresh launch does.
-    var updateDialogShown by rememberSaveable { mutableStateOf(false) }
+    // The top bar's icon is the quiet, always-there nudge; the popup follows a newly seen
+    // release or APK asset once. A rotation or dismiss must not re-open it, while a later
+    // release/asset announced while METH is open gets its own popup.
+    var updateDialogKey by rememberSaveable { mutableStateOf<String?>(null) }
     var showUpdateDialog by remember { mutableStateOf(false) }
     val updateAvailable by viewModel.updateAvailable.collectAsStateWithLifecycle()
 
@@ -1009,10 +1011,11 @@ private fun MethApp(
      * them made the top bar look like it had caught something the app hadn't.
      */
     val updateNotice = updateAvailable
+    val updateKey = updateNotice?.let { "${it.version}|${it.apkSha256}|${it.apkSize}" }
 
-    LaunchedEffect(updateNotice) {
-        if (updateNotice != null && !updateDialogShown) {
-            updateDialogShown = true
+    LaunchedEffect(updateKey) {
+        if (updateNotice != null && updateKey != null && updateKey != updateDialogKey) {
+            updateDialogKey = updateKey
             showUpdateDialog = true
         }
     }

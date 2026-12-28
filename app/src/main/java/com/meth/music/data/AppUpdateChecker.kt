@@ -23,8 +23,8 @@ import java.security.MessageDigest
 /**
  * METH ships as a sideloaded APK off GitHub Releases rather than through
  * a store, so there's nothing to push an update notice on its own — this
- * polls the repo's "latest release" once per launch and compares its tag
- * against the running build.
+ * polls the METH repository's releases at launch and on resume and compares
+ * the newest tag and APK asset with the running build.
  *
  * The update itself is also handled here: the release's `.apk` asset is
  * downloaded into the app's cache and handed to the system package installer,
@@ -82,7 +82,13 @@ object AppUpdateChecker {
             val asset = selectUpdateApk(release, Build.SUPPORTED_ABIS.toList(), BuildConfig.UPDATE_APK_PREFIX)
             val notes = release["body"]?.jsonPrimitive?.contentOrNull
             val latest = tag.removePrefix("v")
-            if (isNewer(latest, BuildConfig.VERSION_NAME)) {
+            val buildVersion = BuildConfig.VERSION_NAME
+            // A release can replace its APK while keeping the same version name. Its GitHub asset
+            // digest changes; compare it with the last one seen so the popup returns for a
+            // same-version replacement without re-opening for an unchanged APK.
+            val replacement = asset != null && latest == buildVersion &&
+                isAssetReplacement(asset.sha256, asset.size, lastSeenAsset(replacementKey(asset.name)))
+            if (isNewer(latest, buildVersion) || replacement) {
                 _available.value = UpdateInfo(
                     version = latest,
                     releaseUrl = url,
@@ -91,8 +97,31 @@ object AppUpdateChecker {
                     apkSize = asset?.size,
                     notes = notes,
                 )
+                if (asset != null) markAssetSeen(asset.name, asset.sha256, asset.size)
             }
         }
+    }
+
+    /** METH: remembers which release asset the dialog last announced, to detect re-uploads. */
+    private val lastSeenAssets = java.util.concurrent.ConcurrentHashMap<String, String>()
+
+    private fun replacementKey(name: String): String =
+        "${BuildConfig.VERSION_NAME}|${BuildConfig.VERSION_CODE}|$name"
+
+    private fun lastSeenAsset(key: String): String? = lastSeenAssets[key]
+
+    internal fun isAssetReplacement(
+        sha256: String?,
+        size: Long?,
+        lastSeen: String?,
+    ): Boolean {
+        if (lastSeen == null) return false
+        val current = listOf(sha256.orEmpty(), size?.toString().orEmpty()).joinToString(":")
+        return current != lastSeen && (sha256 != null || size != null)
+    }
+
+    internal fun markAssetSeen(name: String, sha256: String?, size: Long?) {
+        lastSeenAssets[replacementKey(name)] = listOf(sha256.orEmpty(), size?.toString().orEmpty()).joinToString(":")
     }
 
     /**

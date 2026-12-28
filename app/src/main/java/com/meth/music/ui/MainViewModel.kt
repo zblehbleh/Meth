@@ -3191,6 +3191,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      */
     private var homeStale = false
 
+    /**
+     * METH: checks the release page on resume so a release or APK asset replaced
+     * while METH stayed open is still noticed and announced.
+     */
+    fun checkForUpdate() {
+        viewModelScope.launch { AppUpdateChecker.check() }
+    }
+
     /** Call when the home tab becomes visible. */
     fun onHomeShown() {
         if (!homeStale) return

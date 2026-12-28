@@ -12,20 +12,29 @@ import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.Request
 
 /**
- * METH: the public releases page (GitHub `Baraka-kileo/meth-releases`). Each release carries the
- * app (`METH-<version>.apk`) and the extensions (`spotify.kxt`). The app update dialog
+ * METH: the public releases page on GitHub (`zblehbleh/Meth`). Each release carries the app
+ * (`METH-<version>.apk`) and the extensions (`spotify.kxt`). The app update dialog
  * ([AppUpdateChecker]) and extension auto-update ([com.meth.music.extension.ExtensionUpdater]) both
  * read the newest release from here.
  *
- * Pre-releases count: every METH release so far is one, and GitHub's "latest" leaves them out.
+ * Pre-releases count because METH's current releases are marked pre-release. The list is read
+ * instead of GitHub's `/releases/latest` endpoint, which would skip every one of them. Release
+ * assets are stamped by `updated_at` so replacing an existing APK on the same release is visible
+ * to both the app dialog and extension auto-update.
  */
 object MethReleases {
-    const val REPO = "Baraka-kileo/meth-releases"
-    private const val RELEASES_URL = "https://api.github.com/repos/$REPO/releases?per_page=10"
+    const val REPO = "zblehbleh/Meth"
+    private const val RELEASES_URL = "https://api.github.com/repos/$REPO/releases?per_page=30"
 
     private val json = Json { ignoreUnknownKeys = true }
 
-    /** The newest published release, or null when offline or GitHub says no. */
+    /**
+     * The newest published release, or null when offline or GitHub says no.
+     *
+     * GitHub normally returns releases newest first, but a release being edited can move its
+     * order. Pick the non-draft release with the newest published time and newest asset upload
+     * time so a newly published release or replaced asset is both observed.
+     */
     suspend fun newest(): JsonObject? = withContext(Dispatchers.IO) {
         runCatching {
             val request = Request.Builder()
@@ -35,9 +44,18 @@ object MethReleases {
             val body = Http.client.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) null else response.body?.string()
             } ?: return@runCatching null
-            (json.parseToJsonElement(body) as? JsonArray)
+            val releases = (json.parseToJsonElement(body) as? JsonArray)
                 ?.mapNotNull { it as? JsonObject }
-                ?.firstOrNull { it["draft"]?.jsonPrimitive?.booleanOrNull != true }
+                ?.filter { it["draft"]?.jsonPrimitive?.booleanOrNull != true }
+                ?: return@runCatching null
+            releases.maxByOrNull { release ->
+                val published = release["published_at"]?.jsonPrimitive?.contentOrNull.orEmpty()
+                val updated = release["assets"]?.jsonArray.orEmpty()
+                    .mapNotNull { asset -> (asset as? JsonObject)?.get("updated_at")?.jsonPrimitive?.contentOrNull }
+                    .maxOrNull()
+                    .orEmpty()
+                "$published|$updated"
+            }
         }.getOrNull()
     }
 
