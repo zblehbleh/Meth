@@ -9247,6 +9247,7 @@ class PlaybackService : MediaLibraryService() {
                 AppSettings.discordActivityType,
                 AppSettings.discordPresence,
                 AppSettings.playbackSpeed,
+                AppSettings.listenActivity,
             ) { it.toList() }
                 .distinctUntilChanged()
                 // Dropped so the collector's first emission — which arrives at
@@ -9256,19 +9257,6 @@ class PlaybackService : MediaLibraryService() {
                 // Typing a line changes this on every letter; Discord only needs the last.
                 .debounce(DISCORD_EDIT_DEBOUNCE_MS)
                 .collect { refreshDiscordPresence() }
-        }
-        // METH: turning Listening activity off keeps Spotify listens sending but flips
-        // Discord's own Spotify connection status off, so only METH's card is shown.
-        scope.launch {
-            AppSettings.listenActivity
-                .drop(1)
-                .distinctUntilChanged()
-                .debounce(DISCORD_EDIT_DEBOUNCE_MS)
-                .collect { show ->
-                    val rpc = discordRpc ?: return@collect
-                    withContext(Dispatchers.IO) { applyDiscordSpotifyActivity(rpc, show) }
-                    refreshDiscordPresence()
-                }
         }
         // METH Edit AutoMix: "Hear it" jumps song 1 to just before the mix being edited.
         scope.launch {
@@ -9381,32 +9369,30 @@ class PlaybackService : MediaLibraryService() {
      * track change.
      */
     /**
-     * METH: keeps Discord's Spotify connection show_activity in step with Listening activity.
-     * Off hides Discord's Spotify card while Spotify listens still go through ListenMirror; the
-     * previous value is stored so turning it back on restores the user's own Discord setting.
+     * METH: keeps Discord's Settings → Connected Apps → Spotify "Display Spotify as your status"
+     * (`show_activity`) in step with Listening activity. Off does not stop Spotify listens; it
+     * only hides that profile card. On explicitly switches it back on in Discord.
      */
     private suspend fun applyDiscordSpotifyActivity(rpc: DiscordRPC, showSpotify: Boolean) =
         discordSpotifyActivityLock.withLock {
-            if (!showSpotify) {
-                if (discordSpotifyActivityApplied == false) return@withLock
-                val result = runCatching { rpc.setSpotifyActivityShown(false) }.getOrNull() ?: return@withLock
-                if (result.isFailure) return@withLock
-                val previous = result.getOrNull()
-                if (previous == null) {
-                    discordSpotifyActivityApplied = false
-                    return@withLock
-                }
-                if (previous) AppSettings.setDiscordSpotifyActivityBeforeMeth(true)
-                discordSpotifyActivityApplied = false
-            } else {
-                if (discordSpotifyActivityApplied == true) return@withLock
-                val before = AppSettings.discordSpotifyActivityBeforeMeth()
-                if (before != null) {
-                    if (runCatching { rpc.setSpotifyActivityShown(before) }.getOrNull()?.isSuccess != true) return@withLock
-                    AppSettings.setDiscordSpotifyActivityBeforeMeth(null)
-                }
-                discordSpotifyActivityApplied = true
+            // A new connection/account starts with no known Discord-side state.
+            if (discordSpotifyActivityApplied == showSpotify) return@withLock
+            val result = runCatching { rpc.setSpotifyActivityShown(showSpotify) }.getOrNull() ?: return@withLock
+            if (result.isFailure) return@withLock
+            val previous = result.getOrNull()
+            // The API returns null when the account has no Spotify connection.
+            // Keep trying then rather than claiming the switch was applied.
+            if (previous == null) return@withLock
+            // On always explicitly switches Discord's setting on. Off remembers
+            // the value only when METH actually changed an enabled setting, so
+            // disconnecting can put the profile back. Turning it back on in
+            // METH clears that saved value.
+            if (!showSpotify && previous) {
+                AppSettings.setDiscordSpotifyActivityBeforeMeth(true)
+            } else if (showSpotify) {
+                AppSettings.setDiscordSpotifyActivityBeforeMeth(null)
             }
+            discordSpotifyActivityApplied = showSpotify
         }
 
     private suspend fun restoreDiscordSpotifyActivity(rpc: DiscordRPC) = discordSpotifyActivityLock.withLock {

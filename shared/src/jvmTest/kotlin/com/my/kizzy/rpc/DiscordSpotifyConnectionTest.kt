@@ -34,3 +34,15 @@ class DiscordSpotifyConnectionTest {
         assertTrue(parsed.showsActivity == null)
     }
 }
+
+class DiscordSpotifyActivityTest {
+
+    @Test
+    fun patchResponseAcceptsConnectionObjectOrArray() {
+        val one = """{"id":"spotify-123","type":"spotify","show_activity":false}"""
+        assertEquals(false, DiscordSpotifyActivity.parseUpdated(one)?.showsActivity)
+        assertEquals(false, DiscordSpotifyActivity.parseUpdated("[$one]")?.showsActivity)
+        assertNull(DiscordSpotifyActivity.parseUpdated(""))
+        assertNull(DiscordSpotifyActivity.parseUpdated("""{"type":"github","id":"x"}"""))
+    }
+}

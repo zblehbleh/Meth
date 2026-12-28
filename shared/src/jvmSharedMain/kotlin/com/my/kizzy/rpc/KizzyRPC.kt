@@ -48,6 +48,92 @@ internal fun parseSpotifyConnection(text: String): DiscordSpotifyConnection? {
 }
 
 /**
+ * METH: Discord's Settings → Connected Apps → Spotify switch ("Display Spotify as your status").
+ *
+ * This is the same web-client call Discord makes: `GET /users/@me/connections` finds the
+ * linked Spotify connection and its current flag, and `PATCH
+ * /users/@me/connections/spotify/{id}` changes `show_activity`. The write is read back before it
+ * is accepted so a rejected update cannot make METH believe the profile changed. Spotify listens
+ * and Spotify history are a separate feature and are unaffected.
+ */
+internal class DiscordSpotifyActivity(
+    private val token: String,
+    private val userAgent: String = "Discord-Android/314013;RNA",
+    private val superProperties: String? = null,
+) {
+    private val client = HttpClient(OkHttp) {
+        engine { preconfigured = Http.transportClient }
+    }
+
+    fun close() = client.close()
+
+    private fun io.ktor.client.request.HttpRequestBuilder.apiHeaders() {
+        header("Authorization", token)
+        header("User-Agent", userAgent)
+        if (!superProperties.isNullOrBlank()) header("X-Super-Properties", superProperties)
+    }
+
+    suspend fun read(): DiscordSpotifyConnection? {
+        val response = client.get(CONNECTIONS) { apiHeaders() }
+        if (response.status.value !in 200..299) return null
+        return parseSpotifyConnection(response.bodyAsText())
+    }
+
+    /** Returns the previous show_activity value, or null when there is no Spotify connection. */
+    suspend fun set(show: Boolean): Result<Boolean?> = runCatching {
+        val before = read() ?: return@runCatching null
+        if (before.showsActivity == show) return@runCatching before.showsActivity
+        val response = client.patch(connection(before.id)) {
+            apiHeaders()
+            header("Content-Type", "application/json")
+            setBody("""{"show_activity":$show}""")
+        }
+        if (response.status.value !in 200..299) {
+            error("Discord connection update failed: HTTP ${response.status.value}")
+        }
+        val body = response.bodyAsText()
+        val updated = parseUpdated(body)
+        if (updated?.id == before.id && updated.showsActivity == show) return@runCatching before.showsActivity
+        val now = runCatching { read() }.getOrNull()
+        if (now == null) {
+            // A 2xx answer that does not carry the new flag is ambiguous; do
+            // not claim the profile changed until Discord confirms it.
+            error("Discord did not confirm Spotify activity ${if (show) "on" else "off"}")
+        }
+        if (now.id != before.id || now.showsActivity != show) {
+            error("Discord did not switch Spotify activity ${if (show) "on" else "off"}")
+        }
+        before.showsActivity
+    }
+
+    companion object {
+        private const val CONNECTIONS = "https://discord.com/api/v9/users/@me/connections"
+
+        private fun connection(id: String) =
+            "$CONNECTIONS/spotify/${java.net.URLEncoder.encode(id, "UTF-8").replace("+", "%20")}"
+
+        /** PATCH answers with one connection object; older API versions wrap it in an array. */
+        internal fun parseUpdated(text: String): DiscordSpotifyConnection? {
+            val trimmed = text.trim()
+            if (trimmed.isEmpty()) return null
+            val item = runCatching { Json { ignoreUnknownKeys = true }.parseToJsonElement(trimmed) }.getOrNull()
+                ?: return null
+            val array = when (item) {
+                is kotlinx.serialization.json.JsonArray -> item
+                is kotlinx.serialization.json.JsonObject -> kotlinx.serialization.json.JsonArray(listOf(item))
+                else -> return null
+            }
+            val spotify = array.firstOrNull {
+                val o = it as? kotlinx.serialization.json.JsonObject ?: return@firstOrNull false
+                o["type"]?.jsonPrimitive?.contentOrNull == "spotify"
+            }?.jsonObject ?: return null
+            val id = spotify["id"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() } ?: return null
+            return DiscordSpotifyConnection(id, spotify["show_activity"]?.jsonPrimitive?.booleanOrNull)
+        }
+    }
+}
+
+/**
  * Modified by Zion Huang
  */
 open class KizzyRPC(
@@ -200,25 +286,13 @@ open class KizzyRPC(
      * or null when the account has no Spotify connection. Changing this only changes
      * Discord's copy of the status; Spotify history is unaffected.
      */
-    suspend fun setSpotifyConnectionActivity(show: Boolean): Result<Boolean?> = runCatching {
-        val connections = discordApiClient.get("https://discord.com/api/v10/users/@me/connections") {
-            header("Authorization", token)
-            header("User-Agent", userAgent)
-            if (superPropertiesBase64 != null) header("X-Super-Properties", superPropertiesBase64)
-        }.bodyAsText()
-        val connection = parseSpotifyConnection(connections) ?: return@runCatching null
-        if (connection.showsActivity == show) return@runCatching connection.showsActivity
-        val response = discordApiClient.patch(
-            "https://discord.com/api/v10/users/@me/connections/spotify/${connection.id}",
-        ) {
-            header("Authorization", token)
-            header("User-Agent", userAgent)
-            if (superPropertiesBase64 != null) header("X-Super-Properties", superPropertiesBase64)
-            header("Content-Type", "application/json")
-            setBody("{\"show_activity\":$show}")
+    suspend fun setSpotifyConnectionActivity(show: Boolean): Result<Boolean?> {
+        val api = DiscordSpotifyActivity(token, userAgent, superPropertiesBase64)
+        return try {
+            api.set(show)
+        } finally {
+            api.close()
         }
-        if (response.status.value !in 200..299) error("Discord connection update failed: HTTP ${response.status.value}")
-        connection.showsActivity
     }
 
     companion object {
@@ -232,20 +306,11 @@ open class KizzyRPC(
             userAgent: String = "Discord-Android/314013;RNA",
             superPropertiesBase64: String? = null,
         ): Result<Boolean> = runCatching {
-            val client = HttpClient(OkHttp) { engine { preconfigured = Http.transportClient } }
+            val api = DiscordSpotifyActivity(token, userAgent, superPropertiesBase64)
             try {
-                val response = client.get("https://discord.com/api/v10/users/@me/connections") {
-                    header("Authorization", token)
-                    header("User-Agent", userAgent)
-                    if (superPropertiesBase64 != null) header("X-Super-Properties", superPropertiesBase64)
-                }.bodyAsText()
-                Json { ignoreUnknownKeys = true }.parseToJsonElement(response).jsonArray.any { item ->
-                    val o = item.jsonObject
-                    o["type"]?.jsonPrimitive?.contentOrNull == "spotify" &&
-                        o["show_activity"]?.jsonPrimitive?.contentOrNull == "true"
-                }
+                api.read()?.showsActivity == true
             } finally {
-                client.close()
+                api.close()
             }
         }
 

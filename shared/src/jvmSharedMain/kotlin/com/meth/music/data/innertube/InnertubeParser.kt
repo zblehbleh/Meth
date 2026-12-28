@@ -701,10 +701,10 @@ object InnertubeParser {
             .mapNotNull { parseResponsiveListItem(it, pageCredit) }
             .filterNot { it.videoId in knownSongs }
             .distinctBy { it.videoId }
-        // The "Suggestions" shelf's own continuation reloads it with a fresh
-        // batch rather than paging it (see its "Refresh" button, wired to a
-        // `reloadContinuationData` token). Only the playlist shelf's own
-        // continuation means more real tracks.
+        // Only the playlist shelf's own continuation belongs to this page.
+        // When the shelf is exhausted, an appended "Suggestions" shelf can
+        // still carry a reload token; following that as playlist continuation
+        // makes YouTube answer 400 for the next browse request.
         val token = playlistScope?.let { continuationToken(it) }
         return PlaylistShelfPage(songs, suggested, token)
     }
@@ -773,14 +773,22 @@ object InnertubeParser {
      * found anywhere deeper may page a different shelf than the one asked for.
      */
     fun continuationToken(root: JsonElement): String? {
-        val endpoint = collectRenderers(root, "continuationItemRenderer").firstOrNull()
-            .o("continuationEndpoint")
-        (endpoint.o("continuationCommand")
-            ?: endpoint.o("commandExecutorCommand").a("commands")
-                ?.firstNotNullOfOrNull { it.o("continuationCommand") })
-            .s("token")
-            ?.let { return it }
-        return collectRenderers(root, "nextContinuationData").firstOrNull().s("continuation")
+        // A shelf can contain a suggestion/reload continuation before its own
+        // page token. Walk every renderer and take the first real continuation
+        // command; a reload-only renderer is not the next page of this list.
+        val renderers = collectRenderers(root, "continuationItemRenderer")
+        for (renderer in renderers) {
+            val endpoint = renderer.o("continuationEndpoint")
+            endpoint.o("continuationCommand").s("token")?.let { return it }
+            endpoint.o("commandExecutorCommand").a("commands")
+                ?.firstNotNullOfOrNull { it.o("continuationCommand").s("token") }
+                ?.let { return it }
+        }
+        // Older playlist pages use `nextContinuationData`; skip entries with a
+        // reload command but no continuation value.
+        return collectRenderers(root, "nextContinuationData")
+            .mapNotNull { it.s("continuation") }
+            .firstOrNull()
     }
 
     // ---- Renderers ----------------------------------------------------------
