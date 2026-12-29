@@ -187,6 +187,7 @@ private fun ExtensionAutoUpdateRow(onMessage: (String) -> Unit) {
 private fun SendListensRows(extension: InstalledExtension) {
     val on by com.meth.music.data.settings.AppSettings.sendListens.collectAsStateWithLifecycle()
     val activity by com.meth.music.data.settings.AppSettings.listenActivity.collectAsStateWithLifecycle()
+    val discordConnected by com.meth.music.data.settings.AppSettings.discordToken.collectAsStateWithLifecycle()
     val wifiOnly by com.meth.music.data.settings.AppSettings.sendListensWifiOnly.collectAsStateWithLifecycle()
     var status by remember { mutableStateOf<String?>(null) }
     val foreground = rememberIsForeground()
@@ -225,7 +226,10 @@ private fun SendListensRows(extension: InstalledExtension) {
         SettingsRow(
             icon = SfIcons.Sparkles,
             title = stringResource(R.string.meth_listen_activity),
-            subtitle = stringResource(R.string.meth_listen_activity_subtitle),
+            subtitle = stringResource(
+                if (discordConnected.isBlank()) R.string.meth_listen_activity_needs_discord
+                else R.string.meth_listen_activity_subtitle,
+            ),
             onClick = { com.meth.music.data.settings.AppSettings.setListenActivity(!activity) },
             trailing = {
                 com.meth.music.ui.components.IosSwitch(
