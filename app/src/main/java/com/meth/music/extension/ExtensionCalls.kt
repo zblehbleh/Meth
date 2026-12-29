@@ -227,11 +227,10 @@ object ExtensionCalls {
 
     /**
      * METH: a licence ask is not an edit. When the endpoint is refusing, the extension waits out its
-     * own gate (up to 15 s) before the one POST it makes, so 20 s cut off asks that were about to
-     * succeed — the field log's `took over 20 s; went on without it` and the cancelled ask that
-     * followed. Matches the gate's cap with room for the request itself.
+     * own gate before the one POST it makes, so a shorter edit timeout cut off asks that were about
+     * to succeed. The gate wait can now be 30 s, leaving room for the request itself.
      */
-    private const val LICENCE_TIMEOUT_MS = 30_000L
+    private const val LICENCE_TIMEOUT_MS = 45_000L
 
     private suspend fun <T> ask(
         extensions: List<InstalledExtension>,

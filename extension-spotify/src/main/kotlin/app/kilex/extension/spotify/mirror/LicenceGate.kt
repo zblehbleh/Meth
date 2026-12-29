@@ -3,6 +3,7 @@
 package app.kilex.extension.spotify.mirror
 
 import kotlin.random.Random
+import kotlinx.coroutines.sync.withLock
 
 /**
  * How long the licence endpoint stays closed after it answers 429.
@@ -20,17 +21,28 @@ import kotlin.random.Random
  * the strikes, which bought every tap its own full ladder.
  */
 internal class LicenceGate(private val nowMs: () -> Long) {
+    /**
+     * One licence ask at a time. Two players (or a player retry and a prefetch) asking through the
+     * same gate must not wake together when it opens and send a burst of POSTs back into the 429.
+     */
+    private val requestLock = kotlinx.coroutines.sync.Mutex()
+
     private var openAtMs = 0L
     private var strikes = 0
     private var lastRefusalMs = 0L
+
+    /** Runs [block] with the gate's ask lock held. */
+    suspend fun <T> request(block: suspend () -> T): T = requestLock.withLock { block() }
 
     /** True while a refusal still counts, so a new tap cannot reset the ladder. */
     private fun cooling() = nowMs() - lastRefusalMs < STRIKE_DECAY_MS
 
     /** How long the endpoint stays closed; 0 when it may be asked. */
+    @Synchronized
     fun remainingMs(): Long = (openAtMs - nowMs()).coerceAtLeast(0L)
 
     /** A 429 (or a refused licence): closes the gate for [retryAfterMs], or the ladder's window. */
+    @Synchronized
     fun refused(retryAfterMs: Long = 0L) {
         val now = nowMs()
         strikes++
@@ -44,6 +56,7 @@ internal class LicenceGate(private val nowMs: () -> Long) {
     }
 
     /** A licence came back: the ladder starts over on the next failure. */
+    @Synchronized
     fun allowed() {
         openAtMs = 0L
         if (!cooling()) strikes = 0

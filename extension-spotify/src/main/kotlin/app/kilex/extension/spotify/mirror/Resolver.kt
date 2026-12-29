@@ -180,7 +180,7 @@ internal class Licences(
         return url
     }
 
-    suspend fun licence(challenge: ByteArray): ByteArray {
+    suspend fun licence(challenge: ByteArray): ByteArray = gate.request {
         // The gate first: a refusal lasts longer than one request's retries, and every ask inside
         // that window is another POST that pushes it further out.
         if (!gate.await(GATE_WAIT_MS)) throw EngineException.RateLimited(spclient, gate.remainingMs())
@@ -198,7 +198,7 @@ internal class Licences(
         }
         lastLicenceLatencyMs = env.nowMs() - t0
         gate.allowed()
-        return r.body
+        r.body
     }
 
     /** When the endpoint last refused this process a licence; the app reports the wait, not a dead track. */
@@ -211,7 +211,7 @@ internal class Licences(
     }
 
     private companion object {
-        /** Longer than the app's per-call limit (20 s) is pointless; shorter than one ladder step is too short. */
-        const val GATE_WAIT_MS = 15_000L
+        /** Long enough to wait out a 12 s ladder step with jitter, short enough not to hold the player. */
+        const val GATE_WAIT_MS = 30_000L
     }
 }

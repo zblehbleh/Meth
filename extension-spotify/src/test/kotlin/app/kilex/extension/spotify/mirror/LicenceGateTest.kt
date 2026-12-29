@@ -1,6 +1,7 @@
 package app.kilex.extension.spotify.mirror
 
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -19,6 +20,34 @@ class LicenceGateTest {
     private fun licences(http: FakeHttp, env: Environment, gate: LicenceGate): Licences =
         Licences(SpClient(http, FakeTokens(), EngineConfig(), onEvent = {}), env, EngineConfig().sdkVersion, gate)
             .apply { spclient = this@LicenceGateTest.spclient }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun licence_requests_are_serialised_through_the_gate() = runTest {
+        val gate = LicenceGate { testScheduler.currentTime }
+        var active = 0
+        var peak = 0
+        val first = launch {
+            gate.request {
+                active++
+                peak = maxOf(peak, active)
+                kotlinx.coroutines.delay(100)
+                active--
+            }
+        }
+        val second = launch {
+            gate.request {
+                active++
+                peak = maxOf(peak, active)
+                kotlinx.coroutines.delay(100)
+                active--
+            }
+        }
+        first.join()
+        second.join()
+        assertEquals(1, peak, "two licence asks ran at once")
+        assertEquals(200L, testScheduler.currentTime)
+    }
 
     @Test
     fun a_refusal_holds_the_next_ask_and_the_ladder_escalates() {

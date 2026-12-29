@@ -11614,8 +11614,11 @@ class PlaybackService : MediaLibraryService() {
 
         const val MAX_RECOVERIES = 2
 
-        /** Licence asks may wait out a 429 gate several times before a track is given up on. */
-        const val MAX_LICENCE_RECOVERIES = 4
+        /**
+         * Licence asks may wait out a 429 gate several times before a track is given up on.
+         * Ten recoveries ride out a burst of a minute or more without skipping every song.
+         */
+        const val MAX_LICENCE_RECOVERIES = 10
 
         /**
          * How many tracks in a row may be skipped for a plain playback error
