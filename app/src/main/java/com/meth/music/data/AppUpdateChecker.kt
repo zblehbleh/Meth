@@ -2,6 +2,7 @@ package com.meth.music.data
 
 import android.content.Context
 import android.content.Intent
+import android.content.SharedPreferences
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
@@ -52,6 +53,22 @@ object AppUpdateChecker {
     )
 
     private const val CACHE_SUBDIR = "updates"
+    private const val UPDATE_PREFS = "meth_update_check"
+    private const val KEY_INSTALLED_STAMP = "installed_stamp"
+    private const val KEY_SEEN_ASSET_KEY = "seen_asset_key"
+    private const val KEY_SEEN_ASSET_VALUE = "seen_asset_value"
+
+    private var prefs: SharedPreferences? = null
+    private var installedStamp: String? = null
+
+    /** Call once from Application.onCreate so same-version asset replacements persist across launches. */
+    fun init(context: Context) {
+        val app = context.applicationContext
+        prefs = app.getSharedPreferences(UPDATE_PREFS, Context.MODE_PRIVATE)
+        installedStamp = runCatching {
+            app.packageManager.getPackageInfo(app.packageName, 0).lastUpdateTime.toString()
+        }.getOrNull()
+    }
 
     private val json = Json { ignoreUnknownKeys = true }
 
@@ -84,10 +101,9 @@ object AppUpdateChecker {
             val latest = tag.removePrefix("v")
             val buildVersion = BuildConfig.VERSION_NAME
             // A release can replace its APK while keeping the same version name. Its GitHub asset
-            // digest changes; compare it with the last one seen so the popup returns for a
-            // same-version replacement without re-opening for an unchanged APK.
-            val replacement = asset != null && latest == buildVersion &&
-                isAssetReplacement(asset.sha256, asset.size, lastSeenAsset(replacementKey(asset.name)))
+            // digest changes; compare it with the baseline persisted across launches so the popup
+            // returns for a same-version replacement without re-opening for an unchanged APK.
+            val replacement = asset != null && latest == buildVersion && isSameVersionReplacement(asset)
             if (isNewer(latest, buildVersion) || replacement) {
                 _available.value = UpdateInfo(
                     version = latest,
@@ -97,18 +113,47 @@ object AppUpdateChecker {
                     apkSize = asset?.size,
                     notes = notes,
                 )
-                if (asset != null) markAssetSeen(asset.name, asset.sha256, asset.size)
             }
         }
     }
 
-    /** METH: remembers which release asset the dialog last announced, to detect re-uploads. */
-    private val lastSeenAssets = java.util.concurrent.ConcurrentHashMap<String, String>()
-
     private fun replacementKey(name: String): String =
         "${BuildConfig.VERSION_NAME}|${BuildConfig.VERSION_CODE}|$name"
 
-    private fun lastSeenAsset(key: String): String? = lastSeenAssets[key]
+    private fun assetStamp(sha256: String?, size: Long?): String =
+        listOf(sha256.orEmpty(), size?.toString().orEmpty()).joinToString(":")
+
+    /**
+     * METH: true when this installed build already recorded a different asset digest for the
+     * same version. The first check after an install/update records a baseline instead; a manual
+     * install of a replacement resets that baseline via the package update timestamp.
+     */
+    private fun isSameVersionReplacement(asset: UpdateAsset): Boolean {
+        val p = prefs ?: return false
+        val key = replacementKey(asset.name)
+        synchronized(this) {
+            val stamp = installedStamp
+            val storedStamp = p.getString(KEY_INSTALLED_STAMP, null)
+            if (stamp != null && storedStamp != stamp) {
+                p.edit()
+                    .putString(KEY_INSTALLED_STAMP, stamp)
+                    .putString(KEY_SEEN_ASSET_KEY, key)
+                    .putString(KEY_SEEN_ASSET_VALUE, assetStamp(asset.sha256, asset.size))
+                    .apply()
+                return false
+            }
+            val seenKey = p.getString(KEY_SEEN_ASSET_KEY, null)
+            val seenValue = p.getString(KEY_SEEN_ASSET_VALUE, null)
+            if (seenKey != key || seenValue == null) {
+                p.edit()
+                    .putString(KEY_SEEN_ASSET_KEY, key)
+                    .putString(KEY_SEEN_ASSET_VALUE, assetStamp(asset.sha256, asset.size))
+                    .apply()
+                return false
+            }
+            return isAssetReplacement(asset.sha256, asset.size, seenValue)
+        }
+    }
 
     internal fun isAssetReplacement(
         sha256: String?,
@@ -116,12 +161,8 @@ object AppUpdateChecker {
         lastSeen: String?,
     ): Boolean {
         if (lastSeen == null) return false
-        val current = listOf(sha256.orEmpty(), size?.toString().orEmpty()).joinToString(":")
+        val current = assetStamp(sha256, size)
         return current != lastSeen && (sha256 != null || size != null)
-    }
-
-    internal fun markAssetSeen(name: String, sha256: String?, size: Long?) {
-        lastSeenAssets[replacementKey(name)] = listOf(sha256.orEmpty(), size?.toString().orEmpty()).joinToString(":")
     }
 
     /**

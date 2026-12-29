@@ -170,6 +170,7 @@ class MethApplication : Application(), SingletonImageLoader.Factory, Configurati
             CoroutineScope(Dispatchers.IO).launch { Innertube.ensureSessionScope() }
         }
         AppSettings.init(this, authStore)
+        com.meth.music.data.AppUpdateChecker.init(this)
         // Kilex: the hub reads the Sources settings, so it starts right after them.
         com.meth.music.extension.ExtensionHost.init(this)
         com.meth.music.extension.ExtensionLikes.init(this)
