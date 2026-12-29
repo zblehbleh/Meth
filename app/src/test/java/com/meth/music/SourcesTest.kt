@@ -1093,10 +1093,27 @@ class SourcesTest {
         assertEquals(true, stream.format.isLossless)
     }
 
-    /** METH: Spotify on top, a faster source below — the better format still wins the race. */
+    /** METH: priority is king — a lower source's better quality never overtakes the source on top. */
     @Test
-    fun `Spotify ranked first loses to a faster better-quality source below it`() = runBlocking {
+    fun `Spotify ranked first beats a faster better-quality source below it`() = runBlocking {
         val spotify = FakeSource("Spotify", answerAfterMs = 800, format = StreamFormat("aac", kbps = 128))
+        val fast = FakeSource("Tidal", answerAfterMs = 5, format = StreamFormat("flac"))
+
+        val (source, stream) = SourceResolver.bestAcross(
+            listOf(spotify, fast),
+            raceTarget(),
+            StreamRequest.Lossless,
+            rankGraceMs = 2_500,
+        )!!
+
+        assertEquals("Spotify", source.displayName)
+        assertEquals("aac", stream.format.codec)
+    }
+
+    /** METH: a lower source plays only when the top source has answered with nothing. */
+    @Test
+    fun `a lower source wins only after the top source answers empty`() = runBlocking {
+        val spotify = FakeSource("Spotify", answerAfterMs = 200, format = null)
         val fast = FakeSource("Tidal", answerAfterMs = 5, format = StreamFormat("flac"))
 
         val (source, stream) = SourceResolver.bestAcross(
@@ -1108,23 +1125,6 @@ class SourcesTest {
 
         assertEquals("Tidal", source.displayName)
         assertEquals("flac", stream.format.codec)
-    }
-
-    /** METH: Spotify on top still wins a quality tie against a faster source below it. */
-    @Test
-    fun `Spotify ranked first beats a faster same-quality source below it`() = runBlocking {
-        val spotify = FakeSource("Spotify", answerAfterMs = 800, format = StreamFormat("aac", kbps = 128))
-        val fast = FakeSource("Tidal", answerAfterMs = 5, format = StreamFormat("aac", kbps = 128))
-
-        val (source, stream) = SourceResolver.bestAcross(
-            listOf(spotify, fast),
-            raceTarget(),
-            StreamRequest.Lossless,
-            rankGraceMs = 2_500,
-        )!!
-
-        assertEquals("Spotify", source.displayName)
-        assertEquals("aac", stream.format.codec)
     }
 
     /** METH: a faster source above Spotify wins as soon as it answers, without waiting for Spotify. */

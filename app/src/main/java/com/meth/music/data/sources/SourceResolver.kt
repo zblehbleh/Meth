@@ -956,13 +956,25 @@ object SourceResolver {
                 // both answered quickly.
                 val ready = listOf(first) + running.filter { it.second !== first && it.second.isCompleted }.map { it.second }
                 running -= running.filter { it.second in ready }.toSet()
+                // METH: the listener's order is the winner on the live path. A lower
+                // source starts playing only when the sources above it have answered
+                // empty, failed, or missed the grace window; a lower source's higher
+                // bitrate never overrides an answered higher source. Patient passes
+                // (waitForAll) and download lookups keep comparing quality.
+                val prioritizeRank = rankGraceMs > 0
                 for (done in ready) {
                     val (source, stream) = done.await()
                     if (stream == null) continue
                     if (!accept(source, stream)) continue
                     val held = best
-                    val wins = held == null || isBetter(stream.format, held.second.format) ||
-                        (!isBetter(held.second.format, stream.format) && rank.getValue(source) < rank.getValue(held.first))
+                    val wins = held == null ||
+                        if (prioritizeRank && !waitForAll) {
+                            rank.getValue(source) < rank.getValue(held.first) ||
+                                (rank.getValue(source) == rank.getValue(held.first) && isBetter(stream.format, held.second.format))
+                        } else {
+                            isBetter(stream.format, held.second.format) ||
+                                (!isBetter(held.second.format, stream.format) && rank.getValue(source) < rank.getValue(held.first))
+                        }
                     if (wins) best = source to stream
                 }
                 // A higher-ranked source still searching is not a loss yet: it is only
