@@ -214,7 +214,7 @@ object SourceRegistry {
     }
 
     /**
-     * The enabled sources, module first and YouTube last, however they're stored.
+     * METH: the enabled sources, in the user's priority order.
      *
      * The user's standing choice and nothing else. Both playback and downloads
      * start here, so disabling an addon excludes it from both. A
@@ -230,6 +230,19 @@ object SourceRegistry {
             // METH: the stored order is the priority, all of it (D44).
             .let(::inPriority)
             .mapNotNull { instances[it.id] }
+    }
+
+    /**
+     * METH: [list] dragged into priority order. Spotify's own row moves among the others
+     * (above YouTube Music it is tried for songs both services have), and sources the caller
+     * did not mention stay in place after the moved ones.
+     */
+    internal fun priorityOrder(list: List<SourceConfig>, orderedIds: List<String>): List<SourceConfig> {
+        if (list.size < 2) return list
+        val byId = list.associateBy { it.id }
+        val moved = orderedIds.distinct().mapNotNull(byId::get)
+        val missed = list.filterNot { candidate -> moved.any { it.id == candidate.id } }
+        return moved + missed
     }
 
     /**
@@ -482,19 +495,14 @@ object SourceRegistry {
      * the rest.
      */
     fun reorder(orderedIds: List<String>) {
-        val movable = configs.value
-        if (movable.size < 2) return
-        val byId = movable.associateBy { it.id }
-        val moved = orderedIds.distinct().mapNotNull(byId::get)
-        val missed = movable.filterNot { config -> moved.any { it.id == config.id } }
-        val reordered = moved + missed
-        if (reordered.map { it.id } == movable.map { it.id }) return
-        publish(inPriority(reordered))
+        val reordered = priorityOrder(configs.value, orderedIds)
+        if (reordered.map { it.id } == configs.value.map { it.id }) return
+        publish(reordered)
     }
 
     /** METH: [configId] first, so it is tried first for every song (a pick in Play from). */
     fun moveToTop(configId: String) {
-        reorder(listOf(configId) + ordered().map { it.id })
+        reorder(listOf(configId) + configs.value.map { it.id })
     }
 
     private fun publish(next: List<SourceConfig>, persist: Boolean = true) {
