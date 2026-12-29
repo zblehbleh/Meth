@@ -303,7 +303,12 @@ object SourceResolver {
         // rank — so every instance here is the picking one.
         val candidates = rankedAbove(youtube.configId, active)
             .map { if (it is ExtensionSource) it.picked() else it }
-        val (source, stream) = bestAcross(candidates, target, request, rankGraceMs = RANK_GRACE_MS)
+        val (source, stream) = bestAcross(
+            candidates,
+            target,
+            request,
+            rankGraceMs = AppSettings.sourcePriorityGraceMs.value.toLong(),
+        )
             ?: return null
         // Says what was found, not what the caller will do with it. This
         // line used to read "substituted" unconditionally, including for
@@ -450,7 +455,7 @@ object SourceResolver {
                 driftSec = upgradeSlackSec(),
                 lengthLater = length?.let { pending -> { pending.await() } },
                 checkFileLength = true,
-                rankGraceMs = RANK_GRACE_MS,
+                rankGraceMs = AppSettings.sourcePriorityGraceMs.value.toLong(),
             )
         } finally {
             length?.cancel()
@@ -1441,7 +1446,8 @@ object SourceResolver {
      * substitute lookup gives up at 20s, and a track that cannot wait starts on
      * YouTube meanwhile and swaps when the lookup lands.
      */
-    internal const val RANK_GRACE_MS = 15_000L
+    internal val RANK_GRACE_MS: Long
+        get() = AppSettings.sourcePriorityGraceMs.value.toLong()
 
     /**
      * The top of YouTube's own AAC ladder, and so the bar a lossy source has to

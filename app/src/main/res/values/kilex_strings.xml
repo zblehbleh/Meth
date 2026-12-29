@@ -263,6 +263,10 @@
     <string name="meth_mono_test_pick">Not the right one? Pick another</string>
     <string name="meth_direct_on">On: each song starts in its best quality (found ahead)</string>
     <string name="meth_direct_off">Off: starts at once, gets better during the song</string>
+    <string name="meth_source_priority_grace">Priority search grace</string>
+    <string name="meth_source_priority_grace_on">Wait up to %1$d s for a higher-priority source before using a faster lower one.</string>
+    <string name="meth_source_priority_grace_off">Off: the first lower source that answers can start immediately.</string>
+    <string name="meth_source_priority_grace_value">%1$d s</string>
     <string name="meth_sound_reset">Reset</string>
     <string name="meth_dont_play_name">Don\'t play %1$s</string>
     <string name="meth_play_name_again">Play %1$s again</string>

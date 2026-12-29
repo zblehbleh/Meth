@@ -669,6 +669,13 @@ object AppSettings {
     val directSourceStream = MutableStateFlow(true)
 
     /**
+     * METH: how long playback waits for a higher-priority source to answer after a lower
+     * one has already found the song. Priority is king while this window is open; when it
+     * expires the faster lower source starts the song. Defaults to [DEFAULT_SOURCE_PRIORITY_GRACE_MS].
+     */
+    val sourcePriorityGraceMs = MutableStateFlow(DEFAULT_SOURCE_PRIORITY_GRACE_MS)
+
+    /**
      * The listener's word that their YouTube account has Premium, and that
      * YouTube playback should take the signed-in route that reaches Premium's
      * ~256kbps Opus (itag 774) instead of the anonymous 251 — the route
@@ -1461,6 +1468,10 @@ object AppSettings {
         loudnessOffOnSpeaker.value = prefs.getBoolean(KEY_LOUDNESS_OFF_ON_SPEAKER, true)
         dolbyAtmos.value = prefs.getBoolean(KEY_DOLBY_ATMOS, false)
         directSourceStream.value = prefs.getBoolean(KEY_DIRECT_SOURCE_STREAM, true)
+        sourcePriorityGraceMs.value = prefs.getInt(
+            KEY_SOURCE_PRIORITY_GRACE_MS,
+            DEFAULT_SOURCE_PRIORITY_GRACE_MS,
+        ).coerceIn(MIN_SOURCE_PRIORITY_GRACE_MS, MAX_SOURCE_PRIORITY_GRACE_MS)
         youtubePremiumAudio.value = prefs.getBoolean(KEY_YOUTUBE_PREMIUM_AUDIO, false)
         spatialAudio.value = prefs.getBoolean(KEY_SPATIAL_AUDIO, false)
         equalizerEnabled.value = prefs.getBoolean(KEY_EQ_ENABLED, false)
@@ -1934,6 +1945,12 @@ object AppSettings {
     fun setDirectSourceStream(value: Boolean) {
         directSourceStream.value = value
         prefs.edit().putBoolean(KEY_DIRECT_SOURCE_STREAM, value).apply()
+    }
+
+    fun setSourcePriorityGraceMs(value: Int) {
+        val clamped = value.coerceIn(MIN_SOURCE_PRIORITY_GRACE_MS, MAX_SOURCE_PRIORITY_GRACE_MS)
+        sourcePriorityGraceMs.value = clamped
+        prefs.edit().putInt(KEY_SOURCE_PRIORITY_GRACE_MS, clamped).apply()
     }
 
     fun setYoutubePremiumAudio(value: Boolean) {
@@ -3155,7 +3172,11 @@ object AppSettings {
     private const val KEY_LOUDNESS_NORMALIZATION = "loudness_normalization"
     private const val KEY_LOUDNESS_OFF_ON_SPEAKER = "loudness_off_on_speaker"
     private const val KEY_DOLBY_ATMOS = "dolby_atmos"
+    const val DEFAULT_SOURCE_PRIORITY_GRACE_MS = 15_000
+    const val MIN_SOURCE_PRIORITY_GRACE_MS = 0
+    const val MAX_SOURCE_PRIORITY_GRACE_MS = 60_000
     private const val KEY_DIRECT_SOURCE_STREAM = "direct_source_stream"
+    private const val KEY_SOURCE_PRIORITY_GRACE_MS = "source_priority_grace_ms"
     private const val KEY_YOUTUBE_PREMIUM_AUDIO = "youtube_premium_audio"
     private const val KEY_SPATIAL_AUDIO = "spatial_audio"
     private const val KEY_EQ_ENABLED = "equalizer_enabled"

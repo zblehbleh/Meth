@@ -252,6 +252,7 @@ fun SettingsScreen(
     val sleepTimerFadeOut by AppSettings.sleepTimerFadeOut.collectAsStateWithLifecycle()
     val dolbyAtmos by AppSettings.dolbyAtmos.collectAsStateWithLifecycle()
     val directSourceStream by AppSettings.directSourceStream.collectAsStateWithLifecycle()
+    val sourcePriorityGraceMs by AppSettings.sourcePriorityGraceMs.collectAsStateWithLifecycle()
     // A property of the hardware, so it is read once rather than remembered
     // against a key that can never change — see [DeviceCodecs.playsDolbyAtmos],
     // which caches the codec-list walk for the life of the process.
@@ -706,6 +707,37 @@ fun SettingsScreen(
                     },
                     enabled = !party.inParty,
                 )
+                SettingsSubRow(
+                    title = stringResource(R.string.meth_source_priority_grace),
+                    checked = sourcePriorityGraceMs > 0,
+                    onCheckedChange = { enabled ->
+                        AppSettings.setSourcePriorityGraceMs(
+                            if (enabled) AppSettings.DEFAULT_SOURCE_PRIORITY_GRACE_MS else 0,
+                        )
+                    },
+                    subtitle = if (sourcePriorityGraceMs > 0) {
+                        stringResource(R.string.meth_source_priority_grace_on, sourcePriorityGraceMs / 1000)
+                    } else {
+                        stringResource(R.string.meth_source_priority_grace_off)
+                    },
+                    enabled = directSourceStream && !party.inParty,
+                )
+            }
+            if (directSourceStream && !party.inParty) {
+                row("search grace window", "source priority", "wait", "timeout") {
+                    SliderRow(
+                        icon = SfIcons.Timer,
+                        title = stringResource(R.string.meth_source_priority_grace),
+                        value = stringResource(
+                            R.string.meth_source_priority_grace_value,
+                            sourcePriorityGraceMs / 1000,
+                        ),
+                        sliderValue = sourcePriorityGraceMs / 5000f,
+                        onSliderValue = { AppSettings.setSourcePriorityGraceMs((it * 5000f).toInt()) },
+                        valueRange = 0f..12f,
+                        steps = 11,
+                    )
+                }
             }
         }
 
