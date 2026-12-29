@@ -4454,6 +4454,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun setSearchSource(source: SearchSource) {
         if (_searchSource.value == source) return
         _searchSource.value = source
+        // METH: Profiles only exist on the search extension; YouTube has no such filter.
+        if (source != SearchSource.EXTENSION && _filter.value == SearchFilter.PROFILES) {
+            _filter.value = SearchFilter.ALL
+        }
         _suggestions.value = emptyList()
         _typeaheadResults.value = emptyList()
         _searchScrollReset.value += 1

@@ -545,6 +545,7 @@ object AppSettings {
         listenActivity.value = value
         prefs.edit().putBoolean(KEY_LISTEN_ACTIVITY, value).apply()
         com.meth.music.extension.ListenMirror.publish()
+        com.meth.music.data.discord.DiscordSpotifyStatus.sync()
     }
 
     /** METH: Sing (Beta) at all: off hides it from the song menu and the lyrics screen. Off by default. */
@@ -1329,6 +1330,7 @@ object AppSettings {
         )
         readAll()
         watchConnection(context)
+        com.meth.music.data.discord.DiscordSpotifyStatus.sync()
     }
 
     /**
@@ -2676,6 +2678,7 @@ object AppSettings {
     fun setDiscordToken(value: String) {
         discordToken.value = value
         authStore.discordToken = value.ifEmpty { null }
+        com.meth.music.data.discord.DiscordSpotifyStatus.sync()
     }
 
     fun setDiscordAccount(username: String, name: String, avatar: String?) {
@@ -2696,17 +2699,6 @@ object AppSettings {
     fun setDiscordRpcEnabled(value: Boolean) {
         discordRpcEnabled.value = value
         prefs.edit().putBoolean(KEY_DISCORD_RPC_ENABLED, value).apply()
-    }
-
-    /** METH: whether the Discord Spotify connection showed activity before METH hid it, or null if untouched. */
-    fun discordSpotifyActivityBeforeMeth(): Boolean? =
-        if (prefs.contains(KEY_DISCORD_SPOTIFY_ACTIVITY_BEFORE)) prefs.getBoolean(KEY_DISCORD_SPOTIFY_ACTIVITY_BEFORE, true) else null
-
-    fun setDiscordSpotifyActivityBeforeMeth(value: Boolean?) {
-        prefs.edit().apply {
-            if (value == null) remove(KEY_DISCORD_SPOTIFY_ACTIVITY_BEFORE)
-            else putBoolean(KEY_DISCORD_SPOTIFY_ACTIVITY_BEFORE, value)
-        }.apply()
     }
 
     fun setDiscordUseDetails(value: Boolean) {
@@ -3304,7 +3296,6 @@ object AppSettings {
     private const val KEY_DISCORD_NAME = "discord_name"
     private const val KEY_DISCORD_AVATAR = "discord_avatar"
     private const val KEY_DISCORD_RPC_ENABLED = "discord_rpc_enabled"
-    private const val KEY_DISCORD_SPOTIFY_ACTIVITY_BEFORE = "discord_spotify_activity_before_meth"
     private const val KEY_DISCORD_USE_DETAILS = "discord_use_details"
     private const val KEY_DISCORD_SHOW_AUDIO_QUALITY = "discord_show_audio_quality"
     private const val KEY_DISCORD_ADVANCED_MODE = "discord_advanced_mode"

@@ -286,16 +286,25 @@ open class KizzyRPC(
      * or null when the account has no Spotify connection. Changing this only changes
      * Discord's copy of the status; Spotify history is unaffected.
      */
-    suspend fun setSpotifyConnectionActivity(show: Boolean): Result<Boolean?> {
-        val api = DiscordSpotifyActivity(token, userAgent, superPropertiesBase64)
-        return try {
-            api.set(show)
-        } finally {
-            api.close()
-        }
-    }
+    suspend fun setSpotifyConnectionActivity(show: Boolean): Result<Boolean?> =
+        Companion.setSpotifyConnectionActivity(token, show, userAgent, superPropertiesBase64)
 
     companion object {
+        /** METH: same call as [setSpotifyConnectionActivity] for callers without a gateway socket. */
+        suspend fun setSpotifyConnectionActivity(
+            token: String,
+            show: Boolean,
+            userAgent: String = "Discord-Android/314013;RNA",
+            superPropertiesBase64: String? = null,
+        ): Result<Boolean?> {
+            val api = DiscordSpotifyActivity(token, userAgent, superPropertiesBase64)
+            return try {
+                api.set(show)
+            } finally {
+                api.close()
+            }
+        }
+
         /**
          * METH: whether the account shows its Spotify listening on its profile (a Spotify
          * connection with "Display Spotify as your status" on). Then Discord draws its own

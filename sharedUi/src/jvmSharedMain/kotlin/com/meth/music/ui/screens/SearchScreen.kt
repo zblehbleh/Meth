@@ -149,6 +149,8 @@ fun SearchScreen(
     searchingAddons: Boolean = false,
     /** Meth: the extension's name (Spotify) while its tab is the one searched. */
     searchingExtension: String? = null,
+    /** Empty Spotify results offer to rerun the same query on YouTube Music. */
+    onSwitchSearchSource: (() -> Unit)? = null,
     /** The Addons source's tracks for the submitted query; null until one is submitted. */
     addonResults: UiState<List<Song>>? = null,
     /**
@@ -352,7 +354,15 @@ fun SearchScreen(
                 }
                 results is UiState.Loading -> songListSkeleton(circular = filter == SearchFilter.ARTISTS)
                 results is UiState.Error -> item { MessageState(results.message) }
-                results is UiState.Success -> {
+                results is UiState.Success -> if (results.data.isEmpty() && searchingExtension != null) {
+                    item(key = "search:extension-empty") {
+                        MessageState(
+                            message = stringResource(Res.string.search_extension_no_results, query.trim(), searchingExtension),
+                            actionLabel = stringResource(Res.string.search_extension_switch_to_youtube),
+                            onAction = onSwitchSearchSource,
+                        )
+                    }
+                } else {
                     val tracks = results.data
                         .mapNotNull { row -> when (row) {
                             is SearchResult.TopTrack -> row.song

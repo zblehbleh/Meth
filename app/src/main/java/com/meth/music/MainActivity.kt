@@ -3831,6 +3831,7 @@ private fun MethApp(
                             )
                             TAB_SEARCH -> SearchScreen(
                                 searchingExtension = searchExtensionName.takeIf { searchingExtension },
+                                onSwitchSearchSource = { onSearchSourceChange(SearchSource.YOUTUBE) },
                                 query = query,
                                 onQueryChange = viewModel::onQueryChange,
                                 filter = filter,

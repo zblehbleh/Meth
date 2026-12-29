@@ -760,9 +760,6 @@ class PlaybackService : MediaLibraryService() {
      * the feature is off or no account is connected. See [DiscordRPC].
      */
     private var discordRpc: DiscordRPC? = null
-    /** METH: the Spotify show_activity value METH last applied to this Discord connection, null until done. */
-    @Volatile private var discordSpotifyActivityApplied: Boolean? = null
-    private val discordSpotifyActivityLock = Mutex()
 
     /**
      * The in-flight presence push. Held so the next one can cancel it: the
@@ -9202,14 +9199,12 @@ class PlaybackService : MediaLibraryService() {
                         // altogether until the app was restarted.
                         withContext(Dispatchers.IO + NonCancellable) {
                             withTimeoutOrNull(DISCORD_TEARDOWN_TIMEOUT_MS) {
-                                restoreDiscordSpotifyActivity(rpc)
                                 if (wasUp) runCatching { rpc.close() }
                             }
                             runCatching { rpc.closeRPC() }
                         }
                     }
                     discordRpc = null
-                    discordSpotifyActivityApplied = null
                     AppSettings.setDiscordRpcStatus("")
 
                     if (token == null) return@collectLatest
@@ -9219,12 +9214,6 @@ class PlaybackService : MediaLibraryService() {
                     discordRpc = DiscordRPC(this@PlaybackService, token) { status ->
                         AppSettings.setDiscordRpcStatus(status)
                         TrackLog.d("Discord", status)
-                    }
-                    val created = discordRpc
-                    if (created != null) {
-                        scope.launch(Dispatchers.IO) {
-                            applyDiscordSpotifyActivity(created, AppSettings.listenActivity.value)
-                        }
                     }
                     // A presence that only appeared at the next track change
                     // would make turning the switch on look like it had done
@@ -9361,6 +9350,12 @@ class PlaybackService : MediaLibraryService() {
         }
     }
 
+    /** METH: sends the card again if one is up (playing, or paused with the paused card). */
+    private fun refreshDiscordPresence() {
+        val p = player ?: return
+        if (p.isPlaying || (discordPresenceUp && p.currentMediaItem != null)) pushDiscordPresence(p)
+    }
+
     /**
      * Publishes the track [exoPlayer] is on as the user's Discord presence.
      *
@@ -9368,47 +9363,6 @@ class PlaybackService : MediaLibraryService() {
      * never connect an account, and this is called from the middle of every
      * track change.
      */
-    /**
-     * METH: keeps Discord's Settings → Connected Apps → Spotify "Display Spotify as your status"
-     * (`show_activity`) in step with Listening activity. Off does not stop Spotify listens; it
-     * only hides that profile card. On explicitly switches it back on in Discord.
-     */
-    private suspend fun applyDiscordSpotifyActivity(rpc: DiscordRPC, showSpotify: Boolean) =
-        discordSpotifyActivityLock.withLock {
-            // A new connection/account starts with no known Discord-side state.
-            if (discordSpotifyActivityApplied == showSpotify) return@withLock
-            val result = runCatching { rpc.setSpotifyActivityShown(showSpotify) }.getOrNull() ?: return@withLock
-            if (result.isFailure) return@withLock
-            val previous = result.getOrNull()
-            // The API returns null when the account has no Spotify connection.
-            // Keep trying then rather than claiming the switch was applied.
-            if (previous == null) return@withLock
-            // On always explicitly switches Discord's setting on. Off remembers
-            // the value only when METH actually changed an enabled setting, so
-            // disconnecting can put the profile back. Turning it back on in
-            // METH clears that saved value.
-            if (!showSpotify && previous) {
-                AppSettings.setDiscordSpotifyActivityBeforeMeth(true)
-            } else if (showSpotify) {
-                AppSettings.setDiscordSpotifyActivityBeforeMeth(null)
-            }
-            discordSpotifyActivityApplied = showSpotify
-        }
-
-    private suspend fun restoreDiscordSpotifyActivity(rpc: DiscordRPC) = discordSpotifyActivityLock.withLock {
-        val before = AppSettings.discordSpotifyActivityBeforeMeth() ?: return@withLock
-        if (runCatching { rpc.setSpotifyActivityShown(before) }.getOrNull()?.isSuccess == true) {
-            AppSettings.setDiscordSpotifyActivityBeforeMeth(null)
-            discordSpotifyActivityApplied = null
-        }
-    }
-
-    /** METH: sends the card again if one is up (playing, or paused with the paused card). */
-    private fun refreshDiscordPresence() {
-        val p = player ?: return
-        if (p.isPlaying || (discordPresenceUp && p.currentMediaItem != null)) pushDiscordPresence(p)
-    }
-
     private fun pushDiscordPresence(exoPlayer: ExoPlayer) {
         val rpc = discordRpc ?: return
         val song = exoPlayer.currentMediaItem?.toSong() ?: return
@@ -9439,7 +9393,7 @@ class PlaybackService : MediaLibraryService() {
             // Off keeps Spotify listens sending but hides that connection's Spotify card and keeps
             // METH's card; this is the only copy Discord shows.
             val showSpotifyCard = AppSettings.listenActivity.value
-            applyDiscordSpotifyActivity(rpc, showSpotifyCard)
+            com.meth.music.data.discord.DiscordSpotifyStatus.ensure()
             if (playing && showSpotifyCard &&
                 runCatching { com.meth.music.extension.ListenMirror.spotifySendsNow() }.getOrDefault(false) &&
                 runCatching { rpc.spotifyCardShows() }.getOrDefault(false)
@@ -9619,7 +9573,6 @@ class PlaybackService : MediaLibraryService() {
             discordPresenceUp = false
             CoroutineScope(Dispatchers.IO).launch {
                 withTimeoutOrNull(DISCORD_TEARDOWN_TIMEOUT_MS) {
-                    restoreDiscordSpotifyActivity(rpc)
                     if (wasUp) runCatching { rpc.close() }
                 }
                 runCatching { rpc.closeRPC() }
