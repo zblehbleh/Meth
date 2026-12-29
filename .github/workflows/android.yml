@@ -23,6 +23,11 @@ on:
         type: string
         required: false
         default: ''
+      signing:
+        description: Sign release APKs when repository signing secrets are available.
+        type: boolean
+        required: false
+        default: false
 
 permissions:
   contents: read
@@ -81,10 +86,10 @@ jobs:
         env:
           METH_VERSION_NAME: ${{ inputs.version_name }}
           METH_VERSION_CODE: ${{ inputs.version_code }}
-          METH_RELEASE_KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
-          METH_RELEASE_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-          METH_RELEASE_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
-          METH_RELEASE_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          METH_RELEASE_KEYSTORE_BASE64: ${{ inputs.signing && secrets.KEYSTORE_BASE64 || '' }}
+          METH_RELEASE_KEYSTORE_PASSWORD: ${{ inputs.signing && secrets.KEYSTORE_PASSWORD || '' }}
+          METH_RELEASE_KEY_ALIAS: ${{ inputs.signing && secrets.KEY_ALIAS || '' }}
+          METH_RELEASE_KEY_PASSWORD: ${{ inputs.signing && secrets.KEY_PASSWORD || '' }}
           DEBUG_KEYSTORE_BASE64: ${{ secrets.DEBUG_KEYSTORE_BASE64 }}
           EXTENSION_SIGNING_KEY_BASE64: ${{ secrets.EXTENSION_SIGNING_KEY_BASE64 }}
           LASTFM_API_KEY: ${{ secrets.LASTFM_API_KEY }}
@@ -92,13 +97,19 @@ jobs:
           LISTEN_TOGETHER_SERVER: ${{ secrets.LISTEN_TOGETHER_SERVER }}
         run: |
           umask 077
-          if [[ -z "$METH_RELEASE_KEYSTORE_BASE64" || -z "$METH_RELEASE_KEYSTORE_PASSWORD" ||
-                -z "$METH_RELEASE_KEY_ALIAS" || -z "$METH_RELEASE_KEY_PASSWORD" ]]; then
-            echo "::error::Publishing requires KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS, and KEY_PASSWORD for the existing release signing key."
-            exit 1
-          fi
           export METH_RELEASE_KEYSTORE_PATH="$RUNNER_TEMP/meth-release.jks"
-          printf '%s' "$METH_RELEASE_KEYSTORE_BASE64" | base64 --decode > "$METH_RELEASE_KEYSTORE_PATH"
+          if [[ -n "$METH_RELEASE_KEYSTORE_BASE64" ]]; then
+            if [[ -z "$METH_RELEASE_KEYSTORE_PASSWORD" || -z "$METH_RELEASE_KEY_ALIAS" || -z "$METH_RELEASE_KEY_PASSWORD" ]]; then
+              echo "::error::KEYSTORE_BASE64 is present but KEYSTORE_PASSWORD, KEY_ALIAS, and KEY_PASSWORD are missing."
+              exit 1
+            fi
+            printf '%s' "$METH_RELEASE_KEYSTORE_BASE64" | base64 --decode > "$METH_RELEASE_KEYSTORE_PATH"
+          else
+            # This repository is the contributor/feature repo and has no release signing
+            # key. Debug and unsigned release artifacts still prove the build compiles.
+            unset METH_RELEASE_KEYSTORE_PATH
+            echo "No release signing secrets configured; building unsigned release artifacts."
+          fi
 
           if [[ -n "$DEBUG_KEYSTORE_BASE64" ]]; then
             mkdir -p "$HOME/.android"

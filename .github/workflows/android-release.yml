@@ -26,6 +26,7 @@ jobs:
     with:
       version_name: ${{ inputs.version_name }}
       version_code: ${{ inputs.version_code }}
+      signing: true
     secrets: inherit
 
   publish:
