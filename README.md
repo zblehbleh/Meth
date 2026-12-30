@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="app/src/main/res/drawable-nodpi/ic_skull_black_fg.webp" width="176" height="176" alt="METH’s white skull with headphones on a black background">
+  <img src="assets/meth/meth-icon.png" width="176" height="176" alt="METH’s white skull with headphones on a black background">
   <h1>METH</h1>
   <p><strong>A YouTube Music-first client for Android.</strong></p>
   <p>Stream music from YouTube Music, play local files, and add Myspoti if you want a second service.</p>
