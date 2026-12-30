@@ -67,12 +67,16 @@ object DirectSourceGate {
     /**
      * Whether Direct Source Stream is on *and* has an addon to stream from.
      *
+     * Stands down when an installed extension is ranked above YouTube, so the
+     * normal priority race can include it in the listener's order.
+     *
      * Never during a Listen Together party: a party seeks every member to the
      * host's position and expects the track to be there, and a fetch held
      * until the window opens would leave this phone behind the others.
      */
     fun isActive(): Boolean =
         AppSettings.directSourceStream.value && !ListenTogether.state.value.inParty &&
+            !SourceResolver.extensionRankedAboveYouTube() &&
             SourceResolver.directAddons().isNotEmpty()
 
     private data class Open(val playing: Set<String>, val next: String?)

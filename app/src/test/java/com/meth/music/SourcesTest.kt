@@ -1076,6 +1076,38 @@ class SourcesTest {
                 ?.let { (_, format) -> SourceStream(url = "https://soundlink/$trackId", format = format) }
     }
 
+    /** METH: a top extension bypasses Direct Source Stream's addon-only gate. */
+    @Test
+    fun `extension ranked above YouTube is detected in source order`() {
+        val spotify = FakeSource("Spotify", 0, null, SourceKind.EXTENSION)
+        val addon = FakeSource("Addon", 0, null, SourceKind.ADDON)
+        val youtube = FakeSource("YouTube Music", 0, null, SourceKind.YOUTUBE)
+
+        assertTrue(SourceResolver.extensionRanksAboveYouTube(listOf(spotify, addon, youtube)))
+        assertFalse(SourceResolver.extensionRanksAboveYouTube(listOf(youtube, spotify)))
+        assertFalse(SourceResolver.extensionRanksAboveYouTube(listOf(spotify)))
+    }
+
+    /** METH: read-ahead must not pin a lower quick source over the top-ranked one. */
+    @Test
+    fun `prefetch stops below a higher-ranked source that cannot prefetch`() {
+        val spotify = FakeSource("Spotify", 0, null, SourceKind.EXTENSION)
+        val addon = FakeSource("Addon", 0, null, SourceKind.ADDON)
+        val monochrome = FakeSource("Monochrome", 0, null, SourceKind.MONOCHROME)
+        val youtube = FakeSource("YouTube Music", 0, null, SourceKind.YOUTUBE)
+
+        assertTrue(SourceResolver.prefetchableAboveYouTube(listOf(spotify, monochrome, youtube)).isEmpty())
+        assertTrue(SourceResolver.prefetchableAboveYouTube(listOf(addon, monochrome, youtube)).isEmpty())
+        assertEquals(
+            listOf("Monochrome"),
+            SourceResolver.prefetchableAboveYouTube(listOf(monochrome, youtube)).map { it.displayName },
+        )
+        assertEquals(
+            listOf("Monochrome"),
+            SourceResolver.prefetchableAboveYouTube(listOf(monochrome, youtube, spotify)).map { it.displayName },
+        )
+    }
+
     /** METH: the addon above a fast lower source wins the race when it answers inside the grace. */
     @Test
     fun `a slow top-ranked source beats a fast lower one inside the grace window`() = runBlocking {

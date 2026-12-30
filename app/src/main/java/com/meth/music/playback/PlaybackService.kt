@@ -6926,8 +6926,10 @@ class PlaybackService : MediaLibraryService() {
      * module lookup still running to [QualityUpgrade] if YouTube wins.
      *
      * Both start at once so the track begins as soon as anything can serve it; a head start for the
-     * modules meant seconds of silence on every slow track. The YouTube walk is coalesced and cached
-     * ([StreamResolver.resolve]), so a discarded one still warms the URL.
+     * modules meant seconds of silence on every slow track. A ready YouTube answer still waits for
+     * the listener's priority grace while a higher-ranked lookup is running, so a top-ranked source
+     * is never skipped merely because YouTube answered first. The YouTube walk is coalesced and
+     * cached ([StreamResolver.resolve]), so a discarded one still warms the URL.
      *
      * A module that wins outright plays with no swap. The losing lookup is not cancelled: it is only
      * late, and the track swaps up to its stream mid-song.
@@ -6965,25 +6967,14 @@ class PlaybackService : MediaLibraryService() {
             runCatching { StreamResolver.resolve(videoId) }
         }
 
-        // First past the post. A null because [lookup] won is a module miss; a
-        // null because [fallback] won means YouTube has a URL and the modules
-        // are still looking — [lookup.isActive] below is what tells those
-        // apart, which is the question the old head start answered by timing
-        // out rather than by asking.
-        val quick: SourceStream? = select {
-            lookup.onAwait { it }
-            // A fallback that finished without a URL has not won anything.
-            //
-            // This clause used to yield null unconditionally, which treats "the
-            // YouTube walk is over" as "YouTube has a URL" — true only while
-            // failing was the slow outcome. It no longer is: [StreamResolver]
-            // now answers a known-unplayable track immediately, so the losing
-            // leg crosses the line first and, before this, took the track down
-            // with it while a module lookup that was about to succeed was still
-            // running. Exactly the case in the report — an age-gated track that
-            // YouTube would never serve and a catalogue that had it all along.
-            fallback.onAwait { resolved -> if (resolved.isSuccess) null else lookup.await() }
-        }
+        // First past the post, except that a higher-ranked lookup gets the
+        // listener's priority grace after YouTube is ready: a faster lower
+        // source must not skip past the source they put on top.
+        val quick = awaitModuleOrYouTubeFallback(
+            lookup = lookup,
+            fallback = fallback,
+            graceMs = AppSettings.sourcePriorityGraceMs.value.toLong(),
+        )
 
         // A manifest cannot be substituted here, however good it is. This
         // function runs on the loader thread, *inside* the open of a media
@@ -11796,6 +11787,30 @@ internal fun isControllerAllowed(
 
 /** The session wrapper when present, because it routes pause to the active speaker. */
 internal fun sleepPauseTarget(sessionPlayer: Player?, localPlayer: Player?): Player? = sessionPlayer ?: localPlayer
+
+/**
+ * Waits for a higher-ranked module lookup or YouTube, whichever settles first.
+ *
+ * A successful YouTube fallback does not win immediately while a module ranked
+ * above it is still searching: it waits up to [graceMs] for that lookup, and
+ * takes its stream if one arrives. A failed fallback still waits for the module
+ * as before, since YouTube has nothing to start.
+ */
+internal suspend fun awaitModuleOrYouTubeFallback(
+    lookup: Deferred<SourceStream?>,
+    fallback: Deferred<Result<String>>,
+    graceMs: Long,
+): SourceStream? = select {
+    lookup.onAwait { it }
+    fallback.onAwait { resolved ->
+        when {
+            !resolved.isSuccess -> lookup.await()
+            lookup.isCompleted -> lookup.await()
+            graceMs > 0 -> withTimeoutOrNull(graceMs) { lookup.await() }
+            else -> null
+        }
+    }
+}
 
 /** A valid index even when the player is empty. */
 internal fun safeCurrentIndex(current: Int, count: Int): Int =

@@ -507,9 +507,7 @@ object SourceResolver {
      */
     suspend fun prefetchSubstitute(target: TrackMatcher.Target): SourceStream? {
         if (target.title.isBlank() || target.isVideo) return null
-        val active = SourceRegistry.activeForPlayback()
-        val youtube = active.firstOrNull { it.kind == SourceKind.YOUTUBE } ?: return null
-        val quick = rankedAbove(youtube.configId, active).filter { it.kind.worthPrefetching }
+        val quick = prefetchableAboveYouTube(SourceRegistry.activeForPlayback())
         if (quick.isEmpty()) return null
         val (source, stream) = bestAcross(quick, target, requestForNow()) ?: return null
         TrackLog.d(
@@ -873,6 +871,27 @@ object SourceResolver {
      */
     fun canSubstituteForYouTube(): Boolean =
         SourceRegistry.activeForPlayback().indexOfFirst { it.kind == SourceKind.YOUTUBE } > 0
+
+    /** METH: whether an installed extension source is ranked above YouTube for this playback. */
+    fun extensionRankedAboveYouTube(): Boolean =
+        ExtensionPlayback.installed() && extensionRanksAboveYouTube(SourceRegistry.activeForPlayback())
+
+    /** Pure form of [extensionRankedAboveYouTube], for tests and callers holding the list. */
+    internal fun extensionRanksAboveYouTube(active: List<MusicSource>): Boolean {
+        val youtube = active.indexOfFirst { it.kind == SourceKind.YOUTUBE }
+        return youtube > 0 && active.take(youtube).any { it.kind == SourceKind.EXTENSION }
+    }
+
+    /**
+     * METH: the sources [prefetchSubstitute] may ask — the top run above YouTube
+     * that can all answer now. A lower quick source must not be pinned over a
+     * higher-ranked source that has not been asked yet.
+     */
+    internal fun prefetchableAboveYouTube(active: List<MusicSource>): List<MusicSource> {
+        val youtube = active.indexOfFirst { it.kind == SourceKind.YOUTUBE }
+        if (youtube <= 0) return emptyList()
+        return active.take(youtube).takeWhile { it.kind.worthPrefetching }
+    }
 
     /**
      * The sources ranked above [configId], in order.
