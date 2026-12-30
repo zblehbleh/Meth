@@ -45,10 +45,12 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import com.meth.music.ui.spicy.RenderConfig
 import com.meth.music.ui.spicy.ScrollConfig
+import com.meth.music.ui.spicy.SpicyPerf
 import com.meth.music.ui.spicy.animation.LineAnimState
 import com.meth.music.ui.spicy.animation.LineSweepGeometry
 import com.meth.music.ui.spicy.animation.LyricsAnimator
@@ -331,7 +333,13 @@ fun LyricsView(
             var rowMeasured = BooleanArray(0)
             // The first frame of a document, and the first after a rest, carry no real gap.
             var resumed = true
-            var frameIntervalS = nominalFrameIntervalS(hostView.display?.refreshRate)
+            // Low-end phones skip every other drawn frame, while the clocks keep advancing by the
+            // real elapsed time so the springs, sweep and scroll look identical. On a panel faster
+            // than 30 Hz the nominal interval has to match the drawn-frame gap, not the panel's.
+            val minFrameGapNanos = SpicyPerf.frameGapNanos()
+            fun frameInterval() = effectiveFrameIntervalS(hostView.display?.refreshRate, minFrameGapNanos)
+            var frameIntervalS = frameInterval()
+            var lastDrawnFrameNanos = 0L
             while (true) {
                 if (!visibleUpdated()) {
                     // Out of sight, nothing to draw: it waits to show again, then picks up where
@@ -339,14 +347,19 @@ fun LyricsView(
                     snapshotFlow { visibleUpdated() }.first { it }
                     resumed = true
                     stillFrames = 0
-                    frameIntervalS = nominalFrameIntervalS(hostView.display?.refreshRate)
+                    frameIntervalS = frameInterval()
                 }
                 if (stillFrames >= REST_AFTER_STILL_FRAMES) {
                     withTimeoutOrNull(REST_POLL_MS) { wake.receive() }
                     resumed = true
-                    frameIntervalS = nominalFrameIntervalS(hostView.display?.refreshRate)
+                    frameIntervalS = frameInterval()
                 }
                 withFrameNanos { frameTimeNanos ->
+                    if (minFrameGapNanos > 0L && lastDrawnFrameNanos != 0L &&
+                        frameTimeNanos - lastDrawnFrameNanos < minFrameGapNanos) {
+                        return@withFrameNanos
+                    }
+                    lastDrawnFrameNanos = frameTimeNanos
                     val previousStates = animStates
                     val previousOffsets = dynamicYOffsets
                     val previousScroll = scrollManager.animScrollY
@@ -750,6 +763,10 @@ fun LyricsView(
 
             val shownLines = ArrayList<DrawnLine>()
             val stillLines = ArrayList<DrawnLine>()
+            val viewScroll = scrollOffsetFor(0)
+            // The still layer is recorded once for the viewport plus this much above and below, so
+            // a glide or a line-change scroll can reuse it translated instead of redrawing lines.
+            val stillMargin = if (config.isBloom) 0f else minOf(canvasHeight * 0.5f, rowHeightUpdated * 4f)
             lineLayouts.forEachIndexed { lineIdx, layout ->
                 val scrollOffset = scrollOffsetFor(lineIdx)
                 val lineAnim = animStates.getOrNull(lineIdx) ?: return@forEachIndexed
@@ -758,9 +775,10 @@ fun LyricsView(
                 // Optimization: Don't draw invisible lines.
                 if (lineAnim.opacity <= 0.01f) return@forEachIndexed
 
-                // Optimization: Don't draw lines off-screen.
+                // Optimization: Don't draw lines off-screen. Keep the still layer's extra
+                // margin too, since those lines scroll into view without a re-record.
                 val lineScreenY = scrollOffset + dynamicY
-                if (lineScreenY < -layout.height * 3 || lineScreenY > canvasHeight + layout.height * 3) {
+                if (lineScreenY < -layout.height * 3 - stillMargin || lineScreenY > canvasHeight + layout.height * 3 + stillMargin) {
                     return@forEachIndexed
                 }
                 val drawn = DrawnLine(lineIdx, lineAnim, scrollOffset, dynamicY)
@@ -768,18 +786,28 @@ fun LyricsView(
                 if (!staticLines.isLive(lineIdx, lineAnim)) stillLines += drawn
             }
             val stillSet = StillSet(lineLayouts, config, size.width, size.height, stillLines)
-            val plan = staticLines.plan(stillSet)
+            val plan = staticLines.plan(stillSet, viewScroll, translate = !config.isBloom)
             if (plan == StaticLines.Plan.Direct) {
                 // In order, as each line overlaps the one before it.
                 shownLines.forEach { drawLine(it) }
             } else {
                 if (plan == StaticLines.Plan.Record) {
-                    staticLayer.record(this, layoutDirection, IntSize(size.width.toInt(), size.height.toInt())) {
-                        stillLines.forEach { drawLine(it) }
+                    val scroll = if (config.isBloom) 0f else viewScroll
+                    val margin = if (config.isBloom) 0f else stillMargin
+                    // Extra room above and below the viewport: the layer is translated on scroll
+                    // instead of re-recorded for every pixel of a glide. A line at screen y at the
+                    // recorded scroll lands at y + margin in the layer.
+                    val height = size.height + margin * 2f
+                    staticLayer.record(this, layoutDirection, IntSize(size.width.toInt(), height.toInt())) {
+                        translate(top = margin) {
+                            stillLines.forEach { drawLine(it) }
+                        }
                     }
-                    staticLines.recordedAs(stillSet)
+                    staticLines.recordedAs(stillSet, scroll, margin)
                 }
-                drawLayer(staticLayer)
+                val delta = if (config.isBloom) 0f else viewScroll - staticLines.recordedScroll
+                val margin = if (config.isBloom) 0f else staticLines.recordedMargin
+                translate(top = delta - margin) { drawLayer(staticLayer) }
                 var still = 0
                 shownLines.forEach { drawn ->
                     if (still < stillLines.size && stillLines[still].index == drawn.index) still++ else drawLine(drawn)
@@ -836,6 +864,10 @@ private const val REST_POLL_MS = 150L
 /** The nominal frame interval in seconds for a display refresh rate; 60 Hz when it's unknown. */
 internal fun nominalFrameIntervalS(refreshRate: Float?): Float =
     1f / (refreshRate?.takeIf { it >= 1f } ?: 60f)
+
+/** The interval the animation clock should expect between drawn frames, including a low-end skip. */
+internal fun effectiveFrameIntervalS(refreshRate: Float?, minGapNanos: Long): Float =
+    maxOf(nominalFrameIntervalS(refreshRate), minGapNanos / 1_000_000_000f)
 
 /**
  * Seconds to advance the animation by for this frame. A late frame advances by at most two

@@ -432,6 +432,7 @@ fun SettingsScreen(
     var showListenBrainzTokenDialog by remember { mutableStateOf(false) }
     var showLastfmLoginDialog by remember { mutableStateOf(false) }
     var spicySettings by remember { mutableStateOf(false) }
+    var lockScreenSettings by remember { mutableStateOf(false) }
     val scrobbleScope = rememberCoroutineScope()
 
     val version = remember(context) {
@@ -1574,6 +1575,16 @@ fun SettingsScreen(
                     onClick = { if (lockScreenPlayer) AppSettings.setLockScreenWhenPaused(!lockScreenWhenPaused) },
                 )
             }
+            val lockCustomiseTitle = stringResource(R.string.lock_screen_customise)
+            row(lockCustomiseTitle, "lock screen", "clock", "artwork", "quick actions", "keep awake", "customise") {
+                SettingsRow(
+                    icon = SfIcons.Tune,
+                    title = lockCustomiseTitle,
+                    subtitle = stringResource(R.string.lock_screen_customise_sub),
+                    trailing = { Chevron() },
+                    onClick = { lockScreenSettings = true },
+                )
+            }
         }
 
         if (shows(SettingsCategory.LYRICS)) SearchableSettingsGroup(search, category = SettingsCategory.LYRICS, header = stringResource(R.string.meth_set_p_lyrics)) {
@@ -2570,6 +2581,9 @@ fun SettingsScreen(
 
     if (spicySettings) {
         com.meth.music.ui.components.SpicySettingsDialog(onClose = { spicySettings = false })
+    }
+    if (lockScreenSettings) {
+        com.meth.music.ui.components.LockScreenSettingsDialog(onClose = { lockScreenSettings = false })
     }
 
     if (showListenBrainzTokenDialog) {

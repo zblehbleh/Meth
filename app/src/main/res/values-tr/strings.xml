@@ -1433,4 +1433,17 @@
     <string name="diagnostics_save">Raporu kaydet</string>
     <string name="diagnostics_saved">Tanılama verileri kaydedildi</string>
     <string name="diagnostics_export_failed">Tanılama verileri dışa aktarılamadı</string>
+    <string name="lock_screen_settings_title">Lock screen player</string>
+    <string name="lock_screen_customise">Customise lock screen</string>
+    <string name="lock_screen_customise_sub">Clock, artwork and controls</string>
+    <string name="lock_screen_large_clock">Large clock</string>
+    <string name="lock_screen_large_clock_sub">Show the time large over the artwork</string>
+    <string name="lock_screen_animated_artwork">Animated artwork</string>
+    <string name="lock_screen_animated_artwork_sub">Play Canvas covers on the lock screen</string>
+    <string name="lock_screen_tall_artwork">Tall artwork</string>
+    <string name="lock_screen_tall_artwork_sub">Give still covers a taller 4:3 crop</string>
+    <string name="lock_screen_quick_actions">Quick actions</string>
+    <string name="lock_screen_quick_actions_sub">Show the flashlight and METH buttons</string>
+    <string name="lock_screen_keep_awake">Keep screen awake</string>
+    <string name="lock_screen_keep_awake_sub">Keep the lock screen player lit while it is open</string>
 </resources>
