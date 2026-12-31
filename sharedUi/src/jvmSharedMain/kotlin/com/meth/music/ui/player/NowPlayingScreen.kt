@@ -2274,6 +2274,7 @@ fun NowPlayingScreen(
                                 ?.let { it.start..it.end },
                             onScrub = onScrub,
                             onScrubFinished = onScrubFinished,
+                            stats = { PlayerNerdStats(song) },
                         ) {
                             PlaybackQualityLabel(
                                 song = song,
@@ -2571,6 +2572,7 @@ fun NowPlayingScreen(
                                         ?.let { it.start..it.end },
                                     onScrub = onScrub,
                                     onScrubFinished = onScrubFinished,
+                                    stats = { PlayerNerdStats(song) },
                                 ) {
                                     PlaybackQualityLabel(
                                         song = song,
@@ -4741,6 +4743,7 @@ fun NowPlayingScreen(
                             ?.let { it.start..it.end },
                         onScrub = onScrub,
                         onScrubFinished = onScrubFinished,
+                        stats = { PlayerNerdStats(song) },
                     ) {
                         PlaybackQualityLabel(
                             song = song,

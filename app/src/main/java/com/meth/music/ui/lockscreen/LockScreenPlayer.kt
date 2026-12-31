@@ -1063,10 +1063,16 @@ private fun MediaCard(
 
     val theme by AppSettings.lockScreenTheme.collectAsStateWithLifecycle()
     val cardStyle by AppSettings.lockScreenCardStyle.collectAsStateWithLifecycle()
+    val cardShape = if (cardStyle == LockScreenCardStyle.ANDROID) RoundedCornerShape(24.dp) else CardShape
     val surface = when (cardStyle) {
-        LockScreenCardStyle.GLASS -> Modifier.clip(CardShape).lockGlass(haze, cardGlassStyle)
-        LockScreenCardStyle.SOLID -> Modifier.clip(CardShape).background(theme.solidCardFill())
-        LockScreenCardStyle.MINIMAL -> Modifier.clip(CardShape).background(Color.Black.copy(alpha = 0.20f))
+        LockScreenCardStyle.GLASS -> Modifier.clip(cardShape).lockGlass(haze, cardGlassStyle)
+        LockScreenCardStyle.SOLID -> Modifier.clip(cardShape).background(theme.solidCardFill())
+        LockScreenCardStyle.MINIMAL -> Modifier.clip(cardShape).background(Color.Black.copy(alpha = 0.20f))
+        // Android / Material You: a tonal surface with no blur, rounded like a
+        // Material 3 card. The controls inside already follow Material's type.
+        LockScreenCardStyle.ANDROID -> Modifier
+            .clip(cardShape)
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.94f))
     }
     LockScreenNowPlaying(
         song = song,
@@ -1101,8 +1107,15 @@ private fun MediaCard(
         modifier = modifier
             .then(surface)
             .then(
-                if (cardStyle == LockScreenCardStyle.MINIMAL) Modifier
-                else Modifier.border(0.8.dp, theme.cardBorder(), CardShape),
+                when (cardStyle) {
+                    LockScreenCardStyle.MINIMAL -> Modifier
+                    LockScreenCardStyle.ANDROID -> Modifier.border(
+                        0.8.dp,
+                        MaterialTheme.colorScheme.primary.copy(alpha = 0.28f),
+                        cardShape,
+                    )
+                    else -> Modifier.border(0.8.dp, theme.cardBorder(), cardShape)
+                },
             )
             .padding(start = 18.dp, end = 18.dp, top = 16.dp, bottom = 6.dp),
     )
@@ -1121,6 +1134,7 @@ private fun QuickAction(
     onClick: () -> Unit,
 ) {
     val theme by AppSettings.lockScreenTheme.collectAsStateWithLifecycle()
+    val cardStyle by AppSettings.lockScreenCardStyle.collectAsStateWithLifecycle()
     Box(
         Modifier
             .size(QUICK_ACTION_SIZE)
@@ -1128,6 +1142,8 @@ private fun QuickAction(
             .then(
                 when {
                     active -> Modifier.background(Color.White)
+                    cardStyle == LockScreenCardStyle.ANDROID ->
+                        Modifier.background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.94f))
                     theme == LockScreenTheme.MIDNIGHT -> Modifier.background(Color(0xE61A1A1C))
                     theme == LockScreenTheme.WARM -> Modifier.lockGlass(haze, warmButtonGlassStyle)
                     else -> Modifier.lockGlass(haze, buttonGlassStyle)

@@ -2,6 +2,7 @@ package com.meth.music.data.backup
 
 import android.content.Context
 import com.meth.music.BuildConfig
+import com.meth.music.MethApplication
 import com.meth.music.data.settings.AppSettings
 import com.meth.music.data.settings.SearchHistory
 import com.meth.music.data.stats.Backup
@@ -58,6 +59,12 @@ data class DeviceManifest(
     val months: Map<String, String> = emptyMap(),
     /** That device's settings, restored only by restoring as it. */
     val settings: Map<String, Backup.PrefValue> = emptyMap(),
+    /**
+     * That device's logins, sealed with the listener's own password. Present
+     * only when they asked for login backup; the password itself never leaves
+     * the phone.
+     */
+    val credentials: String? = null,
 ) {
     companion object {
         const val SCHEMA = 1
@@ -204,6 +211,8 @@ object ReplaySync {
         token: String,
         identity: DeviceIdentity,
         push: Boolean,
+        includeCredentials: Boolean = false,
+        credentialsPassword: String? = null,
         onStep: (Step) -> Unit,
     ): Report = withContext(Dispatchers.IO) {
         onStep(Step.Preparing)
@@ -261,6 +270,14 @@ object ReplaySync {
             }
             // Last, so a peer never reads a month list ahead of its months.
             onStep(Step.Uploading(plan.upload.size, plan.upload.size))
+            val credentials = if (includeCredentials && !credentialsPassword.isNullOrBlank()) {
+                runCatching {
+                    Backup.sealCredentials(
+                        MethApplication.authStore.exportCredentials(),
+                        credentialsPassword,
+                    )
+                }.getOrNull()
+            } else null
             val manifest = DeviceManifest(
                 deviceId = myId,
                 name = me.deviceName,
@@ -269,6 +286,7 @@ object ReplaySync {
                 versionName = BuildConfig.VERSION_NAME,
                 months = hashes,
                 settings = AppSettings.exportPrefs().mapNotNull { (k, v) -> Backup.PrefValue.of(v)?.let { k to it } }.toMap(),
+                credentials = credentials,
             )
             val written = DriveApi.put(
                 token = token,
@@ -351,6 +369,7 @@ object ReplaySync {
         identity: DeviceIdentity,
         device: RemoteDevice,
         keepLocal: Boolean,
+        credentialsPassword: String? = null,
         onStep: (Step) -> Unit,
     ): Pair<DeviceIdentity, Backup.Summary> = withContext(Dispatchers.IO) {
         val listing = Listing(DriveApi.listAll(token))
@@ -381,8 +400,18 @@ object ReplaySync {
                 else -> a ?: b!!
             }
         }
+        // Verify the login password before touching this phone's data, so a
+        // wrong password leaves settings and listening untouched.
+        val restoredCredentials = manifest.credentials?.let { sealed ->
+            require(!credentialsPassword.isNullOrBlank()) {
+                "This device's backup is protected. Enter its password to restore login data."
+            }
+            Backup.openCredentials(sealed, credentialsPassword)
+                ?: error("That password is not right")
+        }
         ListeningStats.importAll(combined)
         AppSettings.importPrefs(manifest.settings.mapValues { it.value.decoded() })
+        restoredCredentials?.let { Backup.applyCredentials(context, it) }
         SearchHistory.reload()
         Downloads.reload()
 
@@ -403,6 +432,7 @@ object ReplaySync {
             settings = manifest.settings.size,
             from = manifest.versionName,
             at = manifest.updatedAt.toString(),
+            credentials = manifest.credentials != null,
         )
     }
 

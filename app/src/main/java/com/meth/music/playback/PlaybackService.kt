@@ -7274,7 +7274,7 @@ class PlaybackService : MediaLibraryService() {
             return true
         }
         // METH: a download streamed for better quality is not "Local Storage".
-        if (uri != null && streamsOverDownload(mediaId)) return false
+        if (uri != null && (uri.scheme == "http" || uri.scheme == "https") && streamsOverDownload(mediaId)) return false
         val requestUri = mediaItem?.requestMetadata?.mediaUri
         if (requestUri != null && (requestUri.scheme == "file" || requestUri.scheme == "content")) {
             return true
@@ -7288,7 +7288,7 @@ class PlaybackService : MediaLibraryService() {
         if (!localPath.isNullOrBlank()) {
             return true
         }
-        if (Downloads.verifiedSavedUri(mediaId) != null) {
+        if (uri == null && Downloads.verifiedSavedUri(mediaId) != null) {
             return true
         }
         return false

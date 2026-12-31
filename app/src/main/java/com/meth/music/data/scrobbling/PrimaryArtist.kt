@@ -8,4 +8,8 @@ package com.meth.music.data.scrobbling
 internal fun String.primaryArtist(): String =
     split(PRIMARY_ARTIST_SEPARATOR, limit = 2).first().trim().ifBlank { this }
 
-private val PRIMARY_ARTIST_SEPARATOR = Regex("""\s*,\s*|\s+&\s+|\s+＆\s+""")
+// A comma before "The ..." belongs to the artist's own name (Tyler, The Creator).
+private val PRIMARY_ARTIST_SEPARATOR = Regex(
+    """\s*,(?!\s*the\b)\s*|\s+&\s+|\s+＆\s+""",
+    RegexOption.IGNORE_CASE,
+)

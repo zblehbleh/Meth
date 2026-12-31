@@ -140,6 +140,15 @@
     <string name="backup_password_mismatch">Passwords do not match</string>
     <string name="import_backup_password">Password</string>
     <string name="import_backup_password_hint">Only needed for an encrypted backup</string>
+    <string name="unliked_notice">Unliked</string>
+    <string name="drive_logins_header">Logins</string>
+    <string name="drive_logins_title">Backup logins</string>
+    <string name="drive_logins_subtitle">Encrypt and upload this phone\'s logins with its Drive backup</string>
+    <string name="drive_logins_needs_password">Set a password to include logins</string>
+    <string name="drive_logins_password_title">Set a Drive backup password</string>
+    <string name="drive_logins_password_text">Your logins are encrypted with AES-256 on this phone before they are uploaded. You will need this password to restore them on another phone.</string>
+    <string name="drive_restore_password_title">Unlock backup logins</string>
+    <string name="drive_restore_password_text">Enter the backup password to restore %1$s\'s logins.</string>
     <string name="import_backup_title">Impor cadangan?</string>
     <string name="choose_file">Pilih file</string>
     <string name="top_artists">Artis teratas</string>
@@ -1492,6 +1501,7 @@
     <string name="lock_screen_clock_mono">Mono</string>
     <string name="lock_screen_card_style">Player card</string>
     <string name="lock_screen_card_style_sub">How the song card sits over the artwork</string>
+    <string name="lock_screen_card_android">Android</string>
     <string name="lock_screen_card_glass">Glass</string>
     <string name="lock_screen_card_solid">Solid</string>
     <string name="lock_screen_card_minimal">Minimal</string>

@@ -1200,6 +1200,7 @@ class CrossfadeController(
             fadeSeconds = fallbackSeconds,
             mode = CrossfadeMode.SMART,
             advanced = advanced,
+            mixWindow = true,
         )
         // METH: Edit AutoMix. The pair and AutoMix's own plan go to the editor; a transition the
         // listener saved for this pair replaces the plan (and skips the loop mix below).

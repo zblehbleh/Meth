@@ -7,4 +7,4 @@ enum class LockScreenTheme { GLASS, MIDNIGHT, WARM }
 enum class LockScreenClockFont { DEFAULT, SERIF, MONO }
 
 /** How the playing song's card is drawn over the artwork. */
-enum class LockScreenCardStyle { GLASS, SOLID, MINIMAL }
+enum class LockScreenCardStyle { GLASS, SOLID, MINIMAL, ANDROID }

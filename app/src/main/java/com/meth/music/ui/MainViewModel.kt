@@ -124,6 +124,7 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
@@ -1285,7 +1286,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * on a round trip before the heart fills reads as the tap not having
      * registered, and people tap again.
      */
-    fun setLike(videoId: String, status: LikeStatus, song: Song? = null) {
+    private val _unlikeUndo = kotlinx.coroutines.flow.MutableSharedFlow<List<Song>>(extraBufferCapacity = 4)
+    /** Recently unliked songs, so the UI can offer one tap back. */
+    val unlikeUndo = _unlikeUndo.asSharedFlow()
+
+    fun setLike(videoId: String, status: LikeStatus, song: Song? = null, announceUndo: Boolean = true) {
         // Kilex: Sources → "Liked songs go to". Spotify when chosen and the song is found there;
         // YouTube Music when chosen, or as the fallback when Spotify can't.
         val likesTo = AppSettings.sourceSettings.value.likesTo
@@ -1300,6 +1305,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (!toSpotify && !requireSignIn()) return
         val previous = likeStatusOf(videoId)
         if (previous == status) return
+        if (announceUndo && previous == LikeStatus.LIKE && status == LikeStatus.INDIFFERENT && song != null) {
+            _unlikeUndo.tryEmit(listOf(song))
+        }
         LikeState.set(videoId, status)
         viewModelScope.launch {
             val liked = status == LikeStatus.LIKE
@@ -1626,8 +1634,19 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         showLibraryNotice(R.string.meth_unliking_all)
         viewModelScope.launch {
             todo.forEach { song ->
-                setLike(song.videoId, LikeStatus.INDIFFERENT, song)
+                setLike(song.videoId, LikeStatus.INDIFFERENT, song, announceUndo = false)
                 kotlinx.coroutines.delay(LIKE_ALL_GAP_MS)
+            }
+            _unlikeUndo.tryEmit(todo)
+        }
+    }
+
+    /** One tap Undo for the last unlike (or batch): puts them back in Liked Songs. */
+    fun restoreLiked(songs: List<Song>) {
+        if (songs.isEmpty()) return
+        viewModelScope.launch {
+            songs.forEach { song ->
+                setLike(song.videoId, LikeStatus.LIKE, song, announceUndo = false)
             }
         }
     }

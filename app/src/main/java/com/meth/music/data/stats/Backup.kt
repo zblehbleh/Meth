@@ -19,6 +19,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Required
+import kotlinx.serialization.builtins.MapSerializer
+import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.InputStream
@@ -256,6 +258,29 @@ object Backup {
                     Innertube.selectChannel(profile.pageId, profile.dataSyncId, profile.authUser)
                 }
         }
+    }
+
+    /**
+     * The login store, sealed for a Drive manifest. The same AES-GCM envelope
+     * as the local backup, so a Drive copy is protected by the listener's own
+     * password rather than by the Drive account alone.
+     */
+    fun sealCredentials(values: Map<String, String>, password: String): String {
+        val plain = compactJson.encodeToString(MapSerializer(String.serializer(), String.serializer()), values)
+        return compactJson.encodeToString(EncryptedBackupEnvelope.serializer(), BackupCrypto.seal(plain, password))
+    }
+
+    /** Opens a sealed login store, or null when the password is wrong. */
+    fun openCredentials(sealed: String, password: String): Map<String, String>? = runCatching {
+        val envelope = compactJson.decodeFromString(EncryptedBackupEnvelope.serializer(), sealed)
+        val plain = BackupCrypto.open(envelope, password)
+        compactJson.decodeFromString(MapSerializer(String.serializer(), String.serializer()), plain)
+    }.getOrNull()
+
+    /** Applies a restored login store to the encrypted auth store and the live HTTP layer. */
+    fun applyCredentials(context: Context, values: Map<String, String>) {
+        restoreCredentials(context, values)
+        AppSettings.reload()
     }
 
     private fun Context.fileText(name: String): String? = runCatching {

@@ -884,7 +884,9 @@ private val PAD_HEIGHT = 230.dp
 private val PUCK_RADIUS = 19.dp
 private val DOT_RADIUS = 2.5.dp
 private val FADER_HEIGHT = 150.dp
-private val FADER_WIDTH = 34.dp
+// Ten faders share one phone width now: the old 34dp column left the row
+// scrolling rather than fitting, and a two-hand fader is worse than a thin one.
+private val FADER_WIDTH = 24.dp
 private val TRACK_WIDTH = 5.dp
 private val KNOB_RADIUS = 10.dp
 

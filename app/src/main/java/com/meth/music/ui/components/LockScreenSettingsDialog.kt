@@ -123,12 +123,14 @@ fun LockScreenSettingsDialog(onClose: () -> Unit) {
                                     LockScreenCardStyle.GLASS -> R.string.lock_screen_card_glass
                                     LockScreenCardStyle.SOLID -> R.string.lock_screen_card_solid
                                     LockScreenCardStyle.MINIMAL -> R.string.lock_screen_card_minimal
+                                    LockScreenCardStyle.ANDROID -> R.string.lock_screen_card_android
                                 },
                             ),
                             icon = when (it) {
                                 LockScreenCardStyle.GLASS -> SfIcons.BlurOn
                                 LockScreenCardStyle.SOLID -> SfIcons.PlayerScreen
                                 LockScreenCardStyle.MINIMAL -> SfIcons.Fullscreen
+                                LockScreenCardStyle.ANDROID -> SfIcons.Apps
                             },
                         )
                     },
