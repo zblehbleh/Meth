@@ -6202,10 +6202,19 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun collectSongs(
         browseId: String,
         artworkFallback: String? = null,
+        title: String = "",
+        subtitle: String = "",
         onResult: (Result<List<Song>>) -> Unit,
     ) {
         viewModelScope.launch {
-            val result = when (val local = localPageState(browseId)) {
+            val result = if (ExtRef.parse(browseId) != null) {
+                // Extension cards (Spotify playlists/albums) have no YouTube browse id; read their
+                // rows from the extension and match them to YouTube copies the same way bulk download does.
+                val item = ShelfItem(title, subtitle, artworkFallback, videoId = null, browseId = browseId)
+                val songs = runCatching { songsOfCard(item, match = true) }.getOrNull()?.songs.orEmpty()
+                if (songs.isNotEmpty()) Result.success(songs)
+                else Result.failure(IllegalStateException(text(R.string.no_tracks_here)))
+            } else when (val local = localPageState(browseId)) {
                 is UiState.Success -> Result.success(local.data)
                 is UiState.Error -> Result.failure(IllegalStateException(local.message))
                 UiState.Loading -> Result.failure(IllegalStateException(text(R.string.no_tracks_here)))
