@@ -427,6 +427,10 @@ object AppSettings {
     val lockScreenTallArtwork = MutableStateFlow(true)
     val lockScreenQuickActions = MutableStateFlow(true)
     val lockScreenKeepAwake = MutableStateFlow(false)
+    val lockScreenShowArtwork = MutableStateFlow(true)
+    val lockScreenShowDate = MutableStateFlow(true)
+    val lockScreenGlassClock = MutableStateFlow(true)
+    val lockScreenHomeIndicator = MutableStateFlow(true)
 
     fun setLockScreenPlayer(value: Boolean) {
         lockScreenPlayer.value = value
@@ -461,6 +465,26 @@ object AppSettings {
     fun setLockScreenKeepAwake(value: Boolean) {
         lockScreenKeepAwake.value = value
         prefs.edit().putBoolean(KEY_LOCK_SCREEN_KEEP_AWAKE, value).apply()
+    }
+
+    fun setLockScreenShowArtwork(value: Boolean) {
+        lockScreenShowArtwork.value = value
+        prefs.edit().putBoolean(KEY_LOCK_SCREEN_SHOW_ARTWORK, value).apply()
+    }
+
+    fun setLockScreenShowDate(value: Boolean) {
+        lockScreenShowDate.value = value
+        prefs.edit().putBoolean(KEY_LOCK_SCREEN_SHOW_DATE, value).apply()
+    }
+
+    fun setLockScreenGlassClock(value: Boolean) {
+        lockScreenGlassClock.value = value
+        prefs.edit().putBoolean(KEY_LOCK_SCREEN_GLASS_CLOCK, value).apply()
+    }
+
+    fun setLockScreenHomeIndicator(value: Boolean) {
+        lockScreenHomeIndicator.value = value
+        prefs.edit().putBoolean(KEY_LOCK_SCREEN_HOME_INDICATOR, value).apply()
     }
 
     /** METH: Settings → Player: the quality line under the seek bar. */
@@ -1427,6 +1451,10 @@ object AppSettings {
         lockScreenTallArtwork.value = prefs.getBoolean(KEY_LOCK_SCREEN_TALL_ARTWORK, true)
         lockScreenQuickActions.value = prefs.getBoolean(KEY_LOCK_SCREEN_QUICK_ACTIONS, true)
         lockScreenKeepAwake.value = prefs.getBoolean(KEY_LOCK_SCREEN_KEEP_AWAKE, false)
+        lockScreenShowArtwork.value = prefs.getBoolean(KEY_LOCK_SCREEN_SHOW_ARTWORK, true)
+        lockScreenShowDate.value = prefs.getBoolean(KEY_LOCK_SCREEN_SHOW_DATE, true)
+        lockScreenGlassClock.value = prefs.getBoolean(KEY_LOCK_SCREEN_GLASS_CLOCK, true)
+        lockScreenHomeIndicator.value = prefs.getBoolean(KEY_LOCK_SCREEN_HOME_INDICATOR, true)
         showQualityLabel.value = prefs.getBoolean(KEY_SHOW_QUALITY_LABEL, true)
         showStoryButton.value = prefs.getBoolean(KEY_SHOW_STORY_BUTTON, true)
         showOutputCaption.value = prefs.getBoolean(KEY_SHOW_OUTPUT_CAPTION, true)
@@ -3146,6 +3174,10 @@ object AppSettings {
     private const val KEY_LOCK_SCREEN_TALL_ARTWORK = "lock_screen_tall_artwork"
     private const val KEY_LOCK_SCREEN_QUICK_ACTIONS = "lock_screen_quick_actions"
     private const val KEY_LOCK_SCREEN_KEEP_AWAKE = "lock_screen_keep_awake"
+    private const val KEY_LOCK_SCREEN_SHOW_ARTWORK = "lock_screen_show_artwork"
+    private const val KEY_LOCK_SCREEN_SHOW_DATE = "lock_screen_show_date"
+    private const val KEY_LOCK_SCREEN_GLASS_CLOCK = "lock_screen_glass_clock"
+    private const val KEY_LOCK_SCREEN_HOME_INDICATOR = "lock_screen_home_indicator"
     private const val KEY_SHOW_QUALITY_LABEL = "meth_show_quality_label"
     private const val KEY_SHOW_STORY_BUTTON = "meth_show_story_button"
     private const val KEY_SHOW_OUTPUT_CAPTION = "meth_show_output_caption"

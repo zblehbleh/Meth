@@ -219,6 +219,7 @@ internal fun LockScreenPlayer(
     onOpenApp: () -> Unit,
 ) {
     val largeClock by AppSettings.lockScreenLargeClock.collectAsStateWithLifecycle()
+    val homeIndicator by AppSettings.lockScreenHomeIndicator.collectAsStateWithLifecycle()
     val controller = rememberMediaController()
     val player = rememberPlayerState(controller)
     val song = player.song
@@ -357,12 +358,14 @@ internal fun LockScreenPlayer(
             }
         }
 
-        HomeIndicator(
-            Modifier
-                .align(Alignment.BottomCenter)
-                .padding(bottom = 8.dp)
-                .graphicsLayer { translationY = lift.value * 0.4f },
-        )
+        if (homeIndicator) {
+            HomeIndicator(
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 8.dp)
+                    .graphicsLayer { translationY = lift.value * 0.4f },
+            )
+        }
     }
 }
 
@@ -394,7 +397,8 @@ private fun LockScreenSleeve(
     val blur = rememberFullArtworkBlurImage(remoteArt, PLAYER_ART_PX)
     val tallArtwork by AppSettings.lockScreenTallArtwork.collectAsStateWithLifecycle()
     val animatedArtwork by AppSettings.lockScreenAnimatedArtwork.collectAsStateWithLifecycle()
-    val canvas = rememberCanvasArtwork(song).takeIf { animatedArtwork }
+    val showArtwork by AppSettings.lockScreenShowArtwork.collectAsStateWithLifecycle()
+    val canvas = rememberCanvasArtwork(song).takeIf { animatedArtwork && showArtwork }
     // The rendition the main player picks at this width, so the clip it has
     // already cached is the one played here rather than a second download.
     val clip = remember(canvas, width) { canvas?.lockScreenRendition(width) }
@@ -424,8 +428,8 @@ private fun LockScreenSleeve(
 
     Box(Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxSize().hazeSource(haze)) {
-            SleeveBackdrop(blur, backdropFrame, Modifier.fillMaxSize())
-            if (stillAlpha > 0f && artworkUrl != null) {
+            if (showArtwork) SleeveBackdrop(blur, backdropFrame, Modifier.fillMaxSize())
+            if (showArtwork && stillAlpha > 0f && artworkUrl != null) {
                 AsyncImage(
                     // The player's own request: its decode, not a second one.
                     model = lockScreenCoverRequest(context, remoteArt).build(),
@@ -442,7 +446,7 @@ private fun LockScreenSleeve(
                         .edgeFade(top = ART_TOP_FADE_FRACTION, bottom = ART_FADE_FRACTION),
                 )
             }
-            if (clip != null) {
+            if (showArtwork && clip != null) {
                 // Same footprint as the still: full width, centred, the clip's own
                 // height. A Spotify Canvas is the whole screen instead.
                 val clipBox = if (spotify) Modifier.fillMaxSize() else Modifier
@@ -495,15 +499,17 @@ private fun LockScreenSleeve(
 
         // The blur under the status bar and the clock: the sleeve's top edge
         // goes soft rather than ending at the glass.
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .height(topBlurHeight)
-                .lockGlass(haze, edgeBlurStyle) {
-                    mask = Brush.verticalGradient(0f to Color.Black, 0.55f to Color.Black.copy(alpha = 0.6f), 1f to Color.Transparent)
-                }
-                .background(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.32f), 1f to Color.Transparent)),
-        )
+        if (showArtwork) {
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(topBlurHeight)
+                    .lockGlass(haze, edgeBlurStyle) {
+                        mask = Brush.verticalGradient(0f to Color.Black, 0.55f to Color.Black.copy(alpha = 0.6f), 1f to Color.Transparent)
+                    }
+                    .background(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.32f), 1f to Color.Transparent)),
+            )
+        }
 
         // A Canvas has no blurred cover under its foot to melt into, so the
         // card and the buttons get a blurred, dimmed band of their own.
@@ -809,6 +815,8 @@ private fun LockScreenChrome(
 @Composable
 private fun LockScreenClock(large: Boolean, haze: HazeState?, modifier: Modifier = Modifier) {
     val context = LocalContext.current
+    val showDate by AppSettings.lockScreenShowDate.collectAsStateWithLifecycle()
+    val glass by AppSettings.lockScreenGlassClock.collectAsStateWithLifecycle()
     var now by remember { mutableStateOf(LocalDateTime.now()) }
     LaunchedEffect(Unit) {
         while (true) {
@@ -827,12 +835,14 @@ private fun LockScreenClock(large: Boolean, haze: HazeState?, modifier: Modifier
     val family = MaterialTheme.typography.titleLarge.fontFamily
     if (large) {
         Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(
-                text = now.format(dateFormat),
-                style = TextStyle(fontFamily = family, fontSize = 23.sp, fontWeight = FontWeight.W700, letterSpacing = 0.sp),
-                color = Color.White.copy(alpha = 0.84f),
-                modifier = Modifier.additiveChrome(true),
-            )
+            if (showDate) {
+                Text(
+                    text = now.format(dateFormat),
+                    style = TextStyle(fontFamily = family, fontSize = 23.sp, fontWeight = FontWeight.W700, letterSpacing = 0.sp),
+                    color = Color.White.copy(alpha = 0.84f),
+                    modifier = Modifier.additiveChrome(true),
+                )
+            }
             val timeStyle = TextStyle(
                 fontFamily = family,
                 fontSize = 104.sp,
@@ -842,8 +852,13 @@ private fun LockScreenClock(large: Boolean, haze: HazeState?, modifier: Modifier
                 fontFeatureSettings = CLOCK_FEATURES,
                 lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.Both),
             )
-            if (haze != null) {
-                GlassText(now.format(timeFormat), timeStyle, haze, Modifier.padding(top = LARGE_CLOCK_GAP))
+            if (haze != null && glass) {
+                GlassText(
+                    now.format(timeFormat),
+                    timeStyle,
+                    haze,
+                    if (showDate) Modifier.padding(top = LARGE_CLOCK_GAP) else Modifier,
+                )
             } else {
                 Text(now.format(timeFormat), style = timeStyle, color = Color.White)
             }
@@ -863,13 +878,15 @@ private fun LockScreenClock(large: Boolean, haze: HazeState?, modifier: Modifier
             color = Color.White.copy(alpha = 0.86f),
             modifier = Modifier.additiveChrome(true),
         )
-        Spacer(Modifier.width(22.dp))
-        Text(
-            text = now.format(dateFormat),
-            style = TextStyle(fontFamily = family, fontSize = 25.sp, fontWeight = FontWeight.W700, letterSpacing = (-0.2).sp),
-            color = VibrantChromeInk,
-            modifier = Modifier.vibrantChrome(true),
-        )
+        if (showDate) {
+            Spacer(Modifier.width(22.dp))
+            Text(
+                text = now.format(dateFormat),
+                style = TextStyle(fontFamily = family, fontSize = 25.sp, fontWeight = FontWeight.W700, letterSpacing = (-0.2).sp),
+                color = VibrantChromeInk,
+                modifier = Modifier.vibrantChrome(true),
+            )
+        }
     }
 }
 

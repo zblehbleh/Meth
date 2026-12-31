@@ -35,6 +35,10 @@ fun LockScreenSettingsDialog(onClose: () -> Unit) {
     val tallArtwork by AppSettings.lockScreenTallArtwork.collectAsStateWithLifecycle()
     val quickActions by AppSettings.lockScreenQuickActions.collectAsStateWithLifecycle()
     val keepAwake by AppSettings.lockScreenKeepAwake.collectAsStateWithLifecycle()
+    val showArtwork by AppSettings.lockScreenShowArtwork.collectAsStateWithLifecycle()
+    val showDate by AppSettings.lockScreenShowDate.collectAsStateWithLifecycle()
+    val glassClock by AppSettings.lockScreenGlassClock.collectAsStateWithLifecycle()
+    val homeIndicator by AppSettings.lockScreenHomeIndicator.collectAsStateWithLifecycle()
 
     MethModalSheet(
         onDismissRequest = onClose,
@@ -86,6 +90,46 @@ fun LockScreenSettingsDialog(onClose: () -> Unit) {
                         IosSwitch(checked = quickActions, onCheckedChange = AppSettings::setLockScreenQuickActions)
                     },
                     onClick = { AppSettings.setLockScreenQuickActions(!quickActions) },
+                )
+                RowDivider()
+                SettingsRow(
+                    icon = SfIcons.Photo,
+                    title = stringResource(R.string.lock_screen_show_artwork),
+                    subtitle = stringResource(R.string.lock_screen_show_artwork_sub),
+                    trailing = {
+                        IosSwitch(checked = showArtwork, onCheckedChange = AppSettings::setLockScreenShowArtwork)
+                    },
+                    onClick = { AppSettings.setLockScreenShowArtwork(!showArtwork) },
+                )
+                RowDivider()
+                SettingsRow(
+                    icon = SfIcons.Clock,
+                    title = stringResource(R.string.lock_screen_show_date),
+                    subtitle = stringResource(R.string.lock_screen_show_date_sub),
+                    trailing = {
+                        IosSwitch(checked = showDate, onCheckedChange = AppSettings::setLockScreenShowDate)
+                    },
+                    onClick = { AppSettings.setLockScreenShowDate(!showDate) },
+                )
+                RowDivider()
+                SettingsRow(
+                    icon = SfIcons.AutoAwesome,
+                    title = stringResource(R.string.lock_screen_glass_clock),
+                    subtitle = stringResource(R.string.lock_screen_glass_clock_sub),
+                    trailing = {
+                        IosSwitch(checked = glassClock, onCheckedChange = AppSettings::setLockScreenGlassClock)
+                    },
+                    onClick = { AppSettings.setLockScreenGlassClock(!glassClock) },
+                )
+                RowDivider()
+                SettingsRow(
+                    icon = SfIcons.Home,
+                    title = stringResource(R.string.lock_screen_home_indicator),
+                    subtitle = stringResource(R.string.lock_screen_home_indicator_sub),
+                    trailing = {
+                        IosSwitch(checked = homeIndicator, onCheckedChange = AppSettings::setLockScreenHomeIndicator)
+                    },
+                    onClick = { AppSettings.setLockScreenHomeIndicator(!homeIndicator) },
                 )
                 RowDivider()
                 SettingsRow(

@@ -1463,4 +1463,12 @@
     <string name="lock_screen_quick_actions_sub">Show the flashlight and METH buttons</string>
     <string name="lock_screen_keep_awake">Keep screen awake</string>
     <string name="lock_screen_keep_awake_sub">Keep the lock screen player lit while it is open</string>
+    <string name="lock_screen_show_artwork">Show artwork</string>
+    <string name="lock_screen_show_artwork_sub">Show cover art and animations behind the clock</string>
+    <string name="lock_screen_show_date">Show date</string>
+    <string name="lock_screen_show_date_sub">Show the date next to the clock</string>
+    <string name="lock_screen_glass_clock">Glass clock</string>
+    <string name="lock_screen_glass_clock_sub">Use the translucent liquid glass style for the large clock</string>
+    <string name="lock_screen_home_indicator">Home indicator</string>
+    <string name="lock_screen_home_indicator_sub">Show the swipe bar at the bottom of the lock screen</string>
 </resources>
