@@ -431,6 +431,9 @@ object AppSettings {
     val lockScreenShowDate = MutableStateFlow(true)
     val lockScreenGlassClock = MutableStateFlow(true)
     val lockScreenHomeIndicator = MutableStateFlow(true)
+    val lockScreenTheme = MutableStateFlow(LockScreenTheme.GLASS)
+    val lockScreenClockFont = MutableStateFlow(LockScreenClockFont.DEFAULT)
+    val lockScreenCardStyle = MutableStateFlow(LockScreenCardStyle.GLASS)
 
     fun setLockScreenPlayer(value: Boolean) {
         lockScreenPlayer.value = value
@@ -485,6 +488,21 @@ object AppSettings {
     fun setLockScreenHomeIndicator(value: Boolean) {
         lockScreenHomeIndicator.value = value
         prefs.edit().putBoolean(KEY_LOCK_SCREEN_HOME_INDICATOR, value).apply()
+    }
+
+    fun setLockScreenTheme(value: LockScreenTheme) {
+        lockScreenTheme.value = value
+        prefs.edit().putString(KEY_LOCK_SCREEN_THEME, value.name).apply()
+    }
+
+    fun setLockScreenClockFont(value: LockScreenClockFont) {
+        lockScreenClockFont.value = value
+        prefs.edit().putString(KEY_LOCK_SCREEN_CLOCK_FONT, value.name).apply()
+    }
+
+    fun setLockScreenCardStyle(value: LockScreenCardStyle) {
+        lockScreenCardStyle.value = value
+        prefs.edit().putString(KEY_LOCK_SCREEN_CARD_STYLE, value.name).apply()
     }
 
     /** METH: Settings → Player: the quality line under the seek bar. */
@@ -1455,6 +1473,15 @@ object AppSettings {
         lockScreenShowDate.value = prefs.getBoolean(KEY_LOCK_SCREEN_SHOW_DATE, true)
         lockScreenGlassClock.value = prefs.getBoolean(KEY_LOCK_SCREEN_GLASS_CLOCK, true)
         lockScreenHomeIndicator.value = prefs.getBoolean(KEY_LOCK_SCREEN_HOME_INDICATOR, true)
+        lockScreenTheme.value = prefs.getString(KEY_LOCK_SCREEN_THEME, null)
+            ?.let { name -> LockScreenTheme.entries.firstOrNull { it.name == name } }
+            ?: LockScreenTheme.GLASS
+        lockScreenClockFont.value = prefs.getString(KEY_LOCK_SCREEN_CLOCK_FONT, null)
+            ?.let { name -> LockScreenClockFont.entries.firstOrNull { it.name == name } }
+            ?: LockScreenClockFont.DEFAULT
+        lockScreenCardStyle.value = prefs.getString(KEY_LOCK_SCREEN_CARD_STYLE, null)
+            ?.let { name -> LockScreenCardStyle.entries.firstOrNull { it.name == name } }
+            ?: LockScreenCardStyle.GLASS
         showQualityLabel.value = prefs.getBoolean(KEY_SHOW_QUALITY_LABEL, true)
         showStoryButton.value = prefs.getBoolean(KEY_SHOW_STORY_BUTTON, true)
         showOutputCaption.value = prefs.getBoolean(KEY_SHOW_OUTPUT_CAPTION, true)
@@ -3178,6 +3205,9 @@ object AppSettings {
     private const val KEY_LOCK_SCREEN_SHOW_DATE = "lock_screen_show_date"
     private const val KEY_LOCK_SCREEN_GLASS_CLOCK = "lock_screen_glass_clock"
     private const val KEY_LOCK_SCREEN_HOME_INDICATOR = "lock_screen_home_indicator"
+    private const val KEY_LOCK_SCREEN_THEME = "lock_screen_theme"
+    private const val KEY_LOCK_SCREEN_CLOCK_FONT = "lock_screen_clock_font"
+    private const val KEY_LOCK_SCREEN_CARD_STYLE = "lock_screen_card_style"
     private const val KEY_SHOW_QUALITY_LABEL = "meth_show_quality_label"
     private const val KEY_SHOW_STORY_BUTTON = "meth_show_story_button"
     private const val KEY_SHOW_OUTPUT_CAPTION = "meth_show_output_caption"

@@ -142,6 +142,15 @@
     <string name="export_data_subtitle">Ayarlar ve dinleme geçmişi, tek bir JSON dosyası olarak</string>
     <string name="import_data">Verileri içe aktar</string>
     <string name="import_data_subtitle">Bu cihazdaki ayarları ve geçmişi değiştirir</string>
+    <string name="export_with_logins">Export with login data</string>
+    <string name="export_with_logins_sub">Includes YouTube, Discord and service logins, encrypted with a password</string>
+    <string name="export_with_logins_text">This backup includes your logins. Set a password to encrypt it with AES-256. You will need the same password to restore this file.</string>
+    <string name="backup_password">Password</string>
+    <string name="backup_password_confirm">Confirm password</string>
+    <string name="backup_password_short">Use at least 6 characters</string>
+    <string name="backup_password_mismatch">Passwords do not match</string>
+    <string name="import_backup_password">Password</string>
+    <string name="import_backup_password_hint">Only needed for an encrypted backup</string>
     <string name="import_backup_title">Bir yedek içe aktarılsın mı?</string>
     <string name="choose_file">Dosya seç</string>
     <string name="top_artists">En çok dinlenen sanatçılar</string>
@@ -1454,4 +1463,19 @@
     <string name="lock_screen_glass_clock_sub">Use the translucent liquid glass style for the large clock</string>
     <string name="lock_screen_home_indicator">Home indicator</string>
     <string name="lock_screen_home_indicator_sub">Show the swipe bar at the bottom of the lock screen</string>
+    <string name="lock_screen_theme">Theme</string>
+    <string name="lock_screen_theme_sub">The colour and material of the lock screen</string>
+    <string name="lock_screen_theme_glass">Glass</string>
+    <string name="lock_screen_theme_midnight">Midnight</string>
+    <string name="lock_screen_theme_warm">Warm</string>
+    <string name="lock_screen_clock_font">Clock style</string>
+    <string name="lock_screen_clock_font_sub">The typeface of the time and date</string>
+    <string name="lock_screen_clock_default">Default</string>
+    <string name="lock_screen_clock_serif">Serif</string>
+    <string name="lock_screen_clock_mono">Mono</string>
+    <string name="lock_screen_card_style">Player card</string>
+    <string name="lock_screen_card_style_sub">How the song card sits over the artwork</string>
+    <string name="lock_screen_card_glass">Glass</string>
+    <string name="lock_screen_card_solid">Solid</string>
+    <string name="lock_screen_card_minimal">Minimal</string>
 </resources>

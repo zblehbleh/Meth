@@ -109,6 +109,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
@@ -132,6 +133,9 @@ import com.meth.music.data.model.PLAYER_ART_PX
 import com.meth.music.data.model.Song
 import com.meth.music.data.model.artworkAt
 import com.meth.music.data.settings.AppSettings
+import com.meth.music.data.settings.LockScreenCardStyle
+import com.meth.music.data.settings.LockScreenClockFont
+import com.meth.music.data.settings.LockScreenTheme
 import com.meth.music.playback.ACTION_TOGGLE_FAVORITE
 import com.meth.music.playback.rememberMediaController
 import com.meth.music.playback.rememberPlayerState
@@ -398,6 +402,7 @@ private fun LockScreenSleeve(
     val tallArtwork by AppSettings.lockScreenTallArtwork.collectAsStateWithLifecycle()
     val animatedArtwork by AppSettings.lockScreenAnimatedArtwork.collectAsStateWithLifecycle()
     val showArtwork by AppSettings.lockScreenShowArtwork.collectAsStateWithLifecycle()
+    val theme by AppSettings.lockScreenTheme.collectAsStateWithLifecycle()
     val canvas = rememberCanvasArtwork(song).takeIf { animatedArtwork && showArtwork }
     // The rendition the main player picks at this width, so the clip it has
     // already cached is the one played here rather than a second download.
@@ -495,6 +500,14 @@ private fun LockScreenSleeve(
                     )
                 }
             }
+        }
+
+        // The chosen theme's wash over the sleeve. Glass leaves the cover as it is;
+        // Midnight settles it into the dark, Warm gives it a lamp-lit cast.
+        when (theme) {
+            LockScreenTheme.GLASS -> Unit
+            LockScreenTheme.MIDNIGHT -> Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.42f)))
+            LockScreenTheme.WARM -> Box(Modifier.fillMaxSize().background(Color(0xFF5B2B16).copy(alpha = 0.22f)))
         }
 
         // The blur under the status bar and the clock: the sleeve's top edge
@@ -639,6 +652,26 @@ private val buttonGlassStyle = HazeStyle(
     noiseFactor = 0f,
     fallbackTint = HazeTint(Color.Black.copy(alpha = 0.38f)),
 )
+
+private val warmButtonGlassStyle = HazeStyle(
+    backgroundColor = Color.Transparent,
+    tints = listOf(HazeTint(Color(0xFFFF8A65).copy(alpha = 0.16f))),
+    blurRadius = 24.dp,
+    noiseFactor = 0f,
+    fallbackTint = HazeTint(Color(0xFF3E2418).copy(alpha = 0.55f)),
+)
+
+private fun LockScreenTheme.solidCardFill(): Color = when (this) {
+    LockScreenTheme.GLASS -> Color(0xE61B1B1D)
+    LockScreenTheme.MIDNIGHT -> Color(0xF009090B)
+    LockScreenTheme.WARM -> Color(0xEA3A2218)
+}
+
+private fun LockScreenTheme.cardBorder(): Brush = when (this) {
+    LockScreenTheme.GLASS -> Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.30f), Color.White.copy(alpha = 0.12f)))
+    LockScreenTheme.MIDNIGHT -> Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.13f), Color.White.copy(alpha = 0.05f)))
+    LockScreenTheme.WARM -> Brush.verticalGradient(listOf(Color(0xFFFFB38A).copy(alpha = 0.30f), Color(0xFFFF8A65).copy(alpha = 0.10f)))
+}
 
 /**
  * The content's [top] and [bottom] shares dissolve on a smootherstep, into
@@ -817,6 +850,7 @@ private fun LockScreenClock(large: Boolean, haze: HazeState?, modifier: Modifier
     val context = LocalContext.current
     val showDate by AppSettings.lockScreenShowDate.collectAsStateWithLifecycle()
     val glass by AppSettings.lockScreenGlassClock.collectAsStateWithLifecycle()
+    val clockFont by AppSettings.lockScreenClockFont.collectAsStateWithLifecycle()
     var now by remember { mutableStateOf(LocalDateTime.now()) }
     LaunchedEffect(Unit) {
         while (true) {
@@ -832,7 +866,11 @@ private fun LockScreenClock(large: Boolean, haze: HazeState?, modifier: Modifier
     val dateFormat = remember(locale, large) {
         DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, "EEEMMMd"), locale)
     }
-    val family = MaterialTheme.typography.titleLarge.fontFamily
+    val family = when (clockFont) {
+        LockScreenClockFont.DEFAULT -> MaterialTheme.typography.titleLarge.fontFamily
+        LockScreenClockFont.SERIF -> FontFamily.Serif
+        LockScreenClockFont.MONO -> FontFamily.Monospace
+    }
     if (large) {
         Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
             if (showDate) {
@@ -1023,6 +1061,13 @@ private fun MediaCard(
     val liked = if (deviceLikes) song.localUri?.let { it in offlineLiked } == true
         else likeOverrides[song.videoId] == LikeStatus.LIKE
 
+    val theme by AppSettings.lockScreenTheme.collectAsStateWithLifecycle()
+    val cardStyle by AppSettings.lockScreenCardStyle.collectAsStateWithLifecycle()
+    val surface = when (cardStyle) {
+        LockScreenCardStyle.GLASS -> Modifier.clip(CardShape).lockGlass(haze, cardGlassStyle)
+        LockScreenCardStyle.SOLID -> Modifier.clip(CardShape).background(theme.solidCardFill())
+        LockScreenCardStyle.MINIMAL -> Modifier.clip(CardShape).background(Color.Black.copy(alpha = 0.20f))
+    }
     LockScreenNowPlaying(
         song = song,
         isPlaying = isPlaying,
@@ -1054,9 +1099,11 @@ private fun MediaCard(
         onToggleLyrics = onToggleLyrics,
         swipe = swipe,
         modifier = modifier
-            .clip(CardShape)
-            .lockGlass(haze, cardGlassStyle)
-            .border(0.8.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.30f), Color.White.copy(alpha = 0.12f))), CardShape)
+            .then(surface)
+            .then(
+                if (cardStyle == LockScreenCardStyle.MINIMAL) Modifier
+                else Modifier.border(0.8.dp, theme.cardBorder(), CardShape),
+            )
             .padding(start = 18.dp, end = 18.dp, top = 16.dp, bottom = 6.dp),
     )
 }
@@ -1073,13 +1120,18 @@ private fun QuickAction(
     haze: HazeState,
     onClick: () -> Unit,
 ) {
+    val theme by AppSettings.lockScreenTheme.collectAsStateWithLifecycle()
     Box(
         Modifier
             .size(QUICK_ACTION_SIZE)
             .clip(CircleShape)
             .then(
-                if (active) Modifier.background(Color.White)
-                else Modifier.lockGlass(haze, buttonGlassStyle),
+                when {
+                    active -> Modifier.background(Color.White)
+                    theme == LockScreenTheme.MIDNIGHT -> Modifier.background(Color(0xE61A1A1C))
+                    theme == LockScreenTheme.WARM -> Modifier.lockGlass(haze, warmButtonGlassStyle)
+                    else -> Modifier.lockGlass(haze, buttonGlassStyle)
+                },
             )
             .border(0.8.dp, Color.White.copy(alpha = if (active) 0f else 0.18f), CircleShape)
             .clickable(

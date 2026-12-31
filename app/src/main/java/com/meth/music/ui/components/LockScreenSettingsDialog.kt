@@ -16,11 +16,16 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.meth.music.R
 import com.meth.music.data.settings.AppSettings
+import com.meth.music.data.settings.LockScreenCardStyle
+import com.meth.music.data.settings.LockScreenClockFont
+import com.meth.music.data.settings.LockScreenTheme
 import com.meth.music.ui.icons.SfIcons
 import com.meth.music.ui.screens.RowDivider
 import com.meth.music.ui.screens.SettingsGroup
 import com.meth.music.ui.screens.SettingsPageTitle
 import com.meth.music.ui.screens.SettingsRow
+import com.meth.music.ui.screens.TileOption
+import com.meth.music.ui.screens.TilePicker
 
 /**
  * Lightweight customisation for the full-screen lock screen player. The flags already drive
@@ -39,6 +44,9 @@ fun LockScreenSettingsDialog(onClose: () -> Unit) {
     val showDate by AppSettings.lockScreenShowDate.collectAsStateWithLifecycle()
     val glassClock by AppSettings.lockScreenGlassClock.collectAsStateWithLifecycle()
     val homeIndicator by AppSettings.lockScreenHomeIndicator.collectAsStateWithLifecycle()
+    val theme by AppSettings.lockScreenTheme.collectAsStateWithLifecycle()
+    val clockFont by AppSettings.lockScreenClockFont.collectAsStateWithLifecycle()
+    val cardStyle by AppSettings.lockScreenCardStyle.collectAsStateWithLifecycle()
 
     MethModalSheet(
         onDismissRequest = onClose,
@@ -52,6 +60,83 @@ fun LockScreenSettingsDialog(onClose: () -> Unit) {
         ) {
             SettingsPageTitle(stringResource(R.string.lock_screen_settings_title))
             SettingsGroup {
+                SettingsRow(
+                    icon = SfIcons.Appearance,
+                    title = stringResource(R.string.lock_screen_theme),
+                    subtitle = stringResource(R.string.lock_screen_theme_sub),
+                )
+                TilePicker(
+                    options = LockScreenTheme.entries.map {
+                        TileOption(
+                            stringResource(
+                                when (it) {
+                                    LockScreenTheme.GLASS -> R.string.lock_screen_theme_glass
+                                    LockScreenTheme.MIDNIGHT -> R.string.lock_screen_theme_midnight
+                                    LockScreenTheme.WARM -> R.string.lock_screen_theme_warm
+                                },
+                            ),
+                            icon = when (it) {
+                                LockScreenTheme.GLASS -> SfIcons.Gradient
+                                LockScreenTheme.MIDNIGHT -> SfIcons.BlurOn
+                                LockScreenTheme.WARM -> SfIcons.Palette
+                            },
+                        )
+                    },
+                    selectedIndex = LockScreenTheme.entries.indexOf(theme),
+                    onSelect = { AppSettings.setLockScreenTheme(LockScreenTheme.entries[it]) },
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
+                )
+                RowDivider()
+                SettingsRow(
+                    icon = SfIcons.Font,
+                    title = stringResource(R.string.lock_screen_clock_font),
+                    subtitle = stringResource(R.string.lock_screen_clock_font_sub),
+                )
+                TilePicker(
+                    options = LockScreenClockFont.entries.map {
+                        TileOption(
+                            stringResource(
+                                when (it) {
+                                    LockScreenClockFont.DEFAULT -> R.string.lock_screen_clock_default
+                                    LockScreenClockFont.SERIF -> R.string.lock_screen_clock_serif
+                                    LockScreenClockFont.MONO -> R.string.lock_screen_clock_mono
+                                },
+                            ),
+                            icon = SfIcons.Font,
+                        )
+                    },
+                    selectedIndex = LockScreenClockFont.entries.indexOf(clockFont),
+                    onSelect = { AppSettings.setLockScreenClockFont(LockScreenClockFont.entries[it]) },
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
+                )
+                RowDivider()
+                SettingsRow(
+                    icon = SfIcons.PlayerScreen,
+                    title = stringResource(R.string.lock_screen_card_style),
+                    subtitle = stringResource(R.string.lock_screen_card_style_sub),
+                )
+                TilePicker(
+                    options = LockScreenCardStyle.entries.map {
+                        TileOption(
+                            stringResource(
+                                when (it) {
+                                    LockScreenCardStyle.GLASS -> R.string.lock_screen_card_glass
+                                    LockScreenCardStyle.SOLID -> R.string.lock_screen_card_solid
+                                    LockScreenCardStyle.MINIMAL -> R.string.lock_screen_card_minimal
+                                },
+                            ),
+                            icon = when (it) {
+                                LockScreenCardStyle.GLASS -> SfIcons.BlurOn
+                                LockScreenCardStyle.SOLID -> SfIcons.PlayerScreen
+                                LockScreenCardStyle.MINIMAL -> SfIcons.Fullscreen
+                            },
+                        )
+                    },
+                    selectedIndex = LockScreenCardStyle.entries.indexOf(cardStyle),
+                    onSelect = { AppSettings.setLockScreenCardStyle(LockScreenCardStyle.entries[it]) },
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
+                )
+                RowDivider()
                 SettingsRow(
                     icon = SfIcons.Clock,
                     title = stringResource(R.string.lock_screen_large_clock),

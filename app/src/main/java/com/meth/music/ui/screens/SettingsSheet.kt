@@ -13,6 +13,7 @@ import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import android.widget.Toast
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -367,6 +368,9 @@ fun SettingsScreen(
     var exportStatus by remember { mutableStateOf<String?>(null) }
     var importStatus by remember { mutableStateOf<String?>(null) }
     var confirmImport by remember { mutableStateOf(false) }
+    var showEncryptedExport by remember { mutableStateOf(false) }
+    var pendingExportOptions by remember { mutableStateOf(Backup.ExportOptions()) }
+    var pendingImportPassword by remember { mutableStateOf<String?>(null) }
     var confirmClearSongCache by remember { mutableStateOf(false) }
     var confirmDeleteAutomixModel by remember { mutableStateOf(false) }
     var showPerformanceWarning by remember { mutableStateOf(false) }
@@ -404,7 +408,7 @@ fun SettingsScreen(
     ) { target ->
         if (target == null) return@rememberLauncherForActivityResult
         backupScope.launch {
-            exportStatus = Backup.exportTo(context, target).fold(
+            exportStatus = Backup.exportTo(context, target, pendingExportOptions).fold(
                 onSuccess = { months ->
                     context.getString(R.string.export_succeeded, context.countOfMonths(months))
                 },
@@ -419,7 +423,7 @@ fun SettingsScreen(
     ) { source ->
         if (source == null) return@rememberLauncherForActivityResult
         backupScope.launch {
-            importStatus = Backup.importFrom(context, source).fold(
+            importStatus = Backup.importFrom(context, source, pendingImportPassword).fold(
                 onSuccess = {
                     context.getString(R.string.import_succeeded, context.countOfMonths(it.months), it.from)
                 },
@@ -1993,7 +1997,19 @@ fun SettingsScreen(
                     icon = SfIcons.FileUpload,
                     title = exportDataTitle,
                     subtitle = exportStatus ?: stringResource(R.string.export_data_subtitle),
-                    onClick = { exportPicker.launch(Backup.suggestedName()) },
+                    onClick = {
+                        pendingExportOptions = Backup.ExportOptions()
+                        exportPicker.launch(Backup.suggestedName())
+                    },
+                )
+            }
+            val exportWithLoginsTitle = stringResource(R.string.export_with_logins)
+            row(exportWithLoginsTitle, "backup", "login", "password", "encrypted", "aes") {
+                SettingsRow(
+                    icon = SfIcons.Key,
+                    title = exportWithLoginsTitle,
+                    subtitle = stringResource(R.string.export_with_logins_sub),
+                    onClick = { showEncryptedExport = true },
                 )
             }
             val importDataTitle = stringResource(R.string.import_data)
@@ -2501,6 +2517,71 @@ fun SettingsScreen(
         )
     }
 
+    if (showEncryptedExport) {
+        var passwordInput by remember { mutableStateOf("") }
+        var confirmInput by remember { mutableStateOf("") }
+        var passwordError by remember { mutableStateOf<String?>(null) }
+        com.meth.music.ui.components.MethAlertDialog(
+            onDismissRequest = { showEncryptedExport = false },
+            title = { Text(stringResource(R.string.export_with_logins)) },
+            text = {
+                Column {
+                    Text(stringResource(R.string.export_with_logins_text))
+                    Spacer(Modifier.height(12.dp))
+                    if (passwordError != null) {
+                        Text(
+                            text = passwordError!!,
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.padding(bottom = 8.dp),
+                        )
+                    }
+                    OutlinedTextField(
+                        value = passwordInput,
+                        onValueChange = { passwordInput = it },
+                        label = { Text(stringResource(R.string.backup_password)) },
+                        singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = confirmInput,
+                        onValueChange = { confirmInput = it },
+                        label = { Text(stringResource(R.string.backup_password_confirm)) },
+                        singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    passwordError = when {
+                        passwordInput.length < 6 -> context.getString(R.string.backup_password_short)
+                        passwordInput != confirmInput -> context.getString(R.string.backup_password_mismatch)
+                        else -> null
+                    }
+                    if (passwordError == null) {
+                        pendingExportOptions = Backup.ExportOptions(
+                            includeCredentials = true,
+                            password = passwordInput,
+                        )
+                        showEncryptedExport = false
+                        exportPicker.launch(Backup.suggestedName())
+                    }
+                }) {
+                    Text(stringResource(R.string.choose_file))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showEncryptedExport = false }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            },
+        )
+    }
+
     // Asked before the picker opens rather than after a file is chosen: the
     // thing being confirmed is that this device's own history is about to be
     // thrown away, and that is true whichever file gets picked.
@@ -2509,12 +2590,28 @@ fun SettingsScreen(
             onDismissRequest = { confirmImport = false },
             title = { Text(stringResource(R.string.import_backup_title)) },
             text = {
-                Text(stringResource(R.string.import_backup_warning))
+                var importPassword by remember { mutableStateOf("") }
+                Column {
+                    Text(stringResource(R.string.import_backup_warning))
+                    Spacer(Modifier.height(12.dp))
+                    OutlinedTextField(
+                        value = importPassword,
+                        onValueChange = {
+                            importPassword = it
+                            pendingImportPassword = it.trim().ifBlank { null }
+                        },
+                        label = { Text(stringResource(R.string.import_backup_password)) },
+                        placeholder = { Text(stringResource(R.string.import_backup_password_hint)) },
+                        singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
             },
             confirmButton = {
                 TextButton(onClick = {
                     confirmImport = false
-                    importPicker.launch(arrayOf("application/json", "text/plain", "*/*"))
+                    importPicker.launch(arrayOf("*/*"))
                 }) {
                     Text(stringResource(R.string.choose_file))
                 }

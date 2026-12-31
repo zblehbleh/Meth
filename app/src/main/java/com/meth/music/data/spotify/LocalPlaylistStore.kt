@@ -30,6 +30,12 @@ object LocalPlaylistStore {
         load()
     }
 
+    /** Re-reads the file after a backup restore. */
+    fun reload() {
+        if (!this::prefs.isInitialized) return
+        load()
+    }
+
     private fun load() {
         if (!this::prefs.isInitialized) return
         val raw = prefs.getString(KEY_PLAYLISTS, null) ?: return
