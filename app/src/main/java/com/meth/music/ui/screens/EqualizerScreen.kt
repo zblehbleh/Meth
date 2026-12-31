@@ -78,7 +78,7 @@ import kotlin.math.roundToInt
  * majority of people who want it warmer or brighter and have no interest in
  * which decibel went where.
  *
- * **Manual** is the seven-band graphic equaliser, with a preset list over it.
+ * **Manual** is the ten-band graphic equaliser, with a preset list over it.
  *
  * Both drive the same filters — see [EqLayout] — so the tab is a way of
  * describing a curve rather than a different piece of audio machinery, and
@@ -513,7 +513,7 @@ private fun ChoiceRow(
 // ---- Manual bands ----------------------------------------------------------
 
 /**
- * Seven vertical faders, drawn.
+ * Ten vertical faders, drawn.
  *
  * Material's `Slider` rotated a quarter turn keeps its horizontal touch
  * geometry and its horizontal thumb, which is why every Compose equaliser built

@@ -260,7 +260,7 @@
     <string name="smart_version_alignment">스마트 오디오 정렬</string>
     <string name="smart_version_alignment_subtitle">오디오 파형을 분석해 정확히 일치하는 재생 시점을 맞춥니다</string>
     <string name="equalizer">이퀄라이저</string>
-    <string name="equalizer_subtitle">음색, 음역대 7개, 좌우 균형</string>
+    <string name="equalizer_subtitle">음색, 음역대 10개, 좌우 균형</string>
     <string name="equalizer_footer">음원이 시스템에 도달하기 전에 Meth에서 다듬습니다.</string>
     <string name="equalizer_dynamic">동적</string>
     <string name="equalizer_manual">수동</string>
