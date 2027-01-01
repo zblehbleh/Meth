@@ -48,3 +48,31 @@ enum class LastPlayerScreen {
     LYRICS,
     QUEUE,
 }
+
+/** METH: iPod body colour choices for the iPod player theme. */
+enum class IpodColor(val key: String) {
+    GRAPHITE("graphite"),
+    SILVER("silver"),
+    BLACK("black"),
+    PURPLE("purple"),
+    GOLD("gold"),
+    PRODUCT_RED("red"),
+    ;
+
+    companion object {
+        fun of(key: String?): IpodColor = entries.firstOrNull { it.key == key } ?: GRAPHITE
+    }
+}
+
+/**
+ * METH: a sticker placed on the iPod player: a picture plus where its centre
+ * sits as a fraction of the player screen, and how big it is as a fraction of
+ * the screen's shorter side. Stored in the app's own files; [path] is null
+ * when there is no sticker.
+ */
+data class IpodSticker(
+    val path: String? = null,
+    val x: Float = 0.5f,
+    val y: Float = 0.5f,
+    val size: Float = 0.3f,
+)

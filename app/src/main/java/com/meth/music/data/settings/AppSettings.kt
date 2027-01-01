@@ -1626,6 +1626,13 @@ object AppSettings {
         fullBleedDetailArtwork.value = prefs.getBoolean(KEY_FULL_BLEED_DETAIL_ARTWORK, false)
         showTotalDuration.value = prefs.getBoolean(KEY_SHOW_TOTAL_DURATION, false)
         // The old legacy mesh switch answers until a theme has been picked.
+        ipodColor.value = IpodColor.of(prefs.getString(KEY_IPOD_COLOR, null))
+        ipodSticker.value = IpodSticker(
+            path = prefs.getString(KEY_IPOD_STICKER_PATH, null),
+            x = prefs.getFloat(KEY_IPOD_STICKER_X, 0.5f),
+            y = prefs.getFloat(KEY_IPOD_STICKER_Y, 0.5f),
+            size = prefs.getFloat(KEY_IPOD_STICKER_SIZE, 0.3f),
+        )
         playerTheme.value = runCatching {
             PlayerTheme.valueOf(prefs.getString(KEY_PLAYER_THEME, null).orEmpty())
         }.getOrElse {
@@ -2533,6 +2540,25 @@ object AppSettings {
         prefs.edit().putString(KEY_PLAYER_THEME, value.name).apply()
     }
 
+    /** METH: iPod player theme customization: body colour and a sticker placed anywhere on the screen. */
+    val ipodColor = MutableStateFlow(IpodColor.GRAPHITE)
+    val ipodSticker = MutableStateFlow(IpodSticker())
+
+    fun setIpodColor(value: IpodColor) {
+        ipodColor.value = value
+        prefs.edit().putString(KEY_IPOD_COLOR, value.key).apply()
+    }
+
+    fun setIpodSticker(value: IpodSticker) {
+        ipodSticker.value = value
+        prefs.edit()
+            .putString(KEY_IPOD_STICKER_PATH, value.path)
+            .putFloat(KEY_IPOD_STICKER_X, value.x)
+            .putFloat(KEY_IPOD_STICKER_Y, value.y)
+            .putFloat(KEY_IPOD_STICKER_SIZE, value.size)
+            .apply()
+    }
+
     fun setLastPlayerScreen(value: LastPlayerScreen) {
         if (lastPlayerScreen.value == value) return
         lastPlayerScreen.value = value
@@ -3348,6 +3374,11 @@ object AppSettings {
     private const val KEY_FULL_BLEED_DETAIL_ARTWORK = "full_bleed_detail_artwork"
     private const val KEY_SHOW_TOTAL_DURATION = "show_total_duration"
     private const val KEY_PLAYER_THEME = "player_theme"
+    private const val KEY_IPOD_COLOR = "ipod_color"
+    private const val KEY_IPOD_STICKER_PATH = "ipod_sticker_path"
+    private const val KEY_IPOD_STICKER_X = "ipod_sticker_x"
+    private const val KEY_IPOD_STICKER_Y = "ipod_sticker_y"
+    private const val KEY_IPOD_STICKER_SIZE = "ipod_sticker_size"
     private const val KEY_LEGACY_MESH_GRADIENT = "legacy_mesh_gradient"
     private const val KEY_LAST_PLAYER_SCREEN = "last_player_screen"
     private const val KEY_SYNCED_LYRICS = "synced_lyrics"

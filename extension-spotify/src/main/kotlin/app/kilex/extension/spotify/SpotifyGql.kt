@@ -55,7 +55,10 @@ object SpotifyGql : Gql {
         val request = Request.Builder()
             .url(URL)
             .post(body.toString().toRequestBody(mediaType))
+            // The phone's language, so Spotify answers with localized titles and artist names
+            // (the Korean names the apps show) instead of the account's English default.
             .apply { headers.forEach { (key, value) -> header(key, value) } }
+            .header("Accept-Language", app.kilex.extension.spotify.mirror.defaultAcceptLanguage())
             .build()
         val text = try {
             Http.client.newCall(request).execute().use { response ->
@@ -75,6 +78,7 @@ object SpotifyGql : Gql {
         val headers = runCatching { SpotifyLibrary.authHeaders() }.getOrNull() ?: return@withContext null
         val request = Request.Builder().url(url).get()
             .apply { headers.forEach { (key, value) -> header(key, value) } }
+            .header("Accept-Language", app.kilex.extension.spotify.mirror.defaultAcceptLanguage())
             .build()
         runCatching {
             Http.client.newCall(request).execute().use { response ->

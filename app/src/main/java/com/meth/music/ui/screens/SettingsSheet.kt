@@ -436,6 +436,7 @@ fun SettingsScreen(
     }
     var showListenBrainzTokenDialog by remember { mutableStateOf(false) }
     var showGigCityDialog by remember { mutableStateOf(false) }
+    var showIpodCustomize by remember { mutableStateOf(false) }
     var showBlockedGenresDialog by remember { mutableStateOf(false) }
     val gigCity by AppSettings.gigCity.collectAsStateWithLifecycle()
     val blockedGenres by com.meth.music.data.settings.AppSettings.blockedGenres.collectAsStateWithLifecycle()
@@ -1283,6 +1284,15 @@ fun SettingsScreen(
                     selectedIndex = PlayerTheme.entries.indexOf(playerTheme),
                     onSelect = { AppSettings.setPlayerTheme(PlayerTheme.entries[it]) },
                     modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
+                )
+            }
+            val ipodCustomizeTitle = stringResource(R.string.ipod_customize)
+            row(ipodCustomizeTitle, "ipod", "classipod", "color", "sticker", "player theme") {
+                SettingsRow(
+                    icon = SfIcons.Appearance,
+                    title = ipodCustomizeTitle,
+                    subtitle = stringResource(R.string.ipod_customize_sub),
+                    onClick = { showIpodCustomize = true },
                 )
             }
             val fullScreenCoverArtTitle = stringResource(R.string.full_screen_cover_art)
@@ -2731,6 +2741,10 @@ fun SettingsScreen(
             blocked = blockedGenres,
             onClose = { showBlockedGenresDialog = false },
         )
+    }
+
+    if (showIpodCustomize) {
+        com.meth.music.ui.components.IpodCustomizeDialog(onClose = { showIpodCustomize = false })
     }
 
     if (showGigCityDialog) {

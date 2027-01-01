@@ -2256,6 +2256,8 @@ fun NowPlayingScreen(
         if (ipod && !videoFullscreen && !lyricsOpen && !queueOpen) {
             val host = PlayerPlatform.host
             val leavePlayer: () -> Unit = { host.closePlayer() }
+            val ipodColor by PlayerSettings.ipodColor.collectAsStateWithLifecycle()
+            val ipodSticker by PlayerSettings.ipodSticker.collectAsStateWithLifecycle()
             IpodPlayerScreen(
                 song = song,
                 isPlaying = isPlaying,
@@ -2286,6 +2288,13 @@ fun NowPlayingScreen(
                 onOpenLyrics = { openLyrics() },
                 onOpenQueue = { queueOpen = true; lyricsOpen = false },
                 onClose = { leavePlayer() },
+                onWheelRotate = { ticks ->
+                    // One tick is a volume step, as the click wheel's sound went up a notch.
+                    PlayerPlatform.host.volume.set((PlayerPlatform.host.volume.level.value + ticks * 0.05f).coerceIn(0f, 1f))
+                },
+                color = ipodColor,
+                sticker = ipodSticker,
+                onStickerMoved = { x, y -> PlayerSettings.setIpodStickerPosition(x, y) },
                 art = { artModifier ->
                     coil3.compose.AsyncImage(
                         model = remoteArt,

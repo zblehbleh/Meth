@@ -253,6 +253,14 @@ object SpotifyLibrary {
         return buildMap {
             put("Authorization", "Bearer ${tokens.bearer}")
             put("Accept", "application/json")
+            // The phone's language, so Spotify answers with localized names, as its own apps do.
+            val locale = java.util.Locale.getDefault()
+            val tag = locale.toLanguageTag()
+            val lang = locale.language
+            put(
+                "Accept-Language",
+                if (lang.isBlank() || lang.equals("en", ignoreCase = true)) "en-US,en;q=0.9" else "$tag,$lang;q=0.9,en;q=0.8",
+            )
             put("app-platform", "WebPlayer")
             put("Origin", "https://open.spotify.com")
             put("Referer", "https://open.spotify.com/")

@@ -91,6 +91,10 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
         override val hideStatusBar get() = AppSettings.hideStatusBarInPlayer
         override val lastPlayerScreen get() = AppSettings.lastPlayerScreen
         override val playerTheme get() = AppSettings.playerTheme
+        override val ipodColor get() = AppSettings.ipodColor
+        override val ipodSticker get() = AppSettings.ipodSticker
+        override fun setIpodStickerPosition(x: Float, y: Float) =
+            AppSettings.setIpodSticker(AppSettings.ipodSticker.value.copy(x = x, y = y))
         override val lyricsBlur get() = AppSettings.lyricsBlur
         override val lyricsOffsetMs get() = AppSettings.lyricsOffsetMs
         override val lyricsSourceOrder get() = AppSettings.lyricsSourceOrder

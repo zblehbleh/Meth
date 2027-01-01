@@ -24,7 +24,8 @@ data class EngineConfig(
     /** `navigator.platform`-like word of `platform_identifier`: "linux", "windows". */
     val os: String = "linux",
     val userAgent: String = "Mozilla/5.0 (X11; Ubuntu; Linux x86_64; rv:159.0) Gecko/20100101 Firefox/159.0",
-    val acceptLanguage: String = "en-US,en;q=0.9",
+    /** The device's own language, so Spotify answers with localized names (as the real apps do), not English. */
+    val acceptLanguage: String = defaultAcceptLanguage(),
     /** Sec-Fetch-* headers the browser adds to every fetch (measured on every spclient call). */
     val sendFetchMetadata: Boolean = true,
     /**
@@ -62,4 +63,12 @@ data class EngineConfig(
             "file_urls_external", "file_ids_mp4", "file_ids_mp4_dual", "manifest_urls_audio_ad",
         )
     }
+}
+
+/** "ko-KR,ko;q=0.9,en;q=0.8" from the phone's locale: the app's own UI language, then English fallback. */
+internal fun defaultAcceptLanguage(locale: java.util.Locale = java.util.Locale.getDefault()): String {
+    val tag = locale.toLanguageTag()
+    val lang = locale.language
+    return if (lang.isBlank() || lang.equals("en", ignoreCase = true)) "en-US,en;q=0.9"
+    else "$tag,$lang;q=0.9,en;q=0.8"
 }

@@ -364,6 +364,14 @@
     <string name="player_theme_simple">Simple</string>
     <string name="player_theme_ipod">iPod</string>
     <string name="player_theme_ipod_subtitle">An iPod Classic: LCD screen over a click wheel, after Classipod</string>
+    <string name="ipod_customize">Customize iPod</string>
+    <string name="ipod_customize_sub">Body colour and a sticker you can drag anywhere on the player</string>
+    <string name="ipod_customize_title">Customize iPod</string>
+    <string name="ipod_color_label">Body colour</string>
+    <string name="ipod_sticker_label">Sticker</string>
+    <string name="ipod_sticker_pick">Choose image (PNG, JPG…)</string>
+    <string name="ipod_sticker_remove">Remove sticker</string>
+    <string name="ipod_sticker_help">Pick an image, then drag the sticker on the iPod player to place it. Its position is saved.</string>
     <string name="player_theme_default_subtitle">The cover\'s own colours carry on below it</string>
     <string name="player_theme_simple_subtitle">A soft blur of the cover behind the whole player</string>
     <string name="player_theme_legacy_subtitle">Brings back the drifting colour blobs behind the player from v1.5</string>
