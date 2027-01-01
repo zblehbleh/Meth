@@ -417,6 +417,15 @@
     <string name="meth_dc_to_tidal">Tidal</string>
     <string name="meth_dc_to_link">Your link</string>
     <string name="meth_mono_coming_up">Coming up</string>
+    <string name="meth_mono_session">Session</string>
+    <string name="meth_mono_session_connected">Connected</string>
+    <string name="meth_mono_session_missing">Not connected</string>
+    <string name="meth_mono_session_expires">Expires in %1$d min</string>
+    <string name="meth_mono_session_connect">Connect</string>
+    <string name="meth_mono_session_reconnect">Reconnect</string>
+    <string name="meth_mono_session_footer">Monochrome’s server now asks browsers for a short session before it serves a FLAC. Connect once; METH keeps it on this phone and sends it only to Monochrome.</string>
+    <string name="meth_mono_session_title">Connect Monochrome</string>
+    <string name="meth_mono_session_hint">Finish Monochrome’s check on this page. METH reads the playback session it creates and closes automatically.</string>
     <string name="meth_mono_coming_up_footer">The next songs are checked while this one plays. \"Ready\" means the start of the FLAC is already on your phone, so it starts at once.</string>
     <string name="meth_mono_ahead_found">FLAC found</string>
     <string name="meth_mono_ahead_ready">FLAC ready</string>
