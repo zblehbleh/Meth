@@ -209,6 +209,20 @@ object TrackLog {
      */
     private val startedAt = ConcurrentHashMap<String, Long>()
 
+    /**
+     * Every line still held, for the full diagnostic export: the support file
+     * wants the whole story, not only the warnings and the track being played.
+     * Redacted at record time like every other line, so nothing secret travels.
+     */
+    fun allLines(limit: Int = 4_000): List<String> {
+        val snapshot = synchronized(lines) { lines.toList() }
+        return snapshot.takeLast(limit).map { line ->
+            val stamp = CLOCK.format(Date(line.at))
+            val track = line.track?.let { " [$it]" } ?: ""
+            "$stamp ${line.level} ${line.tag}: ${line.text}$track"
+        }
+    }
+
     private const val PREVIOUS_MAX_MS = 10 * 60_000L
     private const val RECENT_ALL_MS = 3 * 60_000L
 

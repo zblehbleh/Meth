@@ -6,6 +6,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.meth.music.data.settings.AppSettings
 import com.meth.music.playback.PlayerState
 import com.meth.music.playback.rememberMediaController
 import com.meth.music.playback.rememberPlayerState
@@ -64,6 +66,7 @@ internal val HomeTopSlot: @Composable () -> Unit = { HomeTopSlotContent() }
 private fun HomeTopSlotContent() {
     val controller = rememberMediaController()
     val player = rememberPlayerState(controller)
-    rememberResumeSlot(player) { controller?.play() }?.invoke()
+    val enabled by AppSettings.resumeCard.collectAsStateWithLifecycle()
+    if (enabled) rememberResumeSlot(player) { controller?.play() }?.invoke()
     KilexDjCard()
 }

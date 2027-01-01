@@ -312,6 +312,7 @@ fun SettingsScreen(
     val lockScreenWhenPaused by AppSettings.lockScreenWhenPaused.collectAsStateWithLifecycle()
     val hideSongStatus by AppSettings.hideSongStatus.collectAsStateWithLifecycle()
     val showQueueHistory by AppSettings.showQueueHistory.collectAsStateWithLifecycle()
+    val resumeCard by AppSettings.resumeCard.collectAsStateWithLifecycle()
     val swipeToPlayNext by AppSettings.swipeToPlayNext.collectAsStateWithLifecycle()
     val dontRepeatSuggestions by AppSettings.dontRepeatSuggestions.collectAsStateWithLifecycle()
     val preferMusicOnly by AppSettings.preferMusicOnly.collectAsStateWithLifecycle()
@@ -435,7 +436,9 @@ fun SettingsScreen(
     }
     var showListenBrainzTokenDialog by remember { mutableStateOf(false) }
     var showGigCityDialog by remember { mutableStateOf(false) }
+    var showBlockedGenresDialog by remember { mutableStateOf(false) }
     val gigCity by AppSettings.gigCity.collectAsStateWithLifecycle()
+    val blockedGenres by com.meth.music.data.settings.AppSettings.blockedGenres.collectAsStateWithLifecycle()
     var showLastfmLoginDialog by remember { mutableStateOf(false) }
     var spicySettings by remember { mutableStateOf(false) }
     var lockScreenSettings by remember { mutableStateOf(false) }
@@ -1175,6 +1178,21 @@ fun SettingsScreen(
                         )
                     },
                     onClick = { AppSettings.setDontRepeatSuggestions(!dontRepeatSuggestions) },
+                )
+            }
+            val resumeCardTitle = stringResource(R.string.resume_card)
+            row(resumeCardTitle, "player", "queue", "resume", "pick up", "continue") {
+                SettingsRow(
+                    icon = SfIcons.Play,
+                    title = resumeCardTitle,
+                    subtitle = stringResource(R.string.resume_card_sub),
+                    trailing = {
+                        IosSwitch(
+                            checked = resumeCard,
+                            onCheckedChange = AppSettings::setResumeCard,
+                        )
+                    },
+                    onClick = { AppSettings.setResumeCard(!resumeCard) },
                 )
             }
             val showQueueHistoryTitle = stringResource(R.string.show_queue_history)
@@ -1955,6 +1973,19 @@ fun SettingsScreen(
                     onClick = onAccountScrobbling,
                 )
             }
+            val blockedGenresTitle = stringResource(R.string.blocked_genres)
+            row(blockedGenresTitle, "genre", "phonk", "filter", "hide", "block", "songs") {
+                SettingsRow(
+                    icon = SfIcons.FilterAlt,
+                    title = blockedGenresTitle,
+                    subtitle = if (blockedGenres.isEmpty()) {
+                        stringResource(R.string.blocked_genres_sub)
+                    } else {
+                        blockedGenres.sorted().joinToString(", ") { it.replaceFirstChar(Char::uppercase) }
+                    },
+                    onClick = { showBlockedGenresDialog = true },
+                )
+            }
             val gigCityTitle = stringResource(R.string.gig_city)
             row(gigCityTitle, "gigs", "tour", "concert", "near you", "city") {
                 SettingsRow(
@@ -2692,6 +2723,13 @@ fun SettingsScreen(
     }
     if (lockScreenSettings) {
         com.meth.music.ui.components.LockScreenSettingsDialog(onClose = { lockScreenSettings = false })
+    }
+
+    if (showBlockedGenresDialog) {
+        com.meth.music.ui.components.BlockedGenresDialog(
+            blocked = blockedGenres,
+            onClose = { showBlockedGenresDialog = false },
+        )
     }
 
     if (showGigCityDialog) {

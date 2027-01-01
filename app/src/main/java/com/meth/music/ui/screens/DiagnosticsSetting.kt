@@ -143,4 +143,61 @@ private fun diagnosticsReport(context: Context): String = buildString {
     appendLine()
     appendLine("Last recorded crash")
     appendLine(CrashCatcher.diagnosticReport(context) ?: "None recorded")
+    appendLine()
+    appendLine("Device and playback")
+    appendLine(deviceAndPlayback(context))
+    appendLine()
+    appendLine("Every log line held this session (redacted)")
+    val every = TrackLog.allLines()
+    if (every.isEmpty()) appendLine("None recorded in this session") else every.forEach { appendLine(it) }
+    appendLine()
+    appendLine("Recent system log for METH (last 400 lines, redacted)")
+    appendLine(systemLog() ?: "Unavailable: Android does not let an app read its own system log")
 }
+
+/**
+ * The state a bug report needs to be acted on: the device, the running
+ * process, what the player is doing, and what the app is set to. Deliberately
+ * no account, token or location.
+ */
+private fun deviceAndPlayback(context: Context): String {
+    val runtime = Runtime.getRuntime()
+    val settings = listOf(
+        "Audio quality" to AppSettings.effectiveAudioQuality.name,
+        "Source priority" to AppSettings.sourceSettings.value.toString(),
+        "Lyrics sources" to AppSettings.lyricsSources.value.sorted().joinToString(","),
+        "Blocked artist count" to AppSettings.blockedArtists.value.size.toString(),
+        "Blocked genre list" to AppSettings.blockedGenres.value.sorted().joinToString(","),
+        "Gig city" to AppSettings.gigCity.value,
+        "Resume card" to AppSettings.resumeCard.value.toString(),
+        "AutoMix" to AppSettings.smartFadeEnabled.value.toString(),
+        "High performance mode" to AppSettings.highPerformanceMode.value.toString(),
+        "Reduce motion" to AppSettings.reduceAnimation.value.toString(),
+        "Reduce blur" to AppSettings.reduceDynamicBlur.value.toString(),
+        "Theme" to AppSettings.themeMode.value.name,
+        "Accent" to AppSettings.accentColor.value,
+    )
+    return buildString {
+        appendLine("ABIs: ${Build.SUPPORTED_ABIS.joinToString(", ")}")
+        appendLine("Heap: ${(runtime.totalMemory() - runtime.freeMemory()) / 1_048_576} MB used of ${runtime.maxMemory() / 1_048_576} MB")
+        appendLine("Process uptime: ${android.os.Process.getElapsedCpuTime()} ms CPU")
+        settings.forEach { (name, value) -> appendLine("$name: $value") }
+    }
+}
+
+private val LOG_SECRET = Regex(
+    """(?i)((?:access_token|token|sig|lsig|signature|api_?key|auth|proof|cookie|pot|session|secret|code|password)["']?\s*[:=]\s*["']?)[^&\s,;"']+""",
+)
+
+/** Logcat lines never leave the phone unredacted: the same secrets TrackLog strips, for text it did not write. */
+private fun safeLogLine(line: String): String = LOG_SECRET.replace(line, "$1<redacted>")
+
+/** The last stretch of the system log for this app, when Android allows reading logs at all. */
+private fun systemLog(): String? = runCatching {
+    val process = ProcessBuilder("logcat", "-d", "-v", "time", "-t", "400", "--pid", android.os.Process.myPid().toString())
+        .redirectErrorStream(true)
+        .start()
+    val text = process.inputStream.bufferedReader().use { it.readText() }
+    process.waitFor()
+    if (text.isBlank()) null else text.lines().takeLast(400).joinToString("\n") { safeLogLine(it) }
+}.getOrNull()

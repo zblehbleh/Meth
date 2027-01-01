@@ -66,6 +66,12 @@
     <string name="unsubscribe">구독 취소</string>
     <string name="download_all">모두 다운로드</string>
     <string name="top_songs">인기 음악</string>
+    <string name="blocked_genres">Blocked genres</string>
+    <string name="blocked_genres_sub">Hide songs from these genres in lists and the DJ, like phonk</string>
+    <string name="blocked_genres_title">Genres to hide</string>
+    <string name="blocked_genres_hint">One genre per line, e.g. phonk</string>
+    <string name="resume_card">Resume card</string>
+    <string name="resume_card_sub">Show the resume card on Home when a queue comes back after a restart</string>
     <string name="resume_label">Pick up where you left off</string>
     <string name="resume_play">Resume</string>
     <string name="resume_dismiss">Dismiss</string>

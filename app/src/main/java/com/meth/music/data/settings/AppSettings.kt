@@ -261,6 +261,14 @@ object AppSettings {
     val blockedArtists = MutableStateFlow<Set<String>>(emptySet())
 
     /**
+     * METH: genres the listener never wants to hear (lowercased). Songs whose
+     * artist's known genres include one of these are left out of song lists
+     * and skipped when starting a queue; a song with no genre known is kept,
+     * since hiding it would guess wrong more often than right.
+     */
+    val blockedGenres = MutableStateFlow<Set<String>>(emptySet())
+
+    /**
      * METH: songs the listener said not to play ("Don't play this song"). Each song is kept as
      * two keys: its id ("id:…") and its plain title and main artist ("t:title|artist"), so the
      * same song from YouTube Music or Spotify is caught either way. Greyed out in lists and
@@ -1192,6 +1200,8 @@ object AppSettings {
     val spotifySpdcToken = MutableStateFlow("")
     /** METH: the city the "Near you" Home shelf looks for gigs in. Blank hides the shelf. */
     val gigCity = MutableStateFlow("")
+    /** METH: show the "Pick up where you left off" card on Home when a queue was restored at launch. */
+    val resumeCard = MutableStateFlow(true)
 
     // ── Discord Rich Presence ───────────────────────────────────────────
 
@@ -1443,6 +1453,7 @@ object AppSettings {
         downloadQuality.value = readDownloadQuality()
         wifiOnlyDownloads.value = prefs.getBoolean(KEY_WIFI_ONLY_DOWNLOADS, true)
         blockedArtists.value = prefs.getStringSet(KEY_BLOCKED_ARTISTS, null)?.toSet().orEmpty()
+        blockedGenres.value = prefs.getStringSet(KEY_BLOCKED_GENRES, null)?.toSet().orEmpty()
         blockedSongs.value = prefs.getStringSet(KEY_BLOCKED_SONGS, null)?.toSet().orEmpty()
         exportDownloads.value = prefs.getBoolean(KEY_EXPORT_DOWNLOADS, false)
         syncDownloadedPlaylists.value = prefs.getBoolean(KEY_SYNC_DOWNLOADED_PLAYLISTS, false)
@@ -1650,6 +1661,7 @@ object AppSettings {
         listenBrainzPrimaryArtistOnly.value = prefs.getBoolean(KEY_LISTENBRAINZ_PRIMARY_ARTIST_ONLY, false)
         spotifySpdcToken.value = secret(KEY_SPOTIFY_SPDC_TOKEN)
         gigCity.value = prefs.getString(KEY_GIG_CITY, "").orEmpty()
+        resumeCard.value = prefs.getBoolean(KEY_RESUME_CARD, true)
         // METH: "Play from" is for one song only (D41); an old saved "every song from Spotify" is cleared.
         // Send listens is owned by [sendListens] alone: one switch, one key. The Sources copy used to
         // be stored separately and overwritten from here, so a write through the Sources screen was
@@ -1876,6 +1888,15 @@ object AppSettings {
     fun isArtistBlocked(name: String?): Boolean {
         val key = name?.trim()?.lowercase()?.takeIf { it.isNotEmpty() } ?: return false
         return blockedArtists.value.any { it.lowercase() == key }
+    }
+
+    /** METH: stop showing and playing [genre] (true), or bring it back (false). */
+    fun setGenreBlocked(genre: String, blocked: Boolean) {
+        val clean = genre.trim().lowercase().takeIf { it.isNotEmpty() } ?: return
+        val rest = blockedGenres.value.filterNot { it.equals(clean, ignoreCase = true) }.toSet()
+        val next = if (blocked) rest + clean else rest
+        blockedGenres.value = next
+        prefs.edit().putStringSet(KEY_BLOCKED_GENRES, next).apply()
     }
 
     /** METH: Don't play [name] (true) or play it again (false). */
@@ -2733,6 +2754,11 @@ object AppSettings {
         prefs.edit().putInt(KEY_SCROBBLE_DELAY_SECONDS, value).apply()
     }
 
+    fun setResumeCard(value: Boolean) {
+        resumeCard.value = value
+        prefs.edit().putBoolean(KEY_RESUME_CARD, value).apply()
+    }
+
     fun setGigCity(value: String) {
         val city = value.trim()
         gigCity.value = city
@@ -3181,6 +3207,7 @@ object AppSettings {
     private const val KEY_QUALITY_DOWNLOAD = "audio_quality_download"
     private const val KEY_WIFI_ONLY_DOWNLOADS = "wifi_only_downloads"
     private const val KEY_BLOCKED_ARTISTS = "kilex_blocked_artists"
+    private const val KEY_BLOCKED_GENRES = "kilex_blocked_genres"
     private const val KEY_BLOCKED_SONGS = "meth_blocked_songs"
     private const val KEY_EXPORT_DOWNLOADS = "export_downloads"
     private const val KEY_SYNC_DOWNLOADED_PLAYLISTS = "sync_downloaded_playlists"
@@ -3366,6 +3393,7 @@ object AppSettings {
     private const val KEY_SCROBBLE_DELAY_SECONDS = "scrobble_delay_seconds"
     private const val KEY_LISTENBRAINZ_ENABLED = "listenbrainz_enabled"
     private const val KEY_GIG_CITY = "gig_city"
+    private const val KEY_RESUME_CARD = "resume_card"
     private const val KEY_LISTENBRAINZ_TOKEN = "listenbrainz_token"
     private const val KEY_LISTENBRAINZ_PRIMARY_ARTIST_ONLY = "listenbrainz_primary_artist_only"
     private const val KEY_SPOTIFY_SPDC_TOKEN = "spotify_spdc_token"
