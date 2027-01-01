@@ -130,6 +130,12 @@ object KilexDj {
                 collected, request,
                 blockedSongs = DjMemory.blockedSongs(),
                 blockedArtists = DjMemory.blockedArtists() + com.meth.music.data.settings.AppSettings.blockedArtists.value.map { it.trim().lowercase() },
+                isBlockedGenre = { song ->
+                    com.meth.music.data.stats.PlaylistGenres.blocked(
+                        song,
+                        com.meth.music.data.settings.AppSettings.blockedGenres.value,
+                    )
+                },
                 playingNow = playingNow?.videoId,
             )
             TrackLog.i(TAG, "Kilex DJ \"${chip.label}\": ${collected.size} songs found, ${list.size} on the list")

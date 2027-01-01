@@ -500,7 +500,11 @@ fun DetailScreen(
     // an album's track numbers stay the album's rather than becoming positions
     // in the filtered list.
     // METH: genre chips over a playlist (not an album, an artist or a device folder).
-    val genres = rememberGenreFilter(page.browseId, songs, enabled = folder == null && page.type == BrowseType.PLAYLIST)
+    val genres = rememberGenreFilter(
+        page.browseId,
+        songs,
+        enabled = folder == null && (page.type == BrowseType.PLAYLIST || page.type == BrowseType.ARTIST),
+    )
     val matches = remember(songs, query, genres.selected, genres.revision) {
         songs.matching(query).let { found -> if (genres.selected == null) found else found.filter { genres.accepts(it.value) } }
     }
