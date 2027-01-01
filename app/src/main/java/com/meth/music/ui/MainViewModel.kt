@@ -22,6 +22,8 @@ import com.meth.music.data.AppleArtistPhotos
 import com.meth.music.data.model.ArtistRef
 import com.meth.music.data.model.inOrder
 import com.meth.music.data.model.TopPick
+import com.meth.music.data.GigsRepository
+import com.meth.music.data.gigShelf
 import com.meth.music.data.stats.Forgotten
 import com.meth.music.data.stats.ListeningStats
 import com.meth.music.data.stats.ReplayPeriod
@@ -200,6 +202,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      */
     private val _forgotten = MutableStateFlow<HomeShelf?>(null)
 
+    /** METH: "Near you" — shows in the listener's city by artists they already play. */
+    private val _nearYou = MutableStateFlow<HomeShelf?>(null)
+
     /** Kilex: Speed dial, from the Library of every service — pinned playlists first. */
     private val speedDial: Flow<HomeShelf?> = combine(_library, AppSettings.pinnedPlaylists) { library, pinned ->
         HomeExtras.speedDial((library as? UiState.Success)?.data?.shelves.orEmpty(), pinned)
@@ -250,15 +255,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * with Speed dial and Quick picks — in the listener's order, hidden rows included.
      * Customise Home lists these.
      */
+    private val extraShelves = combine(_quickPicks, _forgotten, _nearYou) { picks, old, gigs -> Triple(picks, old, gigs) }
+
     val homeRows: StateFlow<UiState<List<HomeShelf>>> = combine(
         combine(_home, _extensionHome, AppSettings.sourceSettings, ExtensionHost.extensions) { youtube, extensions, _, _ ->
             youtube to extensions
         },
-        _quickPicks,
+        extraShelves,
         speedDial,
         AppSettings.homeLayout,
-        _forgotten,
-    ) { (youtube, extensions), quickPicks, dial, layout, forgotten ->
+    ) { (youtube, extensions), (quickPicks, forgotten, nearYou), dial, layout ->
         val providers = Hub.get().homeProviders()
         mixHome(youtube, extensions, providers).let { state ->
             if (state !is UiState.Success) return@let state
@@ -268,6 +274,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 quickPicks = quickPicks.takeIf { Provider.YOUTUBE_MUSIC in providers },
                 recentsTitle = YtMusicRepository.RECENT_TITLE,
                 forgotten = forgotten,
+                nearYou = nearYou.takeIf { Provider.YOUTUBE_MUSIC in providers },
             )
             UiState.Success(layout.arrange(withExtras))
         }
@@ -429,6 +436,18 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private suspend fun loadForgotten(): HomeShelf? = runCatching {
         HomeExtras.forgotten(Forgotten.pick(ListeningStats.trackEntries()))
     }.onFailure { com.meth.music.data.TrackLog.w("METH", "forgotten shelf failed: ${it.message}") }.getOrNull()
+
+    /**
+     * METH: the "Near you" shelf. The city is the listener's to pick (Settings →
+     * Gig city); blank hides the shelf and costs no request.
+     */
+    private suspend fun loadNearYou(city: String): HomeShelf? {
+        if (city.isBlank()) return null
+        return runCatching {
+            val artists = GigsRepository.artistsFrom(ListeningStats.trackEntries())
+            gigShelf(city, GigsRepository.near(city, artists))
+        }.onFailure { com.meth.music.data.TrackLog.w("METH", "near you failed: ${it.message}") }.getOrNull()
+    }
 
     /** Kilex: the services on Home right now, first one first. */
     fun homeProviders(): List<Provider> = Hub.get().homeProviders()
@@ -3115,6 +3134,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         startTypeaheadMediaPipeline()
         loadHome()
         viewModelScope.launch { _forgotten.value = loadForgotten() }
+        viewModelScope.launch {
+            AppSettings.gigCity.collectLatest { city ->
+                _nearYou.value = loadNearYou(city)
+            }
+        }
         // Explore waits for its tab (see [onExploreShown]): its category list
         // and the dozen-odd artwork browses after it went out at launch with
         // Home's own requests, to the same host, for a page not yet opened.

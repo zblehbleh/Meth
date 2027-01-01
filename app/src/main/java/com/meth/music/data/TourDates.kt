@@ -104,7 +104,7 @@ object TourDatesRepository {
         }.sortedBy { it.startsAt }.take(MAX_EVENTS)
     }
 
-    private fun get(url: String): String? = runCatching {
+    internal fun get(url: String): String? = runCatching {
         val request = Request.Builder()
             .url(url)
             .header("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36")
@@ -118,7 +118,7 @@ object TourDatesRepository {
 
     private fun JsonObject.str(key: String): String? = (this[key] as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() }
 
-    private fun enc(value: String) = java.net.URLEncoder.encode(value, "UTF-8").replace("+", "%20")
+    internal fun enc(value: String) = java.net.URLEncoder.encode(value, "UTF-8").replace("+", "%20")
 }
 
 /** The venue's zone when the feed names one; the phone's otherwise. */

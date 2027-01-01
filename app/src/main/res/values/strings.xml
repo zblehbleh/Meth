@@ -75,6 +75,9 @@
     <string name="tour_on_tour">On tour</string>
     <string name="tour_all_dates">All dates</string>
     <string name="tour_tickets">Tickets</string>
+    <string name="gig_city">Gig city</string>
+    <string name="gig_city_sub">Set a city to see nearby shows by artists you play</string>
+    <string name="gig_city_hint">City</string>
     <string name="suggested">Suggested</string>
     <plurals name="song_count_plural">
         <item quantity="one">%1$d song</item>

@@ -132,16 +132,20 @@ object HomeExtras {
         quickPicks: HomeShelf?,
         recentsTitle: String,
         forgotten: HomeShelf? = null,
+        nearYou: HomeShelf? = null,
     ): List<HomeShelf> {
         val dial = speedDial?.takeIf { shelves.none { it.layout == ShelfLayout.SPEED_DIAL } }
         val picks = quickPicks?.takeIf { shelves.none { it.title.contains("quick pick", ignoreCase = true) } }
         val old = forgotten?.takeIf { shelves.none { it.id == FORGOTTEN_ID } }
-        if (dial == null && picks == null && old == null) return shelves
+        val gigs = nearYou?.takeIf { shelves.none { it.id == nearYou.id } }
+        if (dial == null && picks == null && old == null && gigs == null) return shelves
         val out = shelves.toMutableList()
         if (picks != null) {
             val recents = out.indexOfFirst { it.title == recentsTitle }
             out.add(recents + 1, picks)
         }
+        // Gigs sit just above the service's rows: a night out is timely.
+        if (gigs != null) out.add(0, gigs)
         // Under the service's own rows: a memory is worth less than today's music.
         if (old != null) out.add(old)
         if (dial != null) out.add(0, dial)

@@ -1190,6 +1190,8 @@ object AppSettings {
     val listenBrainzToken = MutableStateFlow("")
     val listenBrainzPrimaryArtistOnly = MutableStateFlow(false)
     val spotifySpdcToken = MutableStateFlow("")
+    /** METH: the city the "Near you" Home shelf looks for gigs in. Blank hides the shelf. */
+    val gigCity = MutableStateFlow("")
 
     // ── Discord Rich Presence ───────────────────────────────────────────
 
@@ -1647,6 +1649,7 @@ object AppSettings {
         listenBrainzToken.value = secret(KEY_LISTENBRAINZ_TOKEN)
         listenBrainzPrimaryArtistOnly.value = prefs.getBoolean(KEY_LISTENBRAINZ_PRIMARY_ARTIST_ONLY, false)
         spotifySpdcToken.value = secret(KEY_SPOTIFY_SPDC_TOKEN)
+        gigCity.value = prefs.getString(KEY_GIG_CITY, "").orEmpty()
         // METH: "Play from" is for one song only (D41); an old saved "every song from Spotify" is cleared.
         // Send listens is owned by [sendListens] alone: one switch, one key. The Sources copy used to
         // be stored separately and overwritten from here, so a write through the Sources screen was
@@ -2730,6 +2733,12 @@ object AppSettings {
         prefs.edit().putInt(KEY_SCROBBLE_DELAY_SECONDS, value).apply()
     }
 
+    fun setGigCity(value: String) {
+        val city = value.trim()
+        gigCity.value = city
+        prefs.edit().putString(KEY_GIG_CITY, city).apply()
+    }
+
     fun setListenBrainzEnabled(value: Boolean) {
         listenBrainzEnabled.value = value
         prefs.edit().putBoolean(KEY_LISTENBRAINZ_ENABLED, value).apply()
@@ -3356,6 +3365,7 @@ object AppSettings {
     private const val KEY_SCROBBLE_DELAY_PERCENT = "scrobble_delay_percent"
     private const val KEY_SCROBBLE_DELAY_SECONDS = "scrobble_delay_seconds"
     private const val KEY_LISTENBRAINZ_ENABLED = "listenbrainz_enabled"
+    private const val KEY_GIG_CITY = "gig_city"
     private const val KEY_LISTENBRAINZ_TOKEN = "listenbrainz_token"
     private const val KEY_LISTENBRAINZ_PRIMARY_ARTIST_ONLY = "listenbrainz_primary_artist_only"
     private const val KEY_SPOTIFY_SPDC_TOKEN = "spotify_spdc_token"

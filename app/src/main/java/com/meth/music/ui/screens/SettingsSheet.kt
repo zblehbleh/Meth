@@ -434,6 +434,8 @@ fun SettingsScreen(
         }
     }
     var showListenBrainzTokenDialog by remember { mutableStateOf(false) }
+    var showGigCityDialog by remember { mutableStateOf(false) }
+    val gigCity by AppSettings.gigCity.collectAsStateWithLifecycle()
     var showLastfmLoginDialog by remember { mutableStateOf(false) }
     var spicySettings by remember { mutableStateOf(false) }
     var lockScreenSettings by remember { mutableStateOf(false) }
@@ -1953,6 +1955,15 @@ fun SettingsScreen(
                     onClick = onAccountScrobbling,
                 )
             }
+            val gigCityTitle = stringResource(R.string.gig_city)
+            row(gigCityTitle, "gigs", "tour", "concert", "near you", "city") {
+                SettingsRow(
+                    icon = SfIcons.Pin,
+                    title = gigCityTitle,
+                    subtitle = gigCity.ifBlank { stringResource(R.string.gig_city_sub) },
+                    onClick = { showGigCityDialog = true },
+                )
+            }
         }
 
         if (shows(SettingsCategory.BACKUP)) SearchableSettingsGroup(search, category = SettingsCategory.BACKUP, header = stringResource(R.string.replay)) {
@@ -2681,6 +2692,36 @@ fun SettingsScreen(
     }
     if (lockScreenSettings) {
         com.meth.music.ui.components.LockScreenSettingsDialog(onClose = { lockScreenSettings = false })
+    }
+
+    if (showGigCityDialog) {
+        var cityInput by remember { mutableStateOf(gigCity) }
+        com.meth.music.ui.components.MethAlertDialog(
+            onDismissRequest = { showGigCityDialog = false },
+            title = { Text(stringResource(R.string.gig_city)) },
+            text = {
+                OutlinedTextField(
+                    value = cityInput,
+                    onValueChange = { cityInput = it },
+                    label = { Text(stringResource(R.string.gig_city_hint)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    AppSettings.setGigCity(cityInput)
+                    showGigCityDialog = false
+                }) {
+                    Text(stringResource(R.string.save))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showGigCityDialog = false }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            },
+        )
     }
 
     if (showListenBrainzTokenDialog) {
