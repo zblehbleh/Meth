@@ -191,9 +191,18 @@ object KilexDj {
     private suspend fun radio(seed: Song?, chip: Chip): Mix? {
         val start = seed ?: familiar(ReplayPeriod.THIS_MONTH).firstOrNull() ?: return null
         val songs = YtMusicRepository.radio(start.videoId).getOrNull().orEmpty()
-        if (songs.isEmpty()) return null
+        // Asking for new songs and getting the radio's known tracks is the same
+        // complaint as the list above, one fallback later: keep only the ones
+        // the listener has never played, and drop the familiar seed too.
+        val picked = if (chip.kind == Kind.NEW) {
+            val known = (familiar(ReplayPeriod.THIS_MONTH) + familiar(ReplayPeriod.ALL_TIME)).map { it.videoId }.toSet()
+            songs.filter { it.videoId !in known }
+        } else {
+            listOf(start) + songs
+        }
+        if (picked.isEmpty()) return null
         val source = "METH DJ · ${chip.label}"
-        return Mix(chip.label, null, emptyList(), (listOf(start) + songs).distinctBy { it.videoId }.map { it.forDj(source) }, byAi = false, language = chip.language, note = Note.RADIO)
+        return Mix(chip.label, null, emptyList(), picked.distinctBy { it.videoId }.map { it.forDj(source) }, byAi = false, language = chip.language, note = Note.RADIO)
     }
 
     /** Every source at once; a slow one is left out rather than waited for. */
@@ -229,18 +238,28 @@ object KilexDj {
             // The request's own songs first; a few of the listener's songs that fit stay in reach.
             return@coroutineScope asked + fresh.take(20) + now.take(10).map { DjCandidate(it, DjKind.FAMILIAR) }
         }
-        val mine = when (chip.kind) {
-            Kind.FORGOTTEN -> forgotten.map { DjCandidate(it, DjKind.FORGOTTEN) } + now.take(10).map { DjCandidate(it, DjKind.FAMILIAR) }
-            Kind.NEW -> now.take(10).map { DjCandidate(it, DjKind.FAMILIAR) }
-            Kind.MIX -> now.take(30).map { DjCandidate(it, DjKind.FAMILIAR) } + forgotten.take(20).map { DjCandidate(it, DjKind.FORGOTTEN) }
-        }
+        val mine = ownCandidates(chip.kind, now, forgotten)
         val newOnes = fresh.filter { it.kind == DjKind.NEW }
         when (chip.kind) {
-            // New songs first, so a double keeps its "new" side.
-            Kind.NEW -> newOnes + mine
+            // New songs only: the listener asked for songs they do not know, so
+            // their own favourites have no place in this pool at all.
+            Kind.NEW -> newOnes
             Kind.FORGOTTEN -> mine + newOnes.take(6)
             Kind.MIX -> mine + fresh
         }
+    }
+
+    /**
+     * The listener's own songs that belong in a mix of [kind].
+     *
+     * Empty for [Kind.NEW]: a request for songs the listener has not heard must
+     * not be answered with the songs they already play, which is what putting
+     * the month's favourites in this pool did.
+     */
+    internal fun ownCandidates(kind: Kind, now: List<Song>, forgotten: List<Song>): List<DjCandidate> = when (kind) {
+        Kind.FORGOTTEN -> forgotten.map { DjCandidate(it, DjKind.FORGOTTEN) } + now.take(10).map { DjCandidate(it, DjKind.FAMILIAR) }
+        Kind.NEW -> emptyList()
+        Kind.MIX -> now.take(30).map { DjCandidate(it, DjKind.FAMILIAR) } + forgotten.take(20).map { DjCandidate(it, DjKind.FORGOTTEN) }
     }
 
     /** This phone's most-played songs for [period], most first (from Replay's own counts). */
