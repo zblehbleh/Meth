@@ -400,7 +400,12 @@ private fun MonochromeContent() {
  */
 @Composable
 private fun ComingUp() {
-    val ahead by com.meth.music.playback.DirectSourceGate.ahead.collectAsStateWithLifecycle()
+    val allAhead by com.meth.music.playback.DirectSourceGate.ahead.collectAsStateWithLifecycle()
+    val configs by SourceRegistry.configs.collectAsStateWithLifecycle()
+    val monochromeId = configs.firstOrNull { it.kind == SourceKind.MONOCHROME }?.id
+    // The look-ahead asks every direct source, so this page must not report another
+    // source's find as Monochrome's. Only rows Monochrome itself answered belong here.
+    val ahead = allAhead.filter { it.sourceConfigId == monochromeId }
     if (ahead.isEmpty()) return
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     SectionTitle(stringResource(R.string.meth_mono_coming_up))

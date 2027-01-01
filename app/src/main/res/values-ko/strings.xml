@@ -1128,6 +1128,7 @@
     <string name="song_info_comments">댓글</string>
     <string name="song_info_unavailable">정보 없음</string>
     <string name="song_info_error">일부 정보를 불러오지 못했습니다.</string>
+    <string name="song_info_source_only">No YouTube Music release matched this song, so its YouTube stats are not available.</string>
     <string name="song_info_retry">재시도</string>
     <string name="find_your_mood">분위기 찾기</string>
     <string name="no_audio_version">이 동영상의 오디오 버전을 찾을 수 없습니다</string>

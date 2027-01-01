@@ -1317,6 +1317,7 @@
     <string name="song_info_comments">Komentarze</string>
     <string name="song_info_unavailable">Niedostępne</string>
     <string name="song_info_error">Nie udało się wczytać części informacji.</string>
+    <string name="song_info_source_only">No YouTube Music release matched this song, so its YouTube stats are not available.</string>
     <string name="song_info_retry">Spróbuj ponownie</string>
     <string name="no_audio_version">No audio version found for this video</string>
     <string name="no_video_version">No video version found for this song</string>

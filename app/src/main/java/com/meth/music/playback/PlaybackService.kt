@@ -6042,9 +6042,12 @@ class PlaybackService : MediaLibraryService() {
             }
             startLosslessRace(mediaId, me)
             try {
-                val stream = withTimeoutOrNull(PlayFrom.TRY_MS) {
-                    withContext(Dispatchers.IO) { SourceResolver.streamFrom(configId, TrackMatcher.targetOf(song)) }
-                }
+                // The look-ahead may have found this exact source already. Reusing its stream
+                // keeps a page that said "found" from answering "not found" a moment later.
+                val stream = DirectSourceGate.knownStream(mediaId, configId)
+                    ?: withTimeoutOrNull(PlayFrom.TRY_MS) {
+                        withContext(Dispatchers.IO) { SourceResolver.streamFrom(configId, TrackMatcher.targetOf(song)) }
+                    }
                 if (stream == null) {
                     report(PlayFrom.Status.NOT_FOUND)
                     return@launch

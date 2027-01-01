@@ -1214,6 +1214,7 @@
     <string name="song_info_comments">Yorumlar</string>
     <string name="song_info_unavailable">Mevcut değil</string>
     <string name="song_info_error">Bazı bilgiler yüklenemedi.</string>
+    <string name="song_info_source_only">No YouTube Music release matched this song, so its YouTube stats are not available.</string>
     <string name="song_info_retry">Tekrar dene</string>
     <string name="artist_signatures">Sanatçı imzaları</string>
     <string name="artist_signatures_subtitle">Apple Music\'te başlık logosu yokken el yazısı imza gösterir</string>

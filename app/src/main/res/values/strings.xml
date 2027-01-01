@@ -1230,6 +1230,7 @@
     <string name="song_info_comments">Comments</string>
     <string name="song_info_unavailable">Not available</string>
     <string name="song_info_error">Some information could not be loaded.</string>
+    <string name="song_info_source_only">No YouTube Music release matched this song, so its YouTube stats are not available.</string>
     <string name="song_info_retry">Retry</string>
     <string name="signed_by">Signed by %1$s</string>
     <string name="find_your_mood">Find Your Mood</string>

@@ -1259,6 +1259,7 @@
     <string name="song_info_comments">评论数</string>
     <string name="song_info_unavailable">暂无信息</string>
     <string name="song_info_error">部分信息无法加载。</string>
+    <string name="song_info_source_only">No YouTube Music release matched this song, so its YouTube stats are not available.</string>
     <string name="song_info_retry">重试</string>
     <string name="no_audio_version">No audio version found for this video</string>
     <string name="no_video_version">No video version found for this song</string>
