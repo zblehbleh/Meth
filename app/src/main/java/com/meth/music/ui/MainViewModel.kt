@@ -61,6 +61,7 @@ import com.meth.music.data.spotify.SpotifyLibrary
 import com.meth.music.data.spotify.SpotifyMatchCache
 import com.meth.music.data.spotify.SpotifyTrack
 import com.meth.music.data.lyrics.EmbeddedLyrics
+import com.meth.music.data.lyrics.StreamedLyrics
 import com.meth.music.data.lyrics.LyricLine
 import com.meth.music.data.lyrics.LyricsRepository
 import com.meth.music.data.lyrics.LyricsSource
@@ -1017,6 +1018,19 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     embeddedPlain = embedded
                 }
             }
+            // METH: a streamed song keeps the lyrics it already showed, so losing
+            // signal does not take the words away with it. Shown, never in place of
+            // asking: the sources are still gone through, because picking another
+            // one in the drawer has to change what is on screen, and a cache that
+            // answered first would leave that switch looking broken.
+            var cachedLyrics: List<LyricLine>? = null
+            if (localUri == null) {
+                StreamedLyrics.read(getApplication(), videoId)?.let { cached ->
+                    cachedLyrics = cached
+                    _lyrics.value = cached
+                    _lyricsSource.value = null
+                }
+            }
             if (durationMs <= 0L) {
                 // Duration arrives a beat after the track does; wait for it.
                 lyricsFor = null
@@ -1038,8 +1052,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             // or a provider the listener picked by hand, displaces them.
             val selected = picked
                 ?: found?.takeIf { embeddedPlain == null || EmbeddedLyrics.isSynced(it.lines) }
-            if (selected == null && embeddedPlain != null) {
-                _lyrics.value = embeddedPlain
+            if (localUri == null) {
+                selected?.let { StreamedLyrics.save(getApplication(), videoId, it.lines) }
+            }
+            val fallback = embeddedPlain ?: cachedLyrics
+            if (selected == null && fallback != null) {
+                _lyrics.value = fallback
                 _lyricsSource.value = null
             } else {
                 _lyrics.value = selected?.lines
