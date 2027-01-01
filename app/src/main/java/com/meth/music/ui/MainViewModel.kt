@@ -1330,7 +1330,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         likeStatuses.value[videoId]
             // METH: a song played straight from Spotify carries a track key; its Spotify id is inside.
             ?: com.meth.music.data.sources.SourceRegistry.parseTrackKey(videoId)?.second?.let { likeStatuses.value[it] }
-            ?: LikeStatus.INDIFFERENT
+            // METH: starred from the notification while signed out; the account has no say.
+            ?: if (OfflinePlaylists.isStreamLiked(videoId)) LikeStatus.LIKE else LikeStatus.INDIFFERENT
 
     /**
      * Sets (or clears) the thumbs rating on [videoId].
@@ -1705,11 +1706,19 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun toggleLike(videoId: String, song: Song? = null) = setLike(
-        videoId,
-        if (likeStatusOf(videoId) == LikeStatus.LIKE) LikeStatus.INDIFFERENT else LikeStatus.LIKE,
-        song,
-    )
+    fun toggleLike(videoId: String, song: Song? = null) {
+        // Starred from the notification while signed out: the player's heart
+        // takes that same local star back off, rather than asking the account.
+        if (OfflinePlaylists.isStreamLiked(videoId)) {
+            OfflinePlaylists.toggleLike(song ?: Song(videoId, "", "", null))
+            return
+        }
+        setLike(
+            videoId,
+            if (likeStatusOf(videoId) == LikeStatus.LIKE) LikeStatus.INDIFFERENT else LikeStatus.LIKE,
+            song,
+        )
+    }
 
     /** As [toggleLike], for the thumb-down. */
     fun toggleDislike(videoId: String, song: Song? = null): LikeStatus? {

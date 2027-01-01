@@ -2561,7 +2561,7 @@ class PlaybackService : MediaLibraryService() {
      * device's own Liked playlist instead (see [OfflinePlaylists]).
      */
     private fun canLike(item: MediaItem?): Boolean =
-        item != null && (item.toSong().localUri != null || SignedIn.state(this).value)
+        item != null && item.toSong().videoId.isNotBlank()
 
     /** Whether [item] is liked, by whichever of the two records owns it. */
     private fun isLiked(item: MediaItem?): Boolean {
@@ -2569,7 +2569,13 @@ class PlaybackService : MediaLibraryService() {
         return if (song.localUri != null) {
             OfflinePlaylists.isLiked(song)
         } else {
-            LikeState.overrides.value[song.videoId] == LikeStatus.LIKE
+            // The session's own like wins; then a like kept on this phone while
+            // signed out; then what the service last said.
+            when (val session = LikeState.overrides.value[song.videoId]) {
+                LikeStatus.LIKE -> true
+                LikeStatus.DISLIKE -> false
+                else -> OfflinePlaylists.isLiked(song)
+            }
         }
     }
 
@@ -4508,6 +4514,24 @@ class PlaybackService : MediaLibraryService() {
                     refreshCustomLayouts()
                     TrackLog.w("METH", "notification favorite failed: ${it.message}", about = videoId)
                 }
+        }
+    }
+
+    /**
+     * METH: the notification's star for a song the user is not signed in to like.
+     *
+     * `canLike` refused anything that is not a download while signed out, so the
+     * media panel drew no star and a DJ mix could not be starred without opening
+     * the app. The star now appears for every streamable song; without an account
+     * the like is kept on this phone in [OfflinePlaylists], the same record the
+     * downloaded songs already use, and it is what the star reads back.
+     */
+    private fun toggleLocalOrAccountFavorite(item: MediaItem, song: Song) {
+        if (song.localUri != null || !SignedIn.state(this).value) {
+            OfflinePlaylists.toggleLike(song)
+            refreshCustomLayouts()
+        } else {
+            toggleFavoriteFromNotification(item.mediaId, song)
         }
     }
 
@@ -10479,17 +10503,7 @@ class PlaybackService : MediaLibraryService() {
                 // A widget drawn before the track changed can still
                 // send this for one the player offers no Like on.
                 ACTION_TOGGLE_FAVORITE -> session.player.currentMediaItem
-                    ?.takeIf(::canLike)
-                    ?.let { item ->
-                        val song = item.toSong()
-                        if (song.localUri != null) {
-                            // On the device and nowhere else: nothing to
-                            // reconcile, and the button follows [OfflinePlaylists.liked].
-                            OfflinePlaylists.toggleLike(song)
-                        } else {
-                            toggleFavoriteFromNotification(item.mediaId, song)
-                        }
-                    }
+                    ?.let { item -> toggleLocalOrAccountFavorite(item, item.toSong()) }
                 else -> return Futures.immediateFuture(
                     SessionResult(SessionError.ERROR_NOT_SUPPORTED),
                 )
