@@ -37,6 +37,9 @@ enum class PlayerTheme {
 
     /** The cover blurred across the whole screen, as the lyrics and queue are. */
     SIMPLE,
+
+    /** METH: an iPod Classic, after Classipod — LCD screen over a click wheel. */
+    IPOD,
 }
 
 /** The surface that was last open inside the expanded player. */

@@ -1984,6 +1984,8 @@ fun NowPlayingScreen(
     // queue in turn, and in landscape none of them has anything to do — the
     // sleeve never has to get out of anything's way.
     val landscape = sideways
+    // METH: the iPod Classic face (Classipod), portrait and not a music video.
+    val ipod = playerTheme == PlayerTheme.IPOD && !landscape && !videoMode
     // Tablet-sized players use the full-cover blur in all three states, and so
     // does the phone under the simple theme — see the backdrop.
     val tabletArtworkBackdrop = tabletSizedPlayer(windowWidth)
@@ -2251,7 +2253,49 @@ fun NowPlayingScreen(
         overlayOpen = { overlayOpen.value && !currentMenuOpen() },
         overlays = playerOverlays,
     ) {
-        if (videoFullscreen) {
+        if (ipod && !videoFullscreen && !lyricsOpen && !queueOpen) {
+            val host = PlayerPlatform.host
+            val leavePlayer: () -> Unit = { host.closePlayer() }
+            IpodPlayerScreen(
+                song = song,
+                isPlaying = isPlaying,
+                isLoading = isLoading,
+                positionMs = { position.positionMs },
+                durationMs = durationMs,
+                hasPrevious = hasPrevious || pastRestartPoint,
+                hasNext = hasNext,
+                hasLyric = lyricsTranslation.displayedLyrics.any { it.text.isNotBlank() },
+                currentLyric = if (syncedLyricsEnabled && !hideLyricsPreview) {
+                    {
+                        CurrentLyricStrip(
+                            lines = lyricsTranslation.displayedLyrics,
+                            trackKey = song.videoId,
+                            playhead = lyricsPlayhead,
+                            isPlaying = isPlaying && position.advancing,
+                            durationMs = durationMs,
+                            lyricsUnavailable = lyricsUnavailable,
+                            loadingText = lyricsLoadingText,
+                            onClick = { openLyrics() },
+                        )
+                    }
+                } else null,
+                onPlayPause = onPlayPause,
+                onNext = onNext,
+                onPrevious = onPrevious,
+                onSeek = onSeek,
+                onOpenLyrics = { openLyrics() },
+                onOpenQueue = { queueOpen = true; lyricsOpen = false },
+                onClose = { leavePlayer() },
+                art = { artModifier ->
+                    coil3.compose.AsyncImage(
+                        model = remoteArt,
+                        contentDescription = null,
+                        contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                        modifier = artModifier,
+                    )
+                },
+            )
+        } else if (videoFullscreen) {
             val versionAligning by PlayerSettings.versionAlignmentInProgress.collectAsStateWithLifecycle()
             val transitionWindow by PlayerSettings.smartTransitionWindow.collectAsStateWithLifecycle()
             Box(modifier = Modifier.fillMaxSize().then(dockHost)) {

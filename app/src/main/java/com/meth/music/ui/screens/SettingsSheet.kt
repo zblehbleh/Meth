@@ -1262,7 +1262,7 @@ fun SettingsScreen(
 
         if (shows(SettingsCategory.PLAYER)) SearchableSettingsGroup(search, category = SettingsCategory.PLAYER, header = stringResource(R.string.meth_set_g_cover)) {
             val playerThemeTitle = stringResource(R.string.player_theme)
-            row(playerThemeTitle, "background", "player", "mesh", "gradient", "legacy", "simple", "blur") {
+            row(playerThemeTitle, "background", "player", "mesh", "gradient", "legacy", "simple", "blur", "ipod", "classipod") {
                 SettingsRow(
                     icon = SfIcons.PlayerScreen,
                     title = playerThemeTitle,
@@ -1276,6 +1276,7 @@ fun SettingsScreen(
                                 PlayerTheme.DEFAULT -> SfIcons.Gradient
                                 PlayerTheme.LEGACY -> SfIcons.BlurOn
                                 PlayerTheme.SIMPLE -> SfIcons.Waves
+                                PlayerTheme.IPOD -> SfIcons.PlayerScreen
                             },
                         )
                     },
@@ -2913,6 +2914,7 @@ private fun PlayerTheme.localizedLabel(): String = stringResource(
         PlayerTheme.DEFAULT -> R.string.player_theme_default
         PlayerTheme.LEGACY -> R.string.player_theme_legacy
         PlayerTheme.SIMPLE -> R.string.player_theme_simple
+        PlayerTheme.IPOD -> R.string.player_theme_ipod
     },
 )
 
@@ -2922,6 +2924,7 @@ private fun PlayerTheme.description(): String = stringResource(
         PlayerTheme.DEFAULT -> R.string.player_theme_default_subtitle
         PlayerTheme.LEGACY -> R.string.player_theme_legacy_subtitle
         PlayerTheme.SIMPLE -> R.string.player_theme_simple_subtitle
+        PlayerTheme.IPOD -> R.string.player_theme_ipod_subtitle
     },
 )
 

@@ -242,6 +242,9 @@ interface PlayerHost {
     /** Meth: flips the Spicy view from the current state, so rapid taps cannot cancel each other. */
     fun toggleSpicyLyricsView() = Unit
 
+    /** METH: close the expanded player back to the page (the iPod's MENU button). */
+    fun closePlayer() = Unit
+
     /** Meth: the Spicy renderer's settings sheet, opened from the lyrics controls. */
     @Composable
     fun SpicyLyricsSettings(onClose: () -> Unit)

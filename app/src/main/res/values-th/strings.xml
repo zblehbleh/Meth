@@ -43,6 +43,8 @@
     <string name="remove_from_library">นำออกจากคลังเพลง</string>
     <string name="download_all">ดาวน์โหลดทั้งหมด</string>
     <string name="top_songs">เพลงยอดนิยม</string>
+    <string name="player_theme_ipod">iPod</string>
+    <string name="player_theme_ipod_subtitle">An iPod Classic: LCD screen over a click wheel, after Classipod</string>
     <string name="blocked_genres">Blocked genres</string>
     <string name="blocked_genres_sub">Hide songs from these genres in lists and the DJ, like phonk</string>
     <string name="blocked_genres_title">Genres to hide</string>

@@ -353,6 +353,11 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
     override fun toggleSpicyLyricsView() =
         com.meth.music.ui.lyrics.SpicyLinePref.setView(app, !com.meth.music.ui.lyrics.SpicyLinePref.viewOn)
 
+    override fun closePlayer() {
+        // The composed sheet registers itself; with none (a test, the desktop) this is a no-op.
+        com.meth.music.ui.player.PlayerSheetRegistry.current?.close()
+    }
+
     @Composable
     override fun SpicyLyricsSettings(onClose: () -> Unit) =
         com.meth.music.ui.components.SpicySettingsDialog(onClose = onClose)
