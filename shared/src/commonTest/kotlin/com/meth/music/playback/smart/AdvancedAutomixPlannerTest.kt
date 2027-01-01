@@ -166,6 +166,21 @@ class AdvancedAutomixPlannerTest {
     }
 
     @Test
+    fun anIncomingSongUpToAQuarterSlowerIsSpedUpToMatch() {
+        // BitChord's stretch window: the incoming deck may be sped up by 25%.
+        val current = track("a", 120.0, "C major", vocal = 0.1)
+        val next = track("b", 100.0, "C major", vocal = 0.1)
+        val plan = plan(current, next, advanced = true)
+        assertEquals(TransitionStyle.DJ_BLEND, plan.transitionStyle, "20% apart should beat-match")
+        assertEquals(1.2, plan.incomingPlaybackRate, 1e-3)
+        assertEquals(1.0, plan.outgoingPlaybackRate)
+
+        // Past the window, the pair falls back instead.
+        val tooSlow = track("c", 94.0, "C major", vocal = 0.1)
+        assertEquals(TransitionStyle.DJ_FILTER, plan(current, tooSlow, advanced = true).transitionStyle)
+    }
+
+    @Test
     fun aFasterIncomingSongDoesNotRetempoTheAudibleOutgoingDeck() {
         // 135 against 120 would need the incoming song slowed by 11%: past the 10% window.
         val current = track("a", 120.0, "C major", vocal = 0.1)

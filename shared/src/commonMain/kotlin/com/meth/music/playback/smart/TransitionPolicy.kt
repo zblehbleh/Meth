@@ -67,7 +67,7 @@ const val MAX_BPM = 220.0
  * same window.
  */
 const val MIN_INCOMING_RATE = 0.90
-const val MAX_INCOMING_RATE = 1.10
+const val MAX_INCOMING_RATE = 1.25
 
 /**
  * The rate the incoming song plays at to meet [outgoingBpm] (its tempo folded

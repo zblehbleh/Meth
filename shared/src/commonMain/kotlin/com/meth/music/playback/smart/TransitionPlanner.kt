@@ -1402,7 +1402,7 @@ private fun analysisReadyForTrack(analysis: TrackAnalysis, track: TransitionTrac
  *   handoff instead of a mix.
  * @param currentTime the outgoing playhead in seconds.
  * @param advanced Advanced Automix: length from how well the pair agrees and the join's energy,
- *   edges on bars and downbeats, speed-ups to 10% for beat-matching, echo-out on a sung exit, and
+ *   edges on bars and downbeats, speed-ups to 25% for beat-matching, echo-out on a sung exit, and
  *   another exit when the planned one sings over the incoming track.
  * @param phraseBars `8` or `16` asks for an overlap of exactly that many 4/4 bars of the outgoing
  *   grid; `0` keeps the adaptive overlap. Falls back to the ordinary smart plan when it cannot fit.
