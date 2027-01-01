@@ -36,7 +36,7 @@ class FloatDspChainTest {
         // Boost 1 kHz band by +6 dB
         val gains = FloatArray(EqLayout.SLOTS)
         val qs = FloatArray(EqLayout.SLOTS) { 0.707f }
-        gains[3] = 6.0f // 1000 Hz bell (slot 3)
+        gains[5] = 6.0f // 1000 Hz bell (slot 5)
         eq.setTuning(enabled = true, EqCurve(gains, qs, 0f), balance = 0f)
         eq.flush()
 
@@ -64,7 +64,7 @@ class FloatDspChainTest {
         val boostDb = 6.0f
         val gains = FloatArray(EqLayout.SLOTS)
         val qs = FloatArray(EqLayout.SLOTS) { 0.707f }
-        val targetSlot = 3 // 1000 Hz bell (slot 3 in EqLayout)
+        val targetSlot = 5 // 1000 Hz bell (slot 5 in EqLayout)
         gains[targetSlot] = boostDb
         eq.setTuning(enabled = true, EqCurve(gains, qs, 0f), balance = 0f)
         eq.flush()
@@ -102,17 +102,17 @@ class FloatDspChainTest {
 
         val gains = FloatArray(EqLayout.SLOTS)
         val qs = FloatArray(EqLayout.SLOTS) { 0.707f }
-        gains[0] = 6.0f // 60 Hz shelf
-        gains[9] = 6.0f // 14 kHz shelf
+        gains[0] = 6.0f // 31 Hz shelf
+        gains[9] = 6.0f // 16 kHz shelf
         eq.setTuning(enabled = true, EqCurve(gains, qs, 0f), balance = 0f)
         eq.flush()
 
         val frames = 1024
         val block = AudioBlock(channelCount = 2, capacityFrames = frames)
-        // Composite signal: 60 Hz + 14000 Hz
+        // Composite signal: 31 Hz + 16000 Hz
         for (f in 0 until frames) {
-            val s = (0.2 * sin(2.0 * PI * 60.0 * f / sampleRate) +
-                    0.2 * sin(2.0 * PI * 14000.0 * f / sampleRate)).toFloat()
+            val s = (0.2 * sin(2.0 * PI * 31.0 * f / sampleRate) +
+                    0.2 * sin(2.0 * PI * 16000.0 * f / sampleRate)).toFloat()
             block.samples[f * 2] = s
             block.samples[f * 2 + 1] = s
         }
