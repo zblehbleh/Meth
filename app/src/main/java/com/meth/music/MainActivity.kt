@@ -3779,7 +3779,7 @@ private fun MethApp(
                                 onMoodsReordered = viewModel::saveMoodOrder,
                                 backdropUrl = homeBackdrop,
                                 showBackdrop = !hideHomeBackdrop && !hideHomeMoodChips,
-                                djCard = com.meth.music.ui.dj.KilexDjSlot,
+                                djCard = com.meth.music.ui.HomeTopSlot,
                                 djPlace = com.meth.music.ui.dj.kilexDjPlace(),
                                 onMoodsShowAll = { navigator.push(AppRoute.Moods) },
                                 // Nothing on Home is seen while the greeting covers it.

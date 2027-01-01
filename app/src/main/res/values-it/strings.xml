@@ -62,6 +62,11 @@
     <string name="remove_from_library">Rimuovi dalla libreria</string>
     <string name="download_all">Scarica tutto</string>
     <string name="top_songs">Brani più ascoltati</string>
+    <string name="resume_label">Pick up where you left off</string>
+    <string name="resume_play">Resume</string>
+    <string name="resume_dismiss">Dismiss</string>
+    <string name="resume_one_song">1 song in queue</string>
+    <string name="resume_songs">%1$d songs in queue</string>
     <string name="tour_on_tour">On tour</string>
     <string name="tour_all_dates">All dates</string>
     <string name="tour_tickets">Tickets</string>
