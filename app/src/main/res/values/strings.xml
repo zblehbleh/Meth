@@ -72,6 +72,9 @@
     <string name="unsubscribe">Unsubscribe</string>
     <string name="download_all">Download all</string>
     <string name="top_songs">Top songs</string>
+    <string name="tour_on_tour">On tour</string>
+    <string name="tour_all_dates">All dates</string>
+    <string name="tour_tickets">Tickets</string>
     <string name="suggested">Suggested</string>
     <plurals name="song_count_plural">
         <item quantity="one">%1$d song</item>

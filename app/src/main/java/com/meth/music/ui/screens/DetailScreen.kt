@@ -56,7 +56,10 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
+import com.meth.music.data.TourDates
+import com.meth.music.data.TourDatesRepository
 import com.meth.music.data.model.LibraryState
+import com.meth.music.ui.components.TourDatesCard
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.GraphicEq
@@ -428,6 +431,7 @@ fun DetailScreen(
     var appleArt by remember(page.browseId) {
         mutableStateOf(if (isArtist) AppleArtistArtRepository.cached(page.browseId) else null)
     }
+    var tour by remember(page.browseId) { mutableStateOf<TourDates?>(null) }
     val songsLoading = page.songs is UiState.Loading
     LaunchedEffect(page.browseId, page.title, songsLoading) {
         if (isArtist && !songsLoading) {
@@ -465,6 +469,10 @@ fun DetailScreen(
                 ?: signature
             if (signature != null) return@LaunchedEffect
         }
+    }
+    LaunchedEffect(page.browseId, page.title, nameSettled, songsLoading) {
+        if (!isArtist || !nameSettled || songsLoading) return@LaunchedEffect
+        tour = TourDatesRepository.forArtist(page.title)
     }
     val palette = rememberArtworkPalette(
         imageUrl = appleArt?.heroUrl ?: page.thumbnailUrl,
@@ -700,6 +708,12 @@ fun DetailScreen(
                         bottomSpace = 22.dp,
                         playColor = page.playColor(appleArt?.keyColor?.let { Color(it) }),
                     )
+                }
+            }
+
+            if (isArtist) tour?.takeIf { it.events.isNotEmpty() }?.let { shows ->
+                item(key = "tour") {
+                    TourDatesCard(dates = shows, palette = palette)
                 }
             }
 
