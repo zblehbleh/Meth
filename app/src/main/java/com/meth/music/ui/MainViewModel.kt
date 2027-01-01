@@ -22,6 +22,7 @@ import com.meth.music.data.AppleArtistPhotos
 import com.meth.music.data.model.ArtistRef
 import com.meth.music.data.model.inOrder
 import com.meth.music.data.model.TopPick
+import com.meth.music.data.stats.Forgotten
 import com.meth.music.data.stats.ListeningStats
 import com.meth.music.data.stats.ReplayPeriod
 import android.util.Log
@@ -189,6 +190,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val _quickPicks = MutableStateFlow<HomeShelf?>(null)
     private var quickPicksJob: Job? = null
 
+    /**
+     * Songs played a lot and then left alone (see [Forgotten]).
+     *
+     * Asked once per session, not per Home refresh: it is read straight off the
+     * listening files, the answer moves by months rather than minutes, and a
+     * song replayed today would only leave the shelf on the next start.
+     */
+    private val _forgotten = MutableStateFlow<HomeShelf?>(null)
+
     /** Kilex: Speed dial, from the Library of every service — pinned playlists first. */
     private val speedDial: Flow<HomeShelf?> = combine(_library, AppSettings.pinnedPlaylists) { library, pinned ->
         HomeExtras.speedDial((library as? UiState.Success)?.data?.shelves.orEmpty(), pinned)
@@ -246,7 +256,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         _quickPicks,
         speedDial,
         AppSettings.homeLayout,
-    ) { (youtube, extensions), quickPicks, dial, layout ->
+        _forgotten,
+    ) { (youtube, extensions), quickPicks, dial, layout, forgotten ->
         val providers = Hub.get().homeProviders()
         mixHome(youtube, extensions, providers).let { state ->
             if (state !is UiState.Success) return@let state
@@ -255,6 +266,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 speedDial = dial,
                 quickPicks = quickPicks.takeIf { Provider.YOUTUBE_MUSIC in providers },
                 recentsTitle = YtMusicRepository.RECENT_TITLE,
+                forgotten = forgotten,
             )
             UiState.Success(layout.arrange(withExtras))
         }
@@ -411,6 +423,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
     }
+
+    /** The forgotten shelf, or null when the listening history is too new or too thin. */
+    private suspend fun loadForgotten(): HomeShelf? = runCatching {
+        HomeExtras.forgotten(Forgotten.pick(ListeningStats.trackEntries()))
+    }.onFailure { com.meth.music.data.TrackLog.w("METH", "forgotten shelf failed: ${it.message}") }.getOrNull()
 
     /** Kilex: the services on Home right now, first one first. */
     fun homeProviders(): List<Provider> = Hub.get().homeProviders()
@@ -3079,6 +3096,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         startExtensionSuggestPipeline()
         startTypeaheadMediaPipeline()
         loadHome()
+        viewModelScope.launch { _forgotten.value = loadForgotten() }
         // Explore waits for its tab (see [onExploreShown]): its category list
         // and the dozen-odd artwork browses after it went out at launch with
         // Home's own requests, to the same host, for a page not yet opened.

@@ -423,18 +423,7 @@ object ListeningStats {
      * log existed.
      */
     suspend fun recentTracks(limit: Int = 200): List<Song> = withContext(Dispatchers.IO) {
-        if (!ready) return@withContext emptyList()
-        flushAndAwait()
-        val byId = LinkedHashMap<String, TrackEntry>()
-        allMonths().forEach { month ->
-            bucketsOf(month).forEach { bucket ->
-                bucket.tracks.forEach { entry ->
-                    val current = byId[entry.id]
-                    if (current == null) byId[entry.id] = entry.copy() else current.absorb(entry)
-                }
-            }
-        }
-        byId.values
+        trackEntries()
             .filter { it.last > 0L && it.title.isNotBlank() && it.id.isNotBlank() }
             .sortedByDescending { it.last }
             .take(limit)
@@ -449,6 +438,28 @@ object ListeningStats {
                     albumName = it.album,
                 )
             }
+    }
+
+    /**
+     * Every track this phone has heard, one row each, months merged.
+     *
+     * Two shelves ask for this: what was played last ([recentTracks]) and what
+     * was played to death and then left ([Forgotten]). One merge, so they
+     * cannot disagree about a play count.
+     */
+    suspend fun trackEntries(): List<TrackEntry> = withContext(Dispatchers.IO) {
+        if (!ready) return@withContext emptyList()
+        flushAndAwait()
+        val byId = LinkedHashMap<String, TrackEntry>()
+        allMonths().forEach { month ->
+            bucketsOf(month).forEach { bucket ->
+                bucket.tracks.forEach { entry ->
+                    val current = byId[entry.id]
+                    if (current == null) byId[entry.id] = entry.copy() else current.absorb(entry)
+                }
+            }
+        }
+        byId.values.toList()
     }
 
     /** This device's copy of [month], then every other device's. See [summary]. */
