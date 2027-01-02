@@ -1,10 +1,12 @@
 package com.meth.music.ui.player
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -14,8 +16,9 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -58,17 +61,39 @@ import com.meth.music.sharedui.resources.ic_player_next
 import com.meth.music.sharedui.resources.ic_player_pause
 import com.meth.music.sharedui.resources.ic_player_play
 import com.meth.music.sharedui.resources.ic_player_previous
+import com.meth.music.sharedui.resources.ipod_skin_black
+import com.meth.music.sharedui.resources.ipod_skin_gold
+import com.meth.music.sharedui.resources.ipod_skin_graphite
+import com.meth.music.sharedui.resources.ipod_skin_purple
+import com.meth.music.sharedui.resources.ipod_skin_red
+import com.meth.music.sharedui.resources.ipod_skin_silver
+import org.jetbrains.compose.resources.DrawableResource
+import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.vectorResource
 import kotlin.math.atan2
 
 private const val WHEEL_TICK_DEGREES = 18f
 private const val WHEEL_TICK_MS = 120L
 
+/** The Retro body textures, one per [IpodColor] (retromp3/retro, MIT). */
+private fun skinOf(color: IpodColor): DrawableResource = when (color) {
+    IpodColor.GRAPHITE -> Res.drawable.ipod_skin_graphite
+    IpodColor.SILVER -> Res.drawable.ipod_skin_silver
+    IpodColor.BLACK -> Res.drawable.ipod_skin_black
+    IpodColor.PURPLE -> Res.drawable.ipod_skin_purple
+    IpodColor.GOLD -> Res.drawable.ipod_skin_gold
+    IpodColor.PRODUCT_RED -> Res.drawable.ipod_skin_red
+}
+
+/** Which iPod page the screen shows. MENU walks back to the now-playing page, then closes. */
+private enum class IpodPage { NOW_PLAYING, MENU }
+
 /**
- * METH: the iPod Classic player screen (after Classipod) for [PlayerTheme.IPOD]:
- * an LCD over a click wheel. The body colour and a placed sticker come from
- * Settings; the wheel both taps (MENU, transport, centre) and turns — dragging
- * around the ring scrolls the volume in ticks, as the original's wheel does.
+ * METH: the iPod Classic player, drawn after Retro (retromp3/retro), MIT License,
+ * Copyright (c) 2020-2022 Sakun Acharige: the body is the
+ * skin texture, a dark bezel holds the white screen, and the click wheel sits below it.
+ * The screen shows Now Playing; MENU opens the classic list, and MENU again closes the
+ * player. Turning the wheel steps the volume on Now Playing and the selection on the menu.
  */
 @Composable
 internal fun IpodPlayerScreen(
@@ -94,28 +119,54 @@ internal fun IpodPlayerScreen(
     onStickerMoved: (Float, Float) -> Unit,
     art: @Composable (Modifier) -> Unit,
 ) {
+    var page by remember { mutableStateOf(IpodPage.NOW_PLAYING) }
+    var picked by remember { mutableStateOf(0) }
     var screenSize by remember { mutableStateOf(IntSize.Zero) }
-    val lightBody = IpodPalette.lightBody(color)
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(IpodPalette.bodyBrush(color)),
-        contentAlignment = Alignment.Center,
-    ) {
+
+    val menu = listOf(
+        "Now Playing" to { page = IpodPage.NOW_PLAYING },
+        "Lyrics" to onOpenLyrics,
+        "Queue" to onOpenQueue,
+        "Close" to onClose,
+    )
+    // The wheel's turn is the volume on Now Playing and the highlight on the menu, as
+    // on the device; Retro does the same.
+    fun turn(ticks: Float) {
+        if (page == IpodPage.MENU) {
+            picked = (picked + ticks.toInt()).coerceIn(0, menu.lastIndex)
+        } else {
+            onWheelRotate(ticks)
+        }
+    }
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        Image(
+            painter = painterResource(skinOf(color)),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize(),
+        )
         BoxWithConstraints(
             modifier = Modifier
-                .widthIn(max = 520.dp)
+                .widthIn(max = 460.dp)
                 .fillMaxSize()
+                .statusBarsPadding()
                 .navigationBarsPadding()
-                .padding(horizontal = 16.dp, vertical = 10.dp)
+                .padding(horizontal = 10.dp, vertical = 6.dp)
                 .onSizeChanged { screenSize = it },
+            contentAlignment = Alignment.Center,
         ) {
-            val wheel = (minOf(maxWidth * 0.66f, maxHeight * 0.38f)).coerceIn(150.dp, 260.dp).value
+            val screenHeight = minOf(maxWidth * 0.74f, maxHeight * 0.44f).coerceIn(180.dp, 320.dp)
+            val wheelSize = (maxWidth * 0.78f).coerceAtMost(maxHeight * 0.42f).coerceIn(160.dp, 300.dp)
+
             Column(
                 modifier = Modifier.fillMaxSize(),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                IpodLcd(
+                Spacer(Modifier.weight(0.6f))
+                IpodScreen(
+                    height = screenHeight,
+                    page = page,
                     song = song,
                     isPlaying = isPlaying,
                     isLoading = isLoading,
@@ -124,11 +175,15 @@ internal fun IpodPlayerScreen(
                     currentLyric = currentLyric,
                     hasLyric = hasLyric,
                     onSeek = onSeek,
-                    onOpenLyrics = onOpenLyrics,
+                    menu = menu,
+                    picked = picked,
+                    onPick = { index ->
+                        picked = index
+                        menu[index].second()
+                    },
                     art = art,
-                    modifier = Modifier.weight(1f).fillMaxWidth(),
                 )
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.weight(1f))
                 IpodWheel(
                     isPlaying = isPlaying,
                     isLoading = isLoading,
@@ -137,17 +192,25 @@ internal fun IpodPlayerScreen(
                     onPlayPause = onPlayPause,
                     onNext = onNext,
                     onPrevious = onPrevious,
-                    onOpenQueue = onOpenQueue,
-                    onClose = onClose,
-                    onWheelRotate = onWheelRotate,
+                    onMenu = {
+                        if (page == IpodPage.MENU) onClose() else page = IpodPage.MENU
+                    },
+                    onSelect = {
+                        if (page == IpodPage.MENU) {
+                            menu[picked].second()
+                        } else {
+                            onPlayPause()
+                        }
+                    },
+                    onTurn = ::turn,
                     color = color,
-                    light = lightBody,
-                    size = wheel.dp,
+                    size = wheelSize,
                 )
+                Spacer(Modifier.weight(1f))
             }
-            // The sticker floats over the whole iPod (screen and wheel), placed by
-            // dragging it; its position is a fraction of this box's size and sticks
-            // across restarts.
+
+            // The sticker floats over the whole iPod, placed by dragging it; its
+            // position is a fraction of this box's size and sticks across restarts.
             val path = sticker.path
             if (path != null && screenSize.width > 0 && screenSize.height > 0) {
                 val side = minOf(screenSize.width, screenSize.height) * sticker.size
@@ -181,8 +244,11 @@ internal fun IpodPlayerScreen(
     }
 }
 
+/** The dark bezel and the white screen inside it, as Retro draws the Classic. */
 @Composable
-private fun IpodLcd(
+private fun IpodScreen(
+    height: Dp,
+    page: IpodPage,
     song: Song,
     isPlaying: Boolean,
     isLoading: Boolean,
@@ -191,139 +257,224 @@ private fun IpodLcd(
     currentLyric: (@Composable () -> Unit)?,
     hasLyric: Boolean,
     onSeek: (Long) -> Unit,
-    onOpenLyrics: () -> Unit,
+    menu: List<Pair<String, () -> Unit>>,
+    picked: Int,
+    onPick: (Int) -> Unit,
     art: @Composable (Modifier) -> Unit,
-    modifier: Modifier = Modifier,
 ) {
-    val shape = RoundedCornerShape(16.dp)
-    Column(
-        modifier = modifier
+    Box(
+        modifier = Modifier
             .fillMaxWidth()
-            .clip(shape)
-            .background(IpodPalette.lcdBrush())
-            .border(7.dp, IpodPalette.lcdBorder, shape),
+            .height(height)
+            .clip(RoundedCornerShape(9.dp))
+            .background(IpodPalette.screenBezel)
+            .padding(5.dp),
     ) {
-        Row(
+        Column(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
+                .fillMaxSize()
+                .background(IpodPalette.screenWhite),
         ) {
-            Text(
-                text = "METH",
-                color = IpodPalette.lcdText,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Black,
-                letterSpacing = 1.2.sp,
+            IpodStatusBar(
+                title = if (page == IpodPage.MENU) "iPod" else "Now Playing",
+                isPlaying = isPlaying,
+                isLoading = isLoading,
             )
-            Spacer(Modifier.weight(1f))
-            Text(
-                text = when {
-                    isLoading -> "Loading…"
-                    isPlaying -> "▶ Playing"
-                    else -> "❚❚ Paused"
-                },
-                color = IpodPalette.lcdMuted,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.SemiBold,
-            )
+            if (page == IpodPage.MENU) {
+                IpodMenuList(menu = menu, picked = picked, onPick = onPick)
+            } else {
+                IpodNowPlaying(
+                    song = song,
+                    positionMs = positionMs,
+                    durationMs = durationMs,
+                    currentLyric = currentLyric,
+                    hasLyric = hasLyric,
+                    onSeek = onSeek,
+                    art = art,
+                )
+            }
         }
-        Box(Modifier.fillMaxWidth().height(1.dp).background(IpodPalette.lcdText.copy(alpha = 0.12f)))
-        Row(
+    }
+}
+
+/** The Classic's top strip: what the page is, then the play glyph and a battery. */
+@Composable
+private fun IpodStatusBar(title: String, isPlaying: Boolean, isLoading: Boolean) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(
+                Brush.verticalGradient(listOf(Color(0xFFFFFFFF), Color(0xFFE9E9E9))),
+            )
+            .padding(horizontal = 8.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = title,
+            color = Color.Black,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Spacer(Modifier.weight(1f))
+        Text(
+            text = if (isLoading) "…" else if (isPlaying) "❚❚" else "▶",
+            color = Color(0xFF2D8DDC),
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Bold,
+        )
+        Spacer(Modifier.width(6.dp))
+        IpodBattery()
+    }
+}
+
+@Composable
+private fun IpodBattery() {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
+                .size(width = 22.dp, height = 11.dp)
+                .border(1.dp, Color(0xFF6E6E6E), RoundedCornerShape(2.dp))
+                .padding(1.5.dp),
         ) {
             Box(
                 modifier = Modifier
-                    .size(84.dp)
-                    .clip(RoundedCornerShape(6.dp))
-                    .background(Color(0xFF9AA7B8)),
+                    .fillMaxHeight()
+                    .fillMaxWidth(0.8f)
+                    .background(Color(0xFF4A4A4A), RoundedCornerShape(1.dp)),
+            )
+        }
+        Box(
+            modifier = Modifier
+                .width(2.dp)
+                .height(4.dp)
+                .background(Color(0xFF6E6E6E)),
+        )
+    }
+}
+
+/** The classic list: one blue selection bar, the rest black text on white. */
+@Composable
+private fun IpodMenuList(menu: List<Pair<String, () -> Unit>>, picked: Int, onPick: (Int) -> Unit) {
+    Column(Modifier.fillMaxSize().padding(top = 6.dp)) {
+        menu.forEachIndexed { index, (label, action) ->
+            val selected = index == picked
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(34.dp)
+                    .then(
+                        if (selected) {
+                            Modifier.background(
+                                Brush.verticalGradient(listOf(Color(0xFF1F7BC4), Color(0xFF3BB3EF))),
+                            )
+                        } else {
+                            Modifier
+                        },
+                    )
+                    .clickable { onPick(index) }
+                    .padding(horizontal = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                art(Modifier.fillMaxSize())
-            }
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
                 Text(
-                    text = song.title,
-                    color = IpodPalette.lcdText,
+                    text = label,
+                    color = if (selected) Color.White else Color.Black,
                     fontSize = 17.sp,
-                    lineHeight = 19.sp,
                     fontWeight = FontWeight.Bold,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Spacer(Modifier.height(3.dp))
-                Text(
-                    text = song.artist,
-                    color = IpodPalette.lcdMuted,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
                 )
-                if (!song.albumName.isNullOrBlank()) {
+                Spacer(Modifier.weight(1f))
+                if (label != "Now Playing" && label != "Close") {
                     Text(
-                        text = song.albumName.orEmpty(),
-                        color = IpodPalette.lcdMuted,
-                        fontSize = 12.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                        text = "›",
+                        color = if (selected) Color.White else Color.Transparent,
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold,
                     )
                 }
             }
         }
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(34.dp)
-                .clickable(onClick = onOpenLyrics)
-                .padding(horizontal = 12.dp),
-            contentAlignment = Alignment.CenterStart,
-        ) {
-            if (currentLyric != null && hasLyric) {
-                // The shared lyric strip draws in the player's white ink; on the
-                // light LCD it sits on the Classic's black lyric bar instead.
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(24.dp)
-                        .clip(RoundedCornerShape(4.dp))
-                        .background(Color(0xFF1B1B1F))
-                        .padding(horizontal = 6.dp),
-                    contentAlignment = Alignment.CenterStart,
-                ) { currentLyric() }
-            } else {
-                Text(
-                    text = "Tap for lyrics",
-                    color = IpodPalette.lcdMuted,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
-                )
-            }
-        }
-        Spacer(Modifier.height(4.dp))
+        Spacer(Modifier.weight(1f))
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 8.dp),
+                .padding(horizontal = 14.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            val total = durationMs.coerceAtLeast(1L)
-            val elapsed = positionMs().coerceIn(0L, total)
+            Text("▶", color = Color(0xFF2D8DDC), fontSize = 10.sp)
+            Spacer(Modifier.width(6.dp))
+            Text(menu.getOrNull(picked)?.first.orEmpty(), color = Color(0xFF7A7A7A), fontSize = 10.sp)
+        }
+    }
+}
+
+/** Now Playing, as Retro shows it: the sleeve, then the progress bar. */
+@Composable
+private fun IpodNowPlaying(
+    song: Song,
+    positionMs: () -> Long,
+    durationMs: Long,
+    currentLyric: (@Composable () -> Unit)?,
+    hasLyric: Boolean,
+    onSeek: (Long) -> Unit,
+    art: @Composable (Modifier) -> Unit,
+) {
+    Column(
+        modifier = Modifier.fillMaxSize().padding(horizontal = 10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Spacer(Modifier.height(8.dp))
+        Box(
+            modifier = Modifier
+                .size(118.dp)
+                .background(Color(0xFFE3E3E3)),
+        ) {
+            art(Modifier.fillMaxSize())
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(
+            text = song.title,
+            color = Color.Black,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
+        )
+        Text(
+            text = song.artist,
+            color = Color(0xFF4A4A4A),
+            fontSize = 11.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(Modifier.height(6.dp))
+        // A song whose length is not known yet gets no fill, rather than a full bar.
+        val total = durationMs.coerceAtLeast(1L)
+        val elapsed = if (durationMs <= 0L) 0L else positionMs().coerceIn(0L, total)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             Text(
                 text = formatIpodTime(elapsed),
-                color = IpodPalette.lcdText,
-                fontSize = 11.sp,
+                color = Color.Black,
+                fontSize = 10.sp,
                 fontWeight = FontWeight.Bold,
-                modifier = Modifier.width(34.dp),
+                modifier = Modifier.width(32.dp),
             )
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .height(16.dp)
-                    .background(IpodPalette.barTrack)
+                    .height(13.dp)
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(Color(0xFFFFFFFF), Color(0xFFEFEFEF), Color(0xFFD0D0D0)),
+                        ),
+                    )
+                    .border(0.5.dp, Color(0xFFC7C7C7))
                     .pointerInput(total) {
                         detectTapGestures { offset ->
                             val fraction = (offset.x / size.width).coerceIn(0f, 1f)
@@ -335,32 +486,41 @@ private fun IpodLcd(
                     modifier = Modifier
                         .fillMaxHeight()
                         .fillMaxWidth(elapsed.toFloat() / total.toFloat())
-                        .background(IpodPalette.barFillBrush()),
-                )
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(7.dp)
-                        .align(Alignment.TopCenter)
-                        .background(IpodPalette.barGloss),
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(Color(0xFF91B7F1), Color(0xFF3388FF), Color(0xFF96DFFC)),
+                            ),
+                        ),
                 )
             }
             Text(
                 text = "-" + formatIpodTime((total - elapsed).coerceAtLeast(0L)),
-                color = IpodPalette.lcdText,
-                fontSize = 11.sp,
+                color = Color.Black,
+                fontSize = 10.sp,
                 fontWeight = FontWeight.Bold,
-                modifier = Modifier.width(44.dp),
+                modifier = Modifier.width(40.dp),
                 textAlign = TextAlign.End,
             )
         }
+        if (currentLyric != null && hasLyric) {
+            Spacer(Modifier.height(4.dp))
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(22.dp)
+                    .clip(RoundedCornerShape(4.dp))
+                    .background(Color(0xFF1B1B1F))
+                    .padding(horizontal = 6.dp),
+                contentAlignment = Alignment.CenterStart,
+            ) { currentLyric() }
+        }
+        Spacer(Modifier.weight(1f))
     }
 }
 
 /**
- * The click wheel: a metal ring with MENU, ⏮ ▶❚❚ ⏭ and the select button where
- * the Classic puts them. Each label is a tap target; dragging around the ring
- * (outside the centre) turns the wheel and sends volume ticks, one per 18°.
+ * The click wheel: MENU, ⏮ ▶❚❚ ⏭ and the select button. Dragging the ring turns it,
+ * one tick per 18°, which the caller routes to volume or menu selection.
  */
 @Composable
 private fun IpodWheel(
@@ -371,14 +531,13 @@ private fun IpodWheel(
     onPlayPause: () -> Unit,
     onNext: () -> Unit,
     onPrevious: () -> Unit,
-    onOpenQueue: () -> Unit,
-    onClose: () -> Unit,
-    onWheelRotate: (Float) -> Unit,
+    onMenu: () -> Unit,
+    onSelect: () -> Unit,
+    onTurn: (Float) -> Unit,
     color: IpodColor,
-    light: Boolean,
     size: Dp,
 ) {
-    val fg = if (light) IpodPalette.labelDark else IpodPalette.labelBright
+    val fg = IpodPalette.wheelLabel(color)
     val fgDim = fg.copy(alpha = 0.35f)
     var lastAngle by remember { mutableStateOf<Float?>(null) }
     var accumulated by remember { mutableStateOf(0f) }
@@ -395,7 +554,6 @@ private fun IpodWheel(
                     onDragStart = { start ->
                         val c = Offset(size.toPx() / 2f, size.toPx() / 2f)
                         val d = start - c
-                        // Only the ring turns the wheel, as the centre is the select button.
                         if (d.getDistance() > wheelPx * 0.24f && d.getDistance() <= wheelPx / 2f) {
                             lastAngle = atan2(d.y, d.x)
                             accumulated = 0f
@@ -427,7 +585,7 @@ private fun IpodWheel(
                             val ticks = (accumulated / WHEEL_TICK_DEGREES).toInt()
                             accumulated -= ticks * WHEEL_TICK_DEGREES
                             lastTickAt = now
-                            onWheelRotate(ticks.toFloat())
+                            onTurn(ticks.toFloat())
                         }
                     },
                 )
@@ -436,12 +594,12 @@ private fun IpodWheel(
     ) {
         IpodWheelButton(
             label = "MENU",
-            modifier = Modifier.align(Alignment.TopCenter).padding(top = 16.dp),
+            modifier = Modifier.align(Alignment.TopCenter).padding(top = 14.dp),
             tint = fg,
-            onClick = onClose,
+            onClick = onMenu,
         )
         IpodWheelButton(
-            modifier = Modifier.align(Alignment.CenterEnd).padding(end = 14.dp),
+            modifier = Modifier.align(Alignment.CenterEnd).padding(end = 12.dp),
             tint = fg,
             enabled = hasNext,
             onClick = onNext,
@@ -454,7 +612,7 @@ private fun IpodWheel(
             )
         }
         IpodWheelButton(
-            modifier = Modifier.align(Alignment.CenterStart).padding(start = 14.dp),
+            modifier = Modifier.align(Alignment.CenterStart).padding(start = 12.dp),
             tint = fg,
             enabled = hasPrevious,
             onClick = onPrevious,
@@ -467,7 +625,7 @@ private fun IpodWheel(
             )
         }
         IpodWheelButton(
-            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 14.dp),
+            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp),
             tint = fg,
             enabled = !isLoading,
             onClick = onPlayPause,
@@ -481,18 +639,15 @@ private fun IpodWheel(
                 modifier = Modifier.size(28.dp),
             )
         }
-        // The select button in the middle: opens the queue.
+        // The select button: chooses the highlighted row on the menu, plays on the
+        // now-playing page.
         Box(
             modifier = Modifier
                 .size(size * 0.42f)
                 .clip(CircleShape)
-                .background(
-                    Brush.radialGradient(
-                        listOf(IpodPalette.wheelInner.copy(alpha = 0.95f), IpodPalette.wheelInner),
-                    ),
-                )
+                .background(IpodPalette.selectButton(color))
                 .border(1.dp, IpodPalette.wheelRim.copy(alpha = 0.5f), CircleShape)
-                .clickable(onClick = onOpenQueue),
+                .clickable(onClick = onSelect),
         )
     }
 }
@@ -508,7 +663,7 @@ private fun IpodWheelButton(
 ) {
     Box(
         modifier = modifier
-            .size(52.dp)
+            .size(50.dp)
             .clip(CircleShape)
             .then(if (enabled) Modifier.clickable(onClick = onClick) else Modifier)
             .alpha(if (enabled) 1f else 0.5f),

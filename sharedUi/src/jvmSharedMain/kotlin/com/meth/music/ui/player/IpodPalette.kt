@@ -39,6 +39,19 @@ internal object IpodPalette {
     val wheelInner = Color(0xFF131315)
     val wheelRim = Color(0xFF5A5A5E)
 
+    /** The Retro bezel around the screen and the white screen itself. */
+    val screenBezel = Color(0xFF1C1C1C)
+    val screenWhite = Color(0xFFFFFFFF)
+
+    /** Labels on the click wheel: dark on a light body, near-white otherwise. */
+    fun wheelLabel(color: IpodColor): Color =
+        if (lightBody(color)) Color(0xFF5A5A5E) else Color(0xFFE9E9EC)
+
+    /** The select button in the wheel's middle, slightly darker than the ring. */
+    fun selectButton(color: IpodColor): Brush = Brush.radialGradient(
+        listOf(wheelInner.copy(alpha = 0.92f), wheelInner),
+    )
+
     /** The LCD: the blue-white backlight, brighter at the top. */
     val lcdTop = Color(0xFFE8EEF6)
     val lcdBottom = Color(0xFFC9D4E2)
