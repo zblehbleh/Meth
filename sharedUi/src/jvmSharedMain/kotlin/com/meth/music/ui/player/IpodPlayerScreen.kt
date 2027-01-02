@@ -6,9 +6,9 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -17,10 +17,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
@@ -85,15 +85,27 @@ private fun skinOf(color: IpodColor): DrawableResource = when (color) {
     IpodColor.PRODUCT_RED -> Res.drawable.ipod_skin_red
 }
 
-/** Which iPod page the screen shows. MENU walks back to the now-playing page, then closes. */
+/** Which iPod page the screen shows. */
 private enum class IpodPage { NOW_PLAYING, MENU }
+
+/** One row of the Classic's menu: a page, or a submenu, or an action. */
+private class IpodEntry(
+    val label: String,
+    val submenu: IpodMenu? = null,
+    val action: (() -> Unit)? = null,
+)
+
+private class IpodMenu(val title: String, val entries: List<IpodEntry>)
 
 /**
  * METH: the iPod Classic player, drawn after Retro (retromp3/retro), MIT License,
- * Copyright (c) 2020-2022 Sakun Acharige: the body is the
- * skin texture, a dark bezel holds the white screen, and the click wheel sits below it.
- * The screen shows Now Playing; MENU opens the classic list, and MENU again closes the
- * player. Turning the wheel steps the volume on Now Playing and the selection on the menu.
+ * Copyright (c) 2020-2022 Sakun Acharige.
+ *
+ * The body is Retro's skin texture, a dark bezel holds the white screen, and the click
+ * wheel sits below it. MENU opens the classic list (with the sleeve beside it, as Retro
+ * shows the cover flow); selecting Now Playing returns to the player, and MENU at the
+ * root closes it. Turning the wheel steps the volume on Now Playing and the highlight on
+ * the menu.
  */
 @Composable
 internal fun IpodPlayerScreen(
@@ -120,20 +132,46 @@ internal fun IpodPlayerScreen(
     art: @Composable (Modifier) -> Unit,
 ) {
     var page by remember { mutableStateOf(IpodPage.NOW_PLAYING) }
+    var trail by remember { mutableStateOf<List<IpodEntry>>(emptyList()) }
     var picked by remember { mutableStateOf(0) }
     var screenSize by remember { mutableStateOf(IntSize.Zero) }
 
-    val menu = listOf(
-        "Now Playing" to { page = IpodPage.NOW_PLAYING },
-        "Lyrics" to onOpenLyrics,
-        "Queue" to onOpenQueue,
-        "Close" to onClose,
+    val root = IpodMenu(
+        title = "METH",
+        entries = listOf(
+            IpodEntry("Now Playing", action = { page = IpodPage.NOW_PLAYING }),
+            IpodEntry("Lyrics", action = onOpenLyrics),
+            IpodEntry("Queue", action = onOpenQueue),
+            IpodEntry(
+                "Settings",
+                submenu = IpodMenu(
+                    title = "Settings",
+                    entries = listOf(
+                        IpodEntry("Lyrics", action = onOpenLyrics),
+                        IpodEntry("Queue", action = onOpenQueue),
+                        IpodEntry("Close Player", action = onClose),
+                    ),
+                ),
+            ),
+            IpodEntry("Close", action = onClose),
+        ),
     )
-    // The wheel's turn is the volume on Now Playing and the highlight on the menu, as
-    // on the device; Retro does the same.
+    val menu = trail.lastOrNull()?.submenu ?: root
+
+    fun open(entry: IpodEntry) {
+        if (entry.submenu != null) {
+            trail = trail + entry
+            picked = 0
+        } else {
+            entry.action?.invoke()
+        }
+    }
+
+    // The wheel's turn is the volume on Now Playing and the highlight on the menu,
+    // as on the device and in Retro.
     fun turn(ticks: Float) {
         if (page == IpodPage.MENU) {
-            picked = (picked + ticks.toInt()).coerceIn(0, menu.lastIndex)
+            picked = (picked + ticks.toInt()).coerceIn(0, menu.entries.lastIndex)
         } else {
             onWheelRotate(ticks)
         }
@@ -156,7 +194,7 @@ internal fun IpodPlayerScreen(
                 .onSizeChanged { screenSize = it },
             contentAlignment = Alignment.Center,
         ) {
-            val screenHeight = minOf(maxWidth * 0.74f, maxHeight * 0.44f).coerceIn(180.dp, 320.dp)
+            val screenHeight = minOf(maxWidth * 0.86f, maxHeight * 0.52f).coerceIn(220.dp, 380.dp)
             val wheelSize = (maxWidth * 0.78f).coerceAtMost(maxHeight * 0.42f).coerceIn(160.dp, 300.dp)
 
             Column(
@@ -167,6 +205,10 @@ internal fun IpodPlayerScreen(
                 IpodScreen(
                     height = screenHeight,
                     page = page,
+                    menu = menu,
+                    picked = picked,
+                    onPick = { picked = it },
+                    showSleeve = trail.isEmpty(),
                     song = song,
                     isPlaying = isPlaying,
                     isLoading = isLoading,
@@ -175,12 +217,6 @@ internal fun IpodPlayerScreen(
                     currentLyric = currentLyric,
                     hasLyric = hasLyric,
                     onSeek = onSeek,
-                    menu = menu,
-                    picked = picked,
-                    onPick = { index ->
-                        picked = index
-                        menu[index].second()
-                    },
                     art = art,
                 )
                 Spacer(Modifier.weight(1f))
@@ -193,11 +229,20 @@ internal fun IpodPlayerScreen(
                     onNext = onNext,
                     onPrevious = onPrevious,
                     onMenu = {
-                        if (page == IpodPage.MENU) onClose() else page = IpodPage.MENU
+                        if (page == IpodPage.MENU) {
+                            if (trail.isEmpty()) onClose() else {
+                                trail = trail.dropLast(1)
+                                picked = 0
+                            }
+                        } else {
+                            page = IpodPage.MENU
+                            picked = 0
+                            trail = emptyList()
+                        }
                     },
                     onSelect = {
                         if (page == IpodPage.MENU) {
-                            menu[picked].second()
+                            menu.entries.getOrNull(picked)?.let(::open)
                         } else {
                             onPlayPause()
                         }
@@ -249,6 +294,10 @@ internal fun IpodPlayerScreen(
 private fun IpodScreen(
     height: Dp,
     page: IpodPage,
+    menu: IpodMenu,
+    picked: Int,
+    onPick: (Int) -> Unit,
+    showSleeve: Boolean,
     song: Song,
     isPlaying: Boolean,
     isLoading: Boolean,
@@ -257,9 +306,6 @@ private fun IpodScreen(
     currentLyric: (@Composable () -> Unit)?,
     hasLyric: Boolean,
     onSeek: (Long) -> Unit,
-    menu: List<Pair<String, () -> Unit>>,
-    picked: Int,
-    onPick: (Int) -> Unit,
     art: @Composable (Modifier) -> Unit,
 ) {
     Box(
@@ -276,12 +322,36 @@ private fun IpodScreen(
                 .background(IpodPalette.screenWhite),
         ) {
             IpodStatusBar(
-                title = if (page == IpodPage.MENU) "iPod" else "Now Playing",
+                title = if (page == IpodPage.MENU) menu.title else "Now Playing",
                 isPlaying = isPlaying,
                 isLoading = isLoading,
             )
             if (page == IpodPage.MENU) {
-                IpodMenuList(menu = menu, picked = picked, onPick = onPick)
+                Row(Modifier.fillMaxSize()) {
+                    IpodMenuList(
+                        menu = menu,
+                        picked = picked,
+                        onPick = onPick,
+                        modifier = if (showSleeve) Modifier.weight(0.58f) else Modifier.fillMaxWidth(),
+                    )
+                    if (showSleeve) {
+                        // Retro's cover flow: the sleeve beside the list.
+                        Box(
+                            modifier = Modifier
+                                .weight(0.42f)
+                                .fillMaxHeight()
+                                .padding(6.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .aspectRatio(1f)
+                                    .background(Color(0xFFE3E3E3)),
+                            ) { art(Modifier.fillMaxSize()) }
+                        }
+                    }
+                }
             } else {
                 IpodNowPlaying(
                     song = song,
@@ -356,14 +426,19 @@ private fun IpodBattery() {
 
 /** The classic list: one blue selection bar, the rest black text on white. */
 @Composable
-private fun IpodMenuList(menu: List<Pair<String, () -> Unit>>, picked: Int, onPick: (Int) -> Unit) {
-    Column(Modifier.fillMaxSize().padding(top = 6.dp)) {
-        menu.forEachIndexed { index, (label, action) ->
+private fun IpodMenuList(
+    menu: IpodMenu,
+    picked: Int,
+    onPick: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier.fillMaxHeight().padding(top = 4.dp)) {
+        menu.entries.forEachIndexed { index, entry ->
             val selected = index == picked
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(34.dp)
+                    .height(32.dp)
                     .then(
                         if (selected) {
                             Modifier.background(
@@ -374,37 +449,27 @@ private fun IpodMenuList(menu: List<Pair<String, () -> Unit>>, picked: Int, onPi
                         },
                     )
                     .clickable { onPick(index) }
-                    .padding(horizontal = 14.dp),
+                    .padding(horizontal = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = label,
+                    text = entry.label,
                     color = if (selected) Color.White else Color.Black,
-                    fontSize = 17.sp,
+                    fontSize = 15.sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
                 Spacer(Modifier.weight(1f))
-                if (label != "Now Playing" && label != "Close") {
+                if (entry.submenu != null) {
                     Text(
                         text = "›",
-                        color = if (selected) Color.White else Color.Transparent,
-                        fontSize = 20.sp,
+                        color = if (selected) Color.White else Color.Black,
+                        fontSize = 18.sp,
                         fontWeight = FontWeight.Bold,
                     )
                 }
             }
-        }
-        Spacer(Modifier.weight(1f))
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text("▶", color = Color(0xFF2D8DDC), fontSize = 10.sp)
-            Spacer(Modifier.width(6.dp))
-            Text(menu.getOrNull(picked)?.first.orEmpty(), color = Color(0xFF7A7A7A), fontSize = 10.sp)
         }
     }
 }
@@ -421,22 +486,25 @@ private fun IpodNowPlaying(
     art: @Composable (Modifier) -> Unit,
 ) {
     Column(
-        modifier = Modifier.fillMaxSize().padding(horizontal = 10.dp),
+        modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Spacer(Modifier.height(8.dp))
-        Box(
-            modifier = Modifier
-                .size(118.dp)
-                .background(Color(0xFFE3E3E3)),
+        // The sleeve takes whatever room is left, so the song is the screen
+        // rather than a thumbnail in a sea of white.
+        BoxWithConstraints(
+            modifier = Modifier.weight(1f).fillMaxWidth().padding(top = 4.dp),
+            contentAlignment = Alignment.Center,
         ) {
-            art(Modifier.fillMaxSize())
+            val side = minOf(maxWidth, maxHeight)
+            Box(modifier = Modifier.size(side).background(Color(0xFFE3E3E3))) {
+                art(Modifier.fillMaxSize())
+            }
         }
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(3.dp))
         Text(
             text = song.title,
             color = Color.Black,
-            fontSize = 13.sp,
+            fontSize = 14.sp,
             fontWeight = FontWeight.Bold,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -450,7 +518,7 @@ private fun IpodNowPlaying(
             overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.Center,
         )
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(3.dp))
         // A song whose length is not known yet gets no fill, rather than a full bar.
         val total = durationMs.coerceAtLeast(1L)
         val elapsed = if (durationMs <= 0L) 0L else positionMs().coerceIn(0L, total)
@@ -503,7 +571,7 @@ private fun IpodNowPlaying(
             )
         }
         if (currentLyric != null && hasLyric) {
-            Spacer(Modifier.height(4.dp))
+            Spacer(Modifier.height(3.dp))
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -514,7 +582,6 @@ private fun IpodNowPlaying(
                 contentAlignment = Alignment.CenterStart,
             ) { currentLyric() }
         }
-        Spacer(Modifier.weight(1f))
     }
 }
 
