@@ -2295,6 +2295,7 @@ fun NowPlayingScreen(
                 color = ipodColor,
                 sticker = ipodSticker,
                 onStickerMoved = { x, y -> PlayerSettings.setIpodStickerPosition(x, y) },
+                hasArt = remoteArt != null,
                 art = { artModifier ->
                     coil3.compose.AsyncImage(
                         model = remoteArt,

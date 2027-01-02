@@ -6,6 +6,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.aspectRatio
@@ -133,6 +134,7 @@ internal fun IpodPlayerScreen(
     color: IpodColor,
     sticker: IpodSticker,
     onStickerMoved: (Float, Float) -> Unit,
+    hasArt: Boolean,
     art: @Composable (Modifier) -> Unit,
 ) {
     var page by remember { mutableStateOf(IpodPage.NOW_PLAYING) }
@@ -223,6 +225,7 @@ internal fun IpodPlayerScreen(
                     currentLyric = currentLyric,
                     hasLyric = hasLyric,
                     onSeek = onSeek,
+                    hasArt = hasArt,
                     art = art,
                 )
                 Spacer(Modifier.weight(1f))
@@ -312,6 +315,7 @@ private fun IpodScreen(
     currentLyric: (@Composable () -> Unit)?,
     hasLyric: Boolean,
     onSeek: (Long) -> Unit,
+    hasArt: Boolean,
     art: @Composable (Modifier) -> Unit,
 ) {
     Box(
@@ -330,15 +334,23 @@ private fun IpodScreen(
             IpodStatusBar(
                 title = menu.title,
                 withSystemIcons = page == IpodPage.NOW_PLAYING,
+                withPlayerIcons = page == IpodPage.MENU,
             )
             if (page == IpodPage.MENU) {
-                IpodMenuList(
-                    menu = menu,
-                    picked = picked,
-                    onPick = onPick,
-                    onChoose = onChoose,
-                    modifier = Modifier.fillMaxWidth(),
-                )
+                Row(Modifier.fillMaxSize()) {
+                    IpodMenuList(
+                        menu = menu,
+                        picked = picked,
+                        onPick = onPick,
+                        onChoose = onChoose,
+                        modifier = Modifier.weight(0.5f),
+                    )
+                    IpodCoverPanel(
+                        hasArt = hasArt,
+                        art = art,
+                        modifier = Modifier.weight(0.5f).fillMaxHeight(),
+                    )
+                }
             } else {
                 IpodNowPlaying(
                     song = song,
@@ -356,7 +368,7 @@ private fun IpodScreen(
 
 /** Retro's top strip: the page's own name on the menu, the phone's wifi, clock and battery on the player. */
 @Composable
-private fun IpodStatusBar(title: String, withSystemIcons: Boolean) {
+private fun IpodStatusBar(title: String, withSystemIcons: Boolean, withPlayerIcons: Boolean) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -383,6 +395,28 @@ private fun IpodStatusBar(title: String, withSystemIcons: Boolean) {
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.align(Alignment.CenterStart).padding(start = 5.dp),
             )
+            if (withPlayerIcons) {
+                Row(
+                    modifier = Modifier.align(Alignment.CenterEnd).padding(end = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    // Retro's blue play mark and green battery.
+                    Text("\u25B6", color = Color(0xFF2D8DDC), fontSize = 13.sp)
+                    Spacer(Modifier.width(5.dp))
+                    Box(
+                        modifier = Modifier
+                            .size(width = 26.dp, height = 12.dp)
+                            .background(
+                                Brush.verticalGradient(listOf(Color(0xFFBFE18A), Color(0xFF6E9E3A))),
+                                RoundedCornerShape(2.dp),
+                            )
+                            .border(1.dp, Color(0xFF5D5D5D), RoundedCornerShape(2.dp))
+                            .padding(1.5.dp),
+                    ) {
+                        Box(Modifier.fillMaxSize().background(Color(0xFF4F7A22), RoundedCornerShape(1.dp)))
+                    }
+                }
+            }
         }
     }
 }
@@ -440,6 +474,38 @@ private fun ipodClock(): String {
         )
     ) "HH:mm" else "h:mm a"
     return java.text.SimpleDateFormat(format, java.util.Locale.getDefault()).format(now.time)
+}
+
+/** Retro's cover panel: the sleeve, or its blue-grey "No Music" card. */
+@Composable
+private fun IpodCoverPanel(
+    hasArt: Boolean,
+    art: @Composable (Modifier) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Box(modifier.background(Brush.verticalGradient(listOf(Color(0xFF8D94A7), Color(0xFF494E62))))) {
+        // The card sits under the sleeve, so a cover that never arrives still reads as Retro's.
+        Column(
+            modifier = Modifier.fillMaxSize(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Text(
+                text = "\u266B",
+                color = Color(0xFFD9DCE4),
+                fontSize = 74.sp,
+                fontWeight = FontWeight.Bold,
+            )
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = "No Music",
+                color = Color.White,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Bold,
+            )
+        }
+        if (hasArt) art(Modifier.fillMaxSize())
+    }
 }
 
 /** The classic list: one blue selection bar, the rest black text on white. */
@@ -685,7 +751,6 @@ private fun IpodWheel(
     size: Dp,
 ) {
     val fg = IpodPalette.wheelLabel(color)
-    val fgDim = fg.copy(alpha = 0.35f)
     var lastAngle by remember { mutableStateOf<Float?>(null) }
     var accumulated by remember { mutableStateOf(0f) }
     var lastTickAt by remember { mutableStateOf(0L) }
@@ -754,7 +819,7 @@ private fun IpodWheel(
             Icon(
                 imageVector = vectorResource(Res.drawable.ic_player_next),
                 contentDescription = "Next",
-                tint = if (hasNext) fg else fgDim,
+                tint = fg,
                 modifier = Modifier.size(30.dp),
             )
         }
@@ -767,7 +832,7 @@ private fun IpodWheel(
             Icon(
                 imageVector = vectorResource(Res.drawable.ic_player_previous),
                 contentDescription = "Previous",
-                tint = if (hasPrevious) fg else fgDim,
+                tint = fg,
                 modifier = Modifier.size(30.dp),
             )
         }
@@ -777,13 +842,12 @@ private fun IpodWheel(
             enabled = !isLoading,
             onClick = onPlayPause,
         ) {
-            Icon(
-                imageVector = vectorResource(
-                    if (isPlaying) Res.drawable.ic_player_pause else Res.drawable.ic_player_play,
-                ),
-                contentDescription = if (isPlaying) "Pause" else "Play",
-                tint = fg,
-                modifier = Modifier.size(28.dp),
+            // Retro draws the play/pause mark as one glyph, whichever way it is now.
+            Text(
+                text = if (isPlaying) "\u275A\u275A" else "\u25B6\u275A\u275A",
+                color = fg,
+                fontSize = 17.sp,
+                fontWeight = FontWeight.Bold,
             )
         }
         // The select button: chooses the highlighted row on the menu, plays on the
