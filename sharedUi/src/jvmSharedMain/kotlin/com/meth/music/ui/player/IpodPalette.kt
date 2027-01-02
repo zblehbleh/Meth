@@ -24,9 +24,9 @@ internal object IpodPalette {
 
     /** The click wheel's ring: soft metal gradients, a touch darker than the body. */
     fun wheelBrush(color: IpodColor) = when (color) {
-        IpodColor.GRAPHITE -> Brush.verticalGradient(0f to Color(0xFF4A4A4D), 0.45f to Color(0xFF2C2C2E), 0.8f to Color(0xFF1A1A1C), 1f to Color(0xFF44444A))
+        IpodColor.GRAPHITE -> Brush.verticalGradient(0f to Color(0xFF1E1E20), 1f to Color(0xFF161618))
         IpodColor.SILVER -> Brush.verticalGradient(0f to Color(0xFFF2F3F5), 0.45f to Color(0xFFD5D9DE), 0.8f to Color(0xFFB0B6BE), 1f to Color(0xFFE8EAED))
-        IpodColor.BLACK -> Brush.verticalGradient(0f to Color(0xFF343438), 0.45f to Color(0xFF1B1B1E), 0.8f to Color(0xFF0C0C0E), 1f to Color(0xFF2E2E33))
+        IpodColor.BLACK -> Brush.verticalGradient(0f to Color(0xFF141416), 1f to Color(0xFF0B0B0C))
         IpodColor.PURPLE -> Brush.verticalGradient(0f to Color(0xFF8B6AD0), 0.45f to Color(0xFF5A3D9C), 0.8f to Color(0xFF3A2670), 1f to Color(0xFF7C5BC2))
         IpodColor.GOLD -> Brush.verticalGradient(0f to Color(0xFFF3DCA4), 0.45f to Color(0xFFC9A860), 0.8f to Color(0xFF9A7A38), 1f to Color(0xFFE9CD8D))
         IpodColor.PRODUCT_RED -> Brush.verticalGradient(0f to Color(0xFFE95860), 0.45f to Color(0xFFB42A33), 0.8f to Color(0xFF7C151C), 1f to Color(0xFFD94850))
@@ -45,13 +45,13 @@ internal object IpodPalette {
 
     /** Labels on the click wheel: dark on a light body, near-white otherwise. */
     fun wheelLabel(color: IpodColor): Color =
-        if (lightBody(color)) Color(0xFF5A5A5E) else Color(0xFFE9E9EC)
+        if (lightBody(color)) Color(0xFF5A5A5E) else Color(0xFFF4F4F6)
 
     /** The select button's edge shading; the body texture shows through the middle. */
     fun selectButton(color: IpodColor): Brush = Brush.radialGradient(
         0f to Color(0x00000000),
-        0.7f to Color(0x12000000),
-        1f to Color(0x3D000000),
+        0.85f to Color(0x0A000000),
+        1f to Color(0x26000000),
     )
 
     /** The LCD: the blue-white backlight, brighter at the top. */

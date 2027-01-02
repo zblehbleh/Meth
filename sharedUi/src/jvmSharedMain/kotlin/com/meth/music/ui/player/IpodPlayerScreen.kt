@@ -200,10 +200,8 @@ internal fun IpodPlayerScreen(
         ) {
             // Retro's screen: nearly the body's width, at most 320 tall.
             // Retro: the wheel is 0.77 of the body's width, the screen at most 320 tall.
-            val wheelSize = (maxWidth * 0.77f).coerceAtMost(maxHeight * 0.45f).coerceIn(150.dp, 300.dp)
-            val screenHeight = minOf(maxWidth * 0.8f, maxHeight * 0.8f, 320.dp)
-                .coerceAtMost(maxHeight - wheelSize - 16.dp)
-                .coerceAtLeast(170.dp)
+            val wheelSize = (maxWidth * 0.77f).coerceIn(150.dp, 320.dp)
+            val screenHeight = minOf(maxWidth * 0.8f, maxHeight * 0.8f, 320.dp).coerceAtLeast(170.dp)
 
             Column(
                 modifier = Modifier.fillMaxSize(),
@@ -217,7 +215,6 @@ internal fun IpodPlayerScreen(
                     picked = picked,
                     onPick = { picked = it },
                     onChoose = { picked = it; menu.entries.getOrNull(it)?.let(::open) },
-                    showSleeve = trail.isEmpty(),
                     song = song,
                     isPlaying = isPlaying,
                     isLoading = isLoading,
@@ -307,7 +304,6 @@ private fun IpodScreen(
     picked: Int,
     onPick: (Int) -> Unit,
     onChoose: (Int) -> Unit,
-    showSleeve: Boolean,
     song: Song,
     isPlaying: Boolean,
     isLoading: Boolean,
@@ -332,43 +328,17 @@ private fun IpodScreen(
                 .background(IpodPalette.screenWhite),
         ) {
             IpodStatusBar(
-                title = if (page == IpodPage.MENU) menu.title else "Now Playing",
-                isPlaying = isPlaying,
-                isLoading = isLoading,
+                title = menu.title,
+                withSystemIcons = page == IpodPage.NOW_PLAYING,
             )
             if (page == IpodPage.MENU) {
-                Row(Modifier.fillMaxSize()) {
-                    IpodMenuList(
-                        menu = menu,
-                        picked = picked,
-                        onPick = onPick,
-                        onChoose = onChoose,
-                        modifier = if (showSleeve) Modifier.weight(0.58f) else Modifier.fillMaxWidth(),
-                    )
-                    if (showSleeve) {
-                        // Retro's cover flow: the sleeve beside the list.
-                        Box(
-                            modifier = Modifier
-                                .weight(0.42f)
-                                .fillMaxHeight()
-                                .background(Color(0xFFE3E3E3)),
-                        ) {
-                            art(Modifier.fillMaxSize())
-                            // Retro's menu casts a soft shadow onto the cover flow.
-                            Box(
-                                modifier = Modifier
-                                    .align(Alignment.CenterStart)
-                                    .fillMaxHeight()
-                                    .width(10.dp)
-                                    .background(
-                                        Brush.horizontalGradient(
-                                            listOf(Color(0x33000000), Color(0x00000000)),
-                                        ),
-                                    ),
-                            )
-                        }
-                    }
-                }
+                IpodMenuList(
+                    menu = menu,
+                    picked = picked,
+                    onPick = onPick,
+                    onChoose = onChoose,
+                    modifier = Modifier.fillMaxWidth(),
+                )
             } else {
                 IpodNowPlaying(
                     song = song,
@@ -384,39 +354,92 @@ private fun IpodScreen(
     }
 }
 
-/** The Classic's top strip: what the page is, the play glyph and Retro's battery art. */
+/** Retro's top strip: the page's own name on the menu, the phone's wifi, clock and battery on the player. */
 @Composable
-private fun IpodStatusBar(title: String, isPlaying: Boolean, isLoading: Boolean) {
-    Row(
+private fun IpodStatusBar(title: String, withSystemIcons: Boolean) {
+    Box(
         modifier = Modifier
             .fillMaxWidth()
             .height(25.dp)
-            .background(Brush.verticalGradient(listOf(Color(0xFFFFFFFF), Color(0xFF9A9B9E))))
-            .padding(horizontal = 5.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .background(Brush.verticalGradient(listOf(Color(0xFFFFFFFF), Color(0xFF9A9B9E)))),
     ) {
-        Text(
-            text = title,
-            color = Color.Black,
-            fontSize = 14.5.sp,
-            fontWeight = FontWeight.Bold,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        Spacer(Modifier.weight(1f))
-        Text(
-            text = if (isLoading) "…" else if (isPlaying) "\u275A\u275A" else "\u25B6",
-            color = Color(0xFF2D8DDC),
-            fontSize = 13.sp,
-            fontWeight = FontWeight.Bold,
-        )
-        Spacer(Modifier.width(5.dp))
-        Image(
-            painter = painterResource(Res.drawable.ipod_battery),
-            contentDescription = null,
-            modifier = Modifier.width(30.dp),
-        )
+        if (withSystemIcons) {
+            IpodWifi(Modifier.align(Alignment.CenterStart).padding(start = 7.dp))
+            Text(
+                text = ipodClock(),
+                color = Color.Black,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.align(Alignment.Center),
+            )
+            IpodBattery(Modifier.align(Alignment.CenterEnd).padding(end = 7.dp))
+        } else {
+            Text(
+                text = title,
+                color = Color.Black,
+                fontSize = 14.5.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.align(Alignment.CenterStart).padding(start = 5.dp),
+            )
+        }
     }
+}
+
+/** The wifi mark, three arcs and the dot, as the status strip draws it. */
+@Composable
+private fun IpodWifi(modifier: Modifier = Modifier) {
+    androidx.compose.foundation.Canvas(modifier.size(15.dp)) {
+        val stroke = 1.6.dp.toPx()
+        val cx = size.width / 2f
+        val cy = size.height * 0.86f
+        for (i in 0..2) {
+            val radius = size.width * (0.22f + 0.22f * i)
+            drawArc(
+                color = Color.Black,
+                startAngle = 210f,
+                sweepAngle = 120f,
+                useCenter = false,
+                topLeft = Offset(cx - radius, cy - radius),
+                size = androidx.compose.ui.geometry.Size(radius * 2, radius * 2),
+                style = androidx.compose.ui.graphics.drawscope.Stroke(width = stroke),
+            )
+        }
+        drawCircle(Color.Black, radius = stroke, center = Offset(cx, cy))
+    }
+}
+
+@Composable
+private fun IpodBattery(modifier: Modifier = Modifier) {
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            modifier = Modifier
+                .size(width = 20.dp, height = 9.dp)
+                .border(1.dp, Color.Black, RoundedCornerShape(1.5.dp)),
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            Box(Modifier.fillMaxHeight().fillMaxWidth(0.7f).padding(1.dp).background(Color.Black))
+        }
+        Box(Modifier.width(1.5.dp).height(3.dp).background(Color.Black))
+    }
+}
+
+/** The player's clock, in the phone's own 12- or 24-hour form. */
+@Composable
+private fun ipodClock(): String {
+    var now by remember { mutableStateOf(java.util.Calendar.getInstance()) }
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        while (true) {
+            now = java.util.Calendar.getInstance()
+            kotlinx.coroutines.delay(15_000L)
+        }
+    }
+    val format = if (android.text.format.DateFormat.is24HourFormat(
+            androidx.compose.ui.platform.LocalContext.current,
+        )
+    ) "HH:mm" else "h:mm a"
+    return java.text.SimpleDateFormat(format, java.util.Locale.getDefault()).format(now.time)
 }
 
 /** The classic list: one blue selection bar, the rest black text on white. */
@@ -448,7 +471,7 @@ private fun IpodMenuList(
                         onPick(index)
                         onChoose(index)
                     }
-                    .padding(horizontal = 10.dp),
+                    .padding(horizontal = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
@@ -489,8 +512,9 @@ private fun IpodNowPlaying(
         // Retro sizes the sleeve at a 1/2.3 of the body's width.
         val sleeve = maxWidth * 0.43f
 
+        Spacer(Modifier.height(20.dp))
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 10.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp),
             verticalAlignment = Alignment.Top,
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -527,7 +551,8 @@ private fun IpodNowPlaying(
                 }
             }
             Spacer(Modifier.width(8.dp))
-            Column(Modifier.weight(1f)) {
+            // Retro starts the song a little below the sleeve's top.
+            Column(Modifier.weight(1f).padding(top = 30.dp)) {
                 Text(
                     text = song.title,
                     color = Color.Black,
@@ -774,7 +799,7 @@ private fun IpodWheel(
             Image(
                 painter = painterResource(skinOf(color)),
                 contentDescription = null,
-                contentScale = ContentScale.Crop,
+                contentScale = ContentScale.None,
                 modifier = Modifier.fillMaxSize(),
             )
             Box(
