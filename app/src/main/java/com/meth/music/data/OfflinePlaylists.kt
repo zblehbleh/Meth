@@ -18,7 +18,8 @@ import org.json.JSONObject
 /**
  * A playlist of files on this device, made in the Local Music folder's
  * Playlists tab — the offline player's own playlists, which never touch the
- * account. [LIKED_ID] is always there and always first.
+ * account. [LIKED_ID] is always there and always first, and also takes songs
+ * liked from the notification while signed out.
  *
  * Tracks are held by [Song.localUri], the one thing about a file that the
  * folder, the player and a download all agree on. A track's row is kept whole
@@ -67,8 +68,15 @@ object OfflinePlaylists {
 
     private val _liked = MutableStateFlow<Set<String>>(emptySet())
 
-    /** The [Song.localUri]s in [LIKED_ID], for a heart to be drawn without a scan. */
+    /** The files in [LIKED_ID], for a heart to be drawn without a scan. */
     val liked: StateFlow<Set<String>> = _liked.asStateFlow()
+
+    /**
+     * Streamed songs liked while this phone has no account, kept in [LIKED_ID]
+     * beside the files so the notification's star works without signing in.
+     * Keyed by track id, since there is no file address to key on.
+     */
+    private val _likedStreams = MutableStateFlow<Set<String>>(emptySet())
 
     fun init(context: Context, likedTitle: String) {
         if (this::prefs.isInitialized) return
@@ -83,6 +91,12 @@ object OfflinePlaylists {
         }
     }
 
+    /** Re-reads the file after a backup restore. */
+    fun reload() {
+        if (!this::prefs.isInitialized) return
+        publish(load())
+    }
+
     fun isOfflinePlaylist(browseId: String?): Boolean = browseId?.startsWith(PREFIX) == true
 
     fun isLikedPage(browseId: String?): Boolean = browseId == PREFIX + LIKED_ID
@@ -92,17 +106,29 @@ object OfflinePlaylists {
         return _playlists.value.firstOrNull { it.id == id }
     }
 
-    fun isLiked(song: Song): Boolean = song.localUri?.let { it in _liked.value } == true
+    /** Whether a streamed song is liked on this phone (a file is asked about by its address). */
+    fun isStreamLiked(videoId: String): Boolean = videoId in _likedStreams.value
 
-    /** Likes or unlikes a device file; returns whether it is liked now. */
+    fun isLiked(song: Song): Boolean =
+        song.localUri?.let { it in _liked.value } == true || (song.localUri == null && song.videoId in _likedStreams.value)
+
+    /**
+     * Likes or unlikes a song in [LIKED_ID]: a device file by its address, a
+     * streamed song by its track id. Returns whether it is liked now.
+     */
     fun toggleLike(song: Song): Boolean {
-        val key = song.localUri ?: return false
+        val uri = song.localUri
+        val id = song.videoId.takeIf { uri == null && it.isNotBlank() } ?: return false
         var nowLiked = false
         mutate { list ->
-            nowLiked = key !in _liked.value
+            nowLiked = uri?.let { it !in _liked.value } ?: (id !in _likedStreams.value)
             list.map { playlist ->
                 if (!playlist.isLiked) return@map playlist
-                val rest = playlist.songs.filterNot { it.localUri == key }
+                val rest = if (uri != null) {
+                    playlist.songs.filterNot { it.localUri == uri }
+                } else {
+                    playlist.songs.filterNot { it.localUri == null && it.videoId == id }
+                }
                 playlist.copy(songs = if (nowLiked) listOf(song.stored()) + rest else rest)
             }
         }
@@ -178,6 +204,7 @@ object OfflinePlaylists {
         val ordered = listOf(liked.copy(title = likedTitle)) + list.filterNot { it.isLiked }
         _playlists.value = ordered
         _liked.value = liked.songs.mapNotNullTo(HashSet()) { it.localUri }
+        _likedStreams.value = liked.songs.filter { it.localUri == null }.mapNotNullTo(HashSet()) { it.videoId.takeIf { id -> id.isNotBlank() } }
     }
 
     /**
@@ -255,9 +282,10 @@ object OfflinePlaylists {
 
     private fun songFrom(obj: JSONObject): Song? {
         fun JSONObject.text(key: String): String? = if (isNull(key)) null else optString(key).takeIf { it.isNotEmpty() }
-        val uri = obj.text("localUri") ?: return null
+        // A song liked from the notification while signed out is a stream, so it has no file address.
+        val uri = obj.text("localUri")
         return Song(
-            videoId = obj.text("videoId") ?: uri,
+            videoId = obj.text("videoId") ?: uri ?: return null,
             title = obj.optString("title"),
             artist = obj.optString("artist"),
             thumbnailUrl = obj.text("thumbnailUrl"),

@@ -121,6 +121,7 @@ class ArtistCreditsTest {
     fun `a name the project rule leaves whole is left whole here`() {
         assertEquals(listOf("AC/DC"), split("AC/DC").map { it.name })
         assertEquals(listOf("Florence and the Machine"), split("Florence and the Machine").map { it.name })
+        assertEquals(listOf("Tyler, The Creator"), split("Tyler, The Creator").map { it.name })
     }
 
     @Test

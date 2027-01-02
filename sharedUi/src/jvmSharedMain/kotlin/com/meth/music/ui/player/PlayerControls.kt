@@ -230,6 +230,8 @@ internal fun PlayerScrubber(
     transitionWindow: ClosedFloatingPointRange<Float>?,
     onScrub: (Float) -> Unit,
     onScrubFinished: () -> Unit,
+    /** Under the quality badge, clear of the album artwork. */
+    stats: @Composable () -> Unit = {},
     centerLabel: @Composable BoxScope.() -> Unit = {},
 ) {
     val shown = shown()
@@ -309,6 +311,9 @@ internal fun PlayerScrubber(
             if (mixingShown) {
                 MixingLabel(mixPulse, Modifier.align(Alignment.Center))
             }
+        }
+        Box(Modifier.fillMaxWidth().padding(top = 2.dp), contentAlignment = Alignment.Center) {
+            stats()
         }
     }
 }
@@ -425,14 +430,21 @@ internal fun SleeveNerdStats(
     /** The button under the stats; nothing where the player offers none. */
     bestPart: @Composable () -> Unit = {},
 ) {
-    val showNerdStats by PlayerSettings.showNerdStats.collectAsStateWithLifecycle()
+    // The measured stats moved under the quality badge; the sleeve keeps only
+    // the Best Part pill, so the artwork is no longer covered by text.
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = modifier,
     ) {
-        if (showNerdStats) NerdStatsLines(song)
         bestPart()
     }
+}
+
+/** Stats for nerds under the quality badge, when the listener has them on. */
+@Composable
+internal fun PlayerNerdStats(song: Song) {
+    val showNerdStats by PlayerSettings.showNerdStats.collectAsStateWithLifecycle()
+    if (showNerdStats) NerdStatsLines(song)
 }
 
 /**

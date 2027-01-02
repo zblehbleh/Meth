@@ -21,7 +21,7 @@ import kotlin.math.tan
 /**
  * 10-band parametric equaliser, tone controls, pre-amp and balance.
  *
- * [EqLayout] fixes the sections: bands 0 and 9 are shelves (60 Hz, 14 kHz), the eight between are
+ * [EqLayout] fixes the sections: bands 0 and 9 are shelves (31 Hz, 16 kHz), the eight between are
  * bells. Bass and Treble share the shelf sections, so their gains add. Balance is an output trim and
  * does not run for mono ([onConfigure]).
  *

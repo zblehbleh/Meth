@@ -91,6 +91,10 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
         override val hideStatusBar get() = AppSettings.hideStatusBarInPlayer
         override val lastPlayerScreen get() = AppSettings.lastPlayerScreen
         override val playerTheme get() = AppSettings.playerTheme
+        override val ipodColor get() = AppSettings.ipodColor
+        override val ipodSticker get() = AppSettings.ipodSticker
+        override fun setIpodStickerPosition(x: Float, y: Float) =
+            AppSettings.setIpodSticker(AppSettings.ipodSticker.value.copy(x = x, y = y))
         override val lyricsBlur get() = AppSettings.lyricsBlur
         override val lyricsOffsetMs get() = AppSettings.lyricsOffsetMs
         override val lyricsSourceOrder get() = AppSettings.lyricsSourceOrder
@@ -352,6 +356,11 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
 
     override fun toggleSpicyLyricsView() =
         com.meth.music.ui.lyrics.SpicyLinePref.setView(app, !com.meth.music.ui.lyrics.SpicyLinePref.viewOn)
+
+    override fun closePlayer() {
+        // The composed sheet registers itself; with none (a test, the desktop) this is a no-op.
+        com.meth.music.ui.player.PlayerSheetRegistry.current?.close()
+    }
 
     @Composable
     override fun SpicyLyricsSettings(onClose: () -> Unit) =

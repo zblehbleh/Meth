@@ -2338,7 +2338,15 @@ class PlaybackService : MediaLibraryService() {
      * does, so the receiver is handed the URL the phone would have played.
      */
     private suspend fun resolveForCast(item: MediaItem): CastStream? = withContext(Dispatchers.IO) {
-        val uri = item.localConfiguration?.uri ?: return@withContext null
+        val original = item.localConfiguration?.uri ?: return@withContext null
+        // A Cast receiver can only fetch a plain URL: it cannot carry a source's
+        // headers or a DRM licence. Resolve the direct YouTube stream instead of
+        // whatever substituted source the phone would have played.
+        val uri = if (original.scheme == "bitchord") {
+            original.buildUpon().appendQueryParameter(DIRECT_YOUTUBE_PARAMETER, "1").build()
+        } else {
+            original
+        }
         val resolver = streamResolver ?: return@withContext null
         // Ungated: the receiver plays items this player is not on.
         val resolved = DirectSourceGate.ungated { resolver.resolveDataSpec(DataSpec(uri)) }.uri
@@ -2353,7 +2361,7 @@ class PlaybackService : MediaLibraryService() {
             // local files whose videoId is a content:// URI that cannot resolve.
             val fallback = if (uri.scheme == "content" || uri.scheme == "file") {
                 item.mediaId.takeIf { it.isNotBlank() }?.let { vid ->
-                    if (Downloads.saved.value.containsKey(vid)) "bitchord://watch?v=$vid" else null
+                    if (Downloads.saved.value.containsKey(vid)) "bitchord://watch?v=$vid&$DIRECT_YOUTUBE_PARAMETER=1" else null
                 }
             } else null
             if (fallback != null) {
@@ -2553,7 +2561,7 @@ class PlaybackService : MediaLibraryService() {
      * device's own Liked playlist instead (see [OfflinePlaylists]).
      */
     private fun canLike(item: MediaItem?): Boolean =
-        item != null && (item.toSong().localUri != null || SignedIn.state(this).value)
+        item != null && item.toSong().videoId.isNotBlank()
 
     /** Whether [item] is liked, by whichever of the two records owns it. */
     private fun isLiked(item: MediaItem?): Boolean {
@@ -2561,7 +2569,13 @@ class PlaybackService : MediaLibraryService() {
         return if (song.localUri != null) {
             OfflinePlaylists.isLiked(song)
         } else {
-            LikeState.overrides.value[song.videoId] == LikeStatus.LIKE
+            // The session's own like wins; then a like kept on this phone while
+            // signed out; then what the service last said.
+            when (val session = LikeState.overrides.value[song.videoId]) {
+                LikeStatus.LIKE -> true
+                LikeStatus.DISLIKE -> false
+                else -> OfflinePlaylists.isLiked(song)
+            }
         }
     }
 
@@ -4504,6 +4518,24 @@ class PlaybackService : MediaLibraryService() {
     }
 
     /**
+     * METH: the notification's star for a song the user is not signed in to like.
+     *
+     * `canLike` refused anything that is not a download while signed out, so the
+     * media panel drew no star and a DJ mix could not be starred without opening
+     * the app. The star now appears for every streamable song; without an account
+     * the like is kept on this phone in [OfflinePlaylists], the same record the
+     * downloaded songs already use, and it is what the star reads back.
+     */
+    private fun toggleLocalOrAccountFavorite(item: MediaItem, song: Song) {
+        if (song.localUri != null || !SignedIn.state(this).value) {
+            OfflinePlaylists.toggleLike(song)
+            refreshCustomLayouts()
+        } else {
+            toggleFavoriteFromNotification(item.mediaId, song)
+        }
+    }
+
+    /**
      * Both players, built identically. Only [ownsSession] differs, and only at
      * construction — it moves at every handoff, see [setSessionOwner].
      *
@@ -6034,9 +6066,12 @@ class PlaybackService : MediaLibraryService() {
             }
             startLosslessRace(mediaId, me)
             try {
-                val stream = withTimeoutOrNull(PlayFrom.TRY_MS) {
-                    withContext(Dispatchers.IO) { SourceResolver.streamFrom(configId, TrackMatcher.targetOf(song)) }
-                }
+                // The look-ahead may have found this exact source already. Reusing its stream
+                // keeps a page that said "found" from answering "not found" a moment later.
+                val stream = DirectSourceGate.knownStream(mediaId, configId)
+                    ?: withTimeoutOrNull(PlayFrom.TRY_MS) {
+                        withContext(Dispatchers.IO) { SourceResolver.streamFrom(configId, TrackMatcher.targetOf(song)) }
+                    }
                 if (stream == null) {
                     report(PlayFrom.Status.NOT_FOUND)
                     return@launch
@@ -7266,7 +7301,7 @@ class PlaybackService : MediaLibraryService() {
             return true
         }
         // METH: a download streamed for better quality is not "Local Storage".
-        if (uri != null && streamsOverDownload(mediaId)) return false
+        if (uri != null && (uri.scheme == "http" || uri.scheme == "https") && streamsOverDownload(mediaId)) return false
         val requestUri = mediaItem?.requestMetadata?.mediaUri
         if (requestUri != null && (requestUri.scheme == "file" || requestUri.scheme == "content")) {
             return true
@@ -7280,7 +7315,7 @@ class PlaybackService : MediaLibraryService() {
         if (!localPath.isNullOrBlank()) {
             return true
         }
-        if (Downloads.verifiedSavedUri(mediaId) != null) {
+        if (uri == null && Downloads.verifiedSavedUri(mediaId) != null) {
             return true
         }
         return false
@@ -9768,12 +9803,16 @@ class PlaybackService : MediaLibraryService() {
 
         private fun dacVolume(): Int = ((DacVolume.level.value ?: 0f) * 100).roundToInt()
 
+        // Media3 creates a fixed-volume provider for remote routes without
+        // adjustment commands, even when the player implements the setters.
+        private val hasRemoteVolume: Boolean get() = cast.active || dac
+
         override fun getAvailableCommands(): Player.Commands =
-            if (dac) super.getAvailableCommands().buildUpon().addAll(*DEVICE_VOLUME_COMMANDS).build()
+            if (hasRemoteVolume) super.getAvailableCommands().buildUpon().addAll(*DEVICE_VOLUME_COMMANDS).build()
             else super.getAvailableCommands()
 
         override fun isCommandAvailable(command: Int): Boolean =
-            (dac && command in DEVICE_VOLUME_COMMANDS) || super.isCommandAvailable(command)
+            (hasRemoteVolume && command in DEVICE_VOLUME_COMMANDS) || super.isCommandAvailable(command)
 
         /**
          * The DAC volume came or went ([routeChanged]), or moved. Told by the
@@ -9782,10 +9821,6 @@ class PlaybackService : MediaLibraryService() {
         fun onDacVolumeChanged(routeChanged: Boolean) {
             if (cast.active) return
             if (routeChanged) {
-                val commands = availableCommands
-                listeners.forEach { it.onAvailableCommandsChanged(commands) }
-                val events = Player.Events(FlagSet.Builder().add(Player.EVENT_AVAILABLE_COMMANDS_CHANGED).build())
-                listeners.forEach { it.onEvents(this, events) }
                 onRemoteRouteChanged()
             } else {
                 onRemoteVolumeChanged()
@@ -9987,9 +10022,17 @@ class PlaybackService : MediaLibraryService() {
 
         override fun onRemoteRouteChanged() {
             onQueueUndoRouteChanged()
+            // Publish capabilities before Media3 rebuilds the volume provider.
+            val commands = availableCommands
+            listeners.forEach { it.onAvailableCommandsChanged(commands) }
             val info = getDeviceInfo()
             listeners.forEach { it.onDeviceInfoChanged(info) }
-            val events = Player.Events(FlagSet.Builder().add(Player.EVENT_DEVICE_INFO_CHANGED).build())
+            val events = Player.Events(
+                FlagSet.Builder()
+                    .add(Player.EVENT_AVAILABLE_COMMANDS_CHANGED)
+                    .add(Player.EVENT_DEVICE_INFO_CHANGED)
+                    .build(),
+            )
             listeners.forEach { it.onEvents(this, events) }
             onRemoteVolumeChanged()
         }
@@ -10460,17 +10503,7 @@ class PlaybackService : MediaLibraryService() {
                 // A widget drawn before the track changed can still
                 // send this for one the player offers no Like on.
                 ACTION_TOGGLE_FAVORITE -> session.player.currentMediaItem
-                    ?.takeIf(::canLike)
-                    ?.let { item ->
-                        val song = item.toSong()
-                        if (song.localUri != null) {
-                            // On the device and nowhere else: nothing to
-                            // reconcile, and the button follows [OfflinePlaylists.liked].
-                            OfflinePlaylists.toggleLike(song)
-                        } else {
-                            toggleFavoriteFromNotification(item.mediaId, song)
-                        }
-                    }
+                    ?.let { item -> toggleLocalOrAccountFavorite(item, item.toSong()) }
                 else -> return Futures.immediateFuture(
                     SessionResult(SessionError.ERROR_NOT_SUPPORTED),
                 )

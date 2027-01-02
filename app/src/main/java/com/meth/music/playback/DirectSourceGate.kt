@@ -215,7 +215,12 @@ object DirectSourceGate {
                         // remember it, so the song is asked again instead of "not found" for 30 min.
                         val clean = com.meth.music.data.sources.MonochromeSource.failures.get() == failuresBefore
                         if (stream != null || clean) remember(videoId, stream)
-                        note(videoId, target.title, if (stream != null) Ahead.FOUND else if (clean) Ahead.NOT_THERE else Ahead.FAILED)
+                        note(
+                            videoId,
+                            target.title,
+                            if (stream != null) Ahead.FOUND else if (clean) Ahead.NOT_THERE else Ahead.FAILED,
+                            stream?.sourceConfigId,
+                        )
                     }
             },
             startedAtMs = android.os.SystemClock.elapsedRealtime(),
@@ -241,6 +246,15 @@ object DirectSourceGate {
         if (answers.size > ANSWERS_KEPT) answers.clear()
         answers[videoId] = Known(stream, android.os.SystemClock.elapsedRealtime())
     }
+
+    /**
+     * METH: the stream the look-ahead already found for [videoId], when it came from [configId].
+     * "Play from" uses this instead of searching the same source a second time: a source checked
+     * ahead of time can answer the first look and miss the second (a short server window, or a
+     * stricter query), which read as "not found" for a song the page had just called found.
+     */
+    fun knownStream(videoId: String, configId: String): SourceStream? =
+        known(videoId)?.stream?.takeIf { it.sourceConfigId == configId }
 
     private fun known(videoId: String): Known? {
         val k = answers[videoId] ?: return null
@@ -273,14 +287,31 @@ object DirectSourceGate {
     /** METH: what the look-ahead knows about the songs coming up, for the Monochrome page. */
     enum class Ahead { CHECKING, FOUND, NOT_THERE, FAILED }
 
-    data class AheadSong(val videoId: String, val title: String, val state: Ahead, val cached: Boolean = false)
+    data class AheadSong(
+        val videoId: String,
+        val title: String,
+        val state: Ahead,
+        val cached: Boolean = false,
+        /** The source that answered, so Monochrome's page does not claim another source's find. */
+        val sourceConfigId: String? = null,
+    )
 
     val ahead = MutableStateFlow<List<AheadSong>>(emptyList())
 
-    private fun note(videoId: String, title: String, state: Ahead) {
+    private fun note(videoId: String, title: String, state: Ahead, sourceConfigId: String? = null) {
         val list = ahead.value
         if (list.none { it.videoId == videoId }) return
-        ahead.value = list.map { if (it.videoId == videoId) it.copy(state = state, title = title.ifBlank { it.title }) else it }
+        ahead.value = list.map {
+            if (it.videoId == videoId) {
+                it.copy(
+                    state = state,
+                    title = title.ifBlank { it.title },
+                    sourceConfigId = sourceConfigId ?: it.sourceConfigId,
+                )
+            } else {
+                it
+            }
+        }
     }
 
     /** METH: the song's opening is on the phone, so it starts at once. */
@@ -312,6 +343,7 @@ object DirectSourceGate {
                     else -> Ahead.NOT_THERE
                 },
                 cached = ahead.value.firstOrNull { it.videoId == id }?.cached == true,
+                sourceConfigId = k?.stream?.sourceConfigId,
             )
         }
         scoutJob?.cancel()

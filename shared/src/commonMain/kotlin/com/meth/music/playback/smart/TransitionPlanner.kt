@@ -83,6 +83,9 @@ private const val AUTO_FALLBACK_SECONDS = 8.0
  */
 private const val MIX_WINDOW_SECONDS = 30.0
 
+/** No Automix blend starts before this share of the outgoing song. */
+private const val LAST_PART_SHARE = 0.75
+
 /** Below this a track would spend too much of itself transitioning to be worth planning. */
 private const val MIN_SMART_DURATION_SECONDS = 45.0
 
@@ -1399,7 +1402,7 @@ private fun analysisReadyForTrack(analysis: TrackAnalysis, track: TransitionTrac
  *   handoff instead of a mix.
  * @param currentTime the outgoing playhead in seconds.
  * @param advanced Advanced Automix: length from how well the pair agrees and the join's energy,
- *   edges on bars and downbeats, speed-ups to 10% for beat-matching, echo-out on a sung exit, and
+ *   edges on bars and downbeats, speed-ups to 25% for beat-matching, echo-out on a sung exit, and
  *   another exit when the planned one sings over the incoming track.
  * @param phraseBars `8` or `16` asks for an overlap of exactly that many 4/4 bars of the outgoing
  *   grid; `0` keeps the adaptive overlap. Falls back to the ordinary smart plan when it cannot fit.
@@ -1453,7 +1456,11 @@ fun planTransition(
 private fun clampToMixWindow(plan: TransitionPlan, length: Double, playbackTime: Double): TransitionPlan {
     if (plan.blocked || length <= 0.0) return plan
     var result = plan
-    val earliestStart = (length - MIX_WINDOW_SECONDS).coerceAtLeast(0.0)
+    // No blend starts before the song's last quarter, as on BitChord/desktop:
+    // an energy dip halfway through is not a mix-out. The 30 s window still
+    // caps how early a long track may begin.
+    val lastQuarter = length * LAST_PART_SHARE
+    val earliestStart = max((length - MIX_WINDOW_SECONDS).coerceAtLeast(0.0), lastQuarter)
     if (result.transitionStart < earliestStart) {
         val end = result.transitionEnd.coerceAtLeast(earliestStart)
         result = result.copy(

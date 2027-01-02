@@ -148,6 +148,35 @@ class AuthStore(context: Context) {
     fun hasSettingSecret(key: String): Boolean = prefs.contains(SETTING_PREFIX + key)
 
     /**
+     * Every credential this store holds, for an encrypted backup. The caller
+     * owns the secrecy: this map is only ever written inside the backup's
+     * password-encrypted payload, never in the plain settings export.
+     */
+    fun exportCredentials(): Map<String, String> = prefs.all.mapNotNull { (key, value) ->
+        if (key in TRANSIENT_KEYS) return@mapNotNull null
+        when (value) {
+            is String -> key to value
+            is Boolean, is Int, is Long, is Float -> key to value.toString()
+            else -> null
+        }
+    }.toMap()
+
+    /**
+     * Replaces this store with a restored snapshot. The backup's credentials
+     * are the whole point of the encrypted export, so a restore is a replace:
+     * an account left behind from before the restore would otherwise stay
+     * signed in beside the one that was backed up.
+     */
+    fun importCredentials(values: Map<String, String>) {
+        prefs.edit().clear().apply {
+            values.forEach { (key, value) ->
+                if (key == KEY_DISCORD_TOKEN_WEB_IDENTITY) putBoolean(key, value.toBoolean())
+                else putString(key, value)
+            }
+        }.apply()
+    }
+
+    /**
      * The WebDAV server password. Encrypted like every other credential here:
      * a backup export carries the server URL and username in plain prefs, but
      * never this.
@@ -289,5 +318,10 @@ class AuthStore(context: Context) {
         private const val KEY_WEBDAV_PASSWORD = "webdav_password"
         private const val KEY_SMB_PASSWORD = "smb_password"
         private const val SETTING_PREFIX = "setting."
+        private val TRANSIENT_KEYS = setOf(
+            KEY_PENDING_TRANSITION_FROM,
+            KEY_PENDING_TRANSITION_TO,
+            KEY_TRANSITION_STARTED_AT,
+        )
     }
 }

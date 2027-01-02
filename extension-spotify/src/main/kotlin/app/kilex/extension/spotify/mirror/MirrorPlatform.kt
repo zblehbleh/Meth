@@ -147,5 +147,6 @@ internal suspend fun methEngineConfig(): EngineConfig = withContext(Dispatchers.
         // Never: a mirror plays only the song heard in METH, nothing after it.
         preloadBeforeEndMs = -1,
         name = "METH",
+        acceptLanguage = defaultAcceptLanguage(),
     )
 }

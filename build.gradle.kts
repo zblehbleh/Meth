@@ -37,12 +37,12 @@ buildscript {
 extra["methVersionCode"] = providers.gradleProperty("methVersionCode").orNull?.let { value ->
     value.toIntOrNull()?.takeIf { it in 1..2_100_000_000 }
         ?: throw GradleException("methVersionCode must be a whole number from 1 to 2100000000.")
-} ?: 47
+} ?: 72
 extra["methVersionName"] = providers.gradleProperty("methVersionName").orNull?.also { version ->
     require(Regex("""[0-9]+\.[0-9]+\.[0-9]+""").matches(version)) {
         "methVersionName must use three numbers separated by dots, such as 0.0.5."
     }
-} ?: "0.0.6"
+} ?: "0.0.8"
 
 // A beta suffix marks debug and release builds as older than the matching final release.
 extra["methBetaSuffix"] = ""

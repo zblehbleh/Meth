@@ -89,6 +89,8 @@ object DjPicker {
         request: DjRequest,
         blockedSongs: Set<String> = emptySet(),
         blockedArtists: Set<String> = emptySet(),
+        /** The listener's blocked genres; a candidate for which this is true is dropped. */
+        isBlockedGenre: (Song) -> Boolean = { false },
         playingNow: String? = null,
         random: Random = Random.Default,
     ): List<DjCandidate> {
@@ -100,6 +102,7 @@ object DjPicker {
                 song.videoId != playingNow &&
                 song.videoId !in blockedSongs &&
                 mainArtist(song) !in blockedArtists &&
+                !isBlockedGenre(song) &&
                 !isOddVersion(song.title, request.text) &&
                 // Not a ten-minute video or a two-hour compilation.
                 song.durationMillis().let { it == 0L || it in 60_000L..600_000L } &&

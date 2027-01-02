@@ -261,6 +261,14 @@ object AppSettings {
     val blockedArtists = MutableStateFlow<Set<String>>(emptySet())
 
     /**
+     * METH: genres the listener never wants to hear (lowercased). Songs whose
+     * artist's known genres include one of these are left out of song lists
+     * and skipped when starting a queue; a song with no genre known is kept,
+     * since hiding it would guess wrong more often than right.
+     */
+    val blockedGenres = MutableStateFlow<Set<String>>(emptySet())
+
+    /**
      * METH: songs the listener said not to play ("Don't play this song"). Each song is kept as
      * two keys: its id ("id:…") and its plain title and main artist ("t:title|artist"), so the
      * same song from YouTube Music or Spotify is caught either way. Greyed out in lists and
@@ -427,6 +435,13 @@ object AppSettings {
     val lockScreenTallArtwork = MutableStateFlow(true)
     val lockScreenQuickActions = MutableStateFlow(true)
     val lockScreenKeepAwake = MutableStateFlow(false)
+    val lockScreenShowArtwork = MutableStateFlow(true)
+    val lockScreenShowDate = MutableStateFlow(true)
+    val lockScreenGlassClock = MutableStateFlow(true)
+    val lockScreenHomeIndicator = MutableStateFlow(true)
+    val lockScreenTheme = MutableStateFlow(LockScreenTheme.GLASS)
+    val lockScreenClockFont = MutableStateFlow(LockScreenClockFont.DEFAULT)
+    val lockScreenCardStyle = MutableStateFlow(LockScreenCardStyle.GLASS)
 
     fun setLockScreenPlayer(value: Boolean) {
         lockScreenPlayer.value = value
@@ -461,6 +476,41 @@ object AppSettings {
     fun setLockScreenKeepAwake(value: Boolean) {
         lockScreenKeepAwake.value = value
         prefs.edit().putBoolean(KEY_LOCK_SCREEN_KEEP_AWAKE, value).apply()
+    }
+
+    fun setLockScreenShowArtwork(value: Boolean) {
+        lockScreenShowArtwork.value = value
+        prefs.edit().putBoolean(KEY_LOCK_SCREEN_SHOW_ARTWORK, value).apply()
+    }
+
+    fun setLockScreenShowDate(value: Boolean) {
+        lockScreenShowDate.value = value
+        prefs.edit().putBoolean(KEY_LOCK_SCREEN_SHOW_DATE, value).apply()
+    }
+
+    fun setLockScreenGlassClock(value: Boolean) {
+        lockScreenGlassClock.value = value
+        prefs.edit().putBoolean(KEY_LOCK_SCREEN_GLASS_CLOCK, value).apply()
+    }
+
+    fun setLockScreenHomeIndicator(value: Boolean) {
+        lockScreenHomeIndicator.value = value
+        prefs.edit().putBoolean(KEY_LOCK_SCREEN_HOME_INDICATOR, value).apply()
+    }
+
+    fun setLockScreenTheme(value: LockScreenTheme) {
+        lockScreenTheme.value = value
+        prefs.edit().putString(KEY_LOCK_SCREEN_THEME, value.name).apply()
+    }
+
+    fun setLockScreenClockFont(value: LockScreenClockFont) {
+        lockScreenClockFont.value = value
+        prefs.edit().putString(KEY_LOCK_SCREEN_CLOCK_FONT, value.name).apply()
+    }
+
+    fun setLockScreenCardStyle(value: LockScreenCardStyle) {
+        lockScreenCardStyle.value = value
+        prefs.edit().putString(KEY_LOCK_SCREEN_CARD_STYLE, value.name).apply()
     }
 
     /** METH: Settings → Player: the quality line under the seek bar. */
@@ -1148,6 +1198,10 @@ object AppSettings {
     val listenBrainzToken = MutableStateFlow("")
     val listenBrainzPrimaryArtistOnly = MutableStateFlow(false)
     val spotifySpdcToken = MutableStateFlow("")
+    /** METH: the city the "Near you" Home shelf looks for gigs in. Blank hides the shelf. */
+    val gigCity = MutableStateFlow("")
+    /** METH: show the "Pick up where you left off" card on Home when a queue was restored at launch. */
+    val resumeCard = MutableStateFlow(true)
 
     // ── Discord Rich Presence ───────────────────────────────────────────
 
@@ -1399,6 +1453,7 @@ object AppSettings {
         downloadQuality.value = readDownloadQuality()
         wifiOnlyDownloads.value = prefs.getBoolean(KEY_WIFI_ONLY_DOWNLOADS, true)
         blockedArtists.value = prefs.getStringSet(KEY_BLOCKED_ARTISTS, null)?.toSet().orEmpty()
+        blockedGenres.value = prefs.getStringSet(KEY_BLOCKED_GENRES, null)?.toSet().orEmpty()
         blockedSongs.value = prefs.getStringSet(KEY_BLOCKED_SONGS, null)?.toSet().orEmpty()
         exportDownloads.value = prefs.getBoolean(KEY_EXPORT_DOWNLOADS, false)
         syncDownloadedPlaylists.value = prefs.getBoolean(KEY_SYNC_DOWNLOADED_PLAYLISTS, false)
@@ -1427,6 +1482,19 @@ object AppSettings {
         lockScreenTallArtwork.value = prefs.getBoolean(KEY_LOCK_SCREEN_TALL_ARTWORK, true)
         lockScreenQuickActions.value = prefs.getBoolean(KEY_LOCK_SCREEN_QUICK_ACTIONS, true)
         lockScreenKeepAwake.value = prefs.getBoolean(KEY_LOCK_SCREEN_KEEP_AWAKE, false)
+        lockScreenShowArtwork.value = prefs.getBoolean(KEY_LOCK_SCREEN_SHOW_ARTWORK, true)
+        lockScreenShowDate.value = prefs.getBoolean(KEY_LOCK_SCREEN_SHOW_DATE, true)
+        lockScreenGlassClock.value = prefs.getBoolean(KEY_LOCK_SCREEN_GLASS_CLOCK, true)
+        lockScreenHomeIndicator.value = prefs.getBoolean(KEY_LOCK_SCREEN_HOME_INDICATOR, true)
+        lockScreenTheme.value = prefs.getString(KEY_LOCK_SCREEN_THEME, null)
+            ?.let { name -> LockScreenTheme.entries.firstOrNull { it.name == name } }
+            ?: LockScreenTheme.GLASS
+        lockScreenClockFont.value = prefs.getString(KEY_LOCK_SCREEN_CLOCK_FONT, null)
+            ?.let { name -> LockScreenClockFont.entries.firstOrNull { it.name == name } }
+            ?: LockScreenClockFont.DEFAULT
+        lockScreenCardStyle.value = prefs.getString(KEY_LOCK_SCREEN_CARD_STYLE, null)
+            ?.let { name -> LockScreenCardStyle.entries.firstOrNull { it.name == name } }
+            ?: LockScreenCardStyle.GLASS
         showQualityLabel.value = prefs.getBoolean(KEY_SHOW_QUALITY_LABEL, true)
         showStoryButton.value = prefs.getBoolean(KEY_SHOW_STORY_BUTTON, true)
         showOutputCaption.value = prefs.getBoolean(KEY_SHOW_OUTPUT_CAPTION, true)
@@ -1558,6 +1626,13 @@ object AppSettings {
         fullBleedDetailArtwork.value = prefs.getBoolean(KEY_FULL_BLEED_DETAIL_ARTWORK, false)
         showTotalDuration.value = prefs.getBoolean(KEY_SHOW_TOTAL_DURATION, false)
         // The old legacy mesh switch answers until a theme has been picked.
+        ipodColor.value = IpodColor.of(prefs.getString(KEY_IPOD_COLOR, null))
+        ipodSticker.value = IpodSticker(
+            path = prefs.getString(KEY_IPOD_STICKER_PATH, null),
+            x = prefs.getFloat(KEY_IPOD_STICKER_X, 0.5f),
+            y = prefs.getFloat(KEY_IPOD_STICKER_Y, 0.5f),
+            size = prefs.getFloat(KEY_IPOD_STICKER_SIZE, 0.3f),
+        )
         playerTheme.value = runCatching {
             PlayerTheme.valueOf(prefs.getString(KEY_PLAYER_THEME, null).orEmpty())
         }.getOrElse {
@@ -1592,6 +1667,8 @@ object AppSettings {
         listenBrainzToken.value = secret(KEY_LISTENBRAINZ_TOKEN)
         listenBrainzPrimaryArtistOnly.value = prefs.getBoolean(KEY_LISTENBRAINZ_PRIMARY_ARTIST_ONLY, false)
         spotifySpdcToken.value = secret(KEY_SPOTIFY_SPDC_TOKEN)
+        gigCity.value = prefs.getString(KEY_GIG_CITY, "").orEmpty()
+        resumeCard.value = prefs.getBoolean(KEY_RESUME_CARD, true)
         // METH: "Play from" is for one song only (D41); an old saved "every song from Spotify" is cleared.
         // Send listens is owned by [sendListens] alone: one switch, one key. The Sources copy used to
         // be stored separately and overwritten from here, so a write through the Sources screen was
@@ -1818,6 +1895,15 @@ object AppSettings {
     fun isArtistBlocked(name: String?): Boolean {
         val key = name?.trim()?.lowercase()?.takeIf { it.isNotEmpty() } ?: return false
         return blockedArtists.value.any { it.lowercase() == key }
+    }
+
+    /** METH: stop showing and playing [genre] (true), or bring it back (false). */
+    fun setGenreBlocked(genre: String, blocked: Boolean) {
+        val clean = genre.trim().lowercase().takeIf { it.isNotEmpty() } ?: return
+        val rest = blockedGenres.value.filterNot { it.equals(clean, ignoreCase = true) }.toSet()
+        val next = if (blocked) rest + clean else rest
+        blockedGenres.value = next
+        prefs.edit().putStringSet(KEY_BLOCKED_GENRES, next).apply()
     }
 
     /** METH: Don't play [name] (true) or play it again (false). */
@@ -2454,6 +2540,25 @@ object AppSettings {
         prefs.edit().putString(KEY_PLAYER_THEME, value.name).apply()
     }
 
+    /** METH: iPod player theme customization: body colour and a sticker placed anywhere on the screen. */
+    val ipodColor = MutableStateFlow(IpodColor.GRAPHITE)
+    val ipodSticker = MutableStateFlow(IpodSticker())
+
+    fun setIpodColor(value: IpodColor) {
+        ipodColor.value = value
+        prefs.edit().putString(KEY_IPOD_COLOR, value.key).apply()
+    }
+
+    fun setIpodSticker(value: IpodSticker) {
+        ipodSticker.value = value
+        prefs.edit()
+            .putString(KEY_IPOD_STICKER_PATH, value.path)
+            .putFloat(KEY_IPOD_STICKER_X, value.x)
+            .putFloat(KEY_IPOD_STICKER_Y, value.y)
+            .putFloat(KEY_IPOD_STICKER_SIZE, value.size)
+            .apply()
+    }
+
     fun setLastPlayerScreen(value: LastPlayerScreen) {
         if (lastPlayerScreen.value == value) return
         lastPlayerScreen.value = value
@@ -2673,6 +2778,17 @@ object AppSettings {
     fun setScrobbleDelaySeconds(value: Int) {
         scrobbleDelaySeconds.value = value
         prefs.edit().putInt(KEY_SCROBBLE_DELAY_SECONDS, value).apply()
+    }
+
+    fun setResumeCard(value: Boolean) {
+        resumeCard.value = value
+        prefs.edit().putBoolean(KEY_RESUME_CARD, value).apply()
+    }
+
+    fun setGigCity(value: String) {
+        val city = value.trim()
+        gigCity.value = city
+        prefs.edit().putString(KEY_GIG_CITY, city).apply()
     }
 
     fun setListenBrainzEnabled(value: Boolean) {
@@ -3117,6 +3233,7 @@ object AppSettings {
     private const val KEY_QUALITY_DOWNLOAD = "audio_quality_download"
     private const val KEY_WIFI_ONLY_DOWNLOADS = "wifi_only_downloads"
     private const val KEY_BLOCKED_ARTISTS = "kilex_blocked_artists"
+    private const val KEY_BLOCKED_GENRES = "kilex_blocked_genres"
     private const val KEY_BLOCKED_SONGS = "meth_blocked_songs"
     private const val KEY_EXPORT_DOWNLOADS = "export_downloads"
     private const val KEY_SYNC_DOWNLOADED_PLAYLISTS = "sync_downloaded_playlists"
@@ -3146,6 +3263,13 @@ object AppSettings {
     private const val KEY_LOCK_SCREEN_TALL_ARTWORK = "lock_screen_tall_artwork"
     private const val KEY_LOCK_SCREEN_QUICK_ACTIONS = "lock_screen_quick_actions"
     private const val KEY_LOCK_SCREEN_KEEP_AWAKE = "lock_screen_keep_awake"
+    private const val KEY_LOCK_SCREEN_SHOW_ARTWORK = "lock_screen_show_artwork"
+    private const val KEY_LOCK_SCREEN_SHOW_DATE = "lock_screen_show_date"
+    private const val KEY_LOCK_SCREEN_GLASS_CLOCK = "lock_screen_glass_clock"
+    private const val KEY_LOCK_SCREEN_HOME_INDICATOR = "lock_screen_home_indicator"
+    private const val KEY_LOCK_SCREEN_THEME = "lock_screen_theme"
+    private const val KEY_LOCK_SCREEN_CLOCK_FONT = "lock_screen_clock_font"
+    private const val KEY_LOCK_SCREEN_CARD_STYLE = "lock_screen_card_style"
     private const val KEY_SHOW_QUALITY_LABEL = "meth_show_quality_label"
     private const val KEY_SHOW_STORY_BUTTON = "meth_show_story_button"
     private const val KEY_SHOW_OUTPUT_CAPTION = "meth_show_output_caption"
@@ -3250,6 +3374,11 @@ object AppSettings {
     private const val KEY_FULL_BLEED_DETAIL_ARTWORK = "full_bleed_detail_artwork"
     private const val KEY_SHOW_TOTAL_DURATION = "show_total_duration"
     private const val KEY_PLAYER_THEME = "player_theme"
+    private const val KEY_IPOD_COLOR = "ipod_color"
+    private const val KEY_IPOD_STICKER_PATH = "ipod_sticker_path"
+    private const val KEY_IPOD_STICKER_X = "ipod_sticker_x"
+    private const val KEY_IPOD_STICKER_Y = "ipod_sticker_y"
+    private const val KEY_IPOD_STICKER_SIZE = "ipod_sticker_size"
     private const val KEY_LEGACY_MESH_GRADIENT = "legacy_mesh_gradient"
     private const val KEY_LAST_PLAYER_SCREEN = "last_player_screen"
     private const val KEY_SYNCED_LYRICS = "synced_lyrics"
@@ -3294,6 +3423,8 @@ object AppSettings {
     private const val KEY_SCROBBLE_DELAY_PERCENT = "scrobble_delay_percent"
     private const val KEY_SCROBBLE_DELAY_SECONDS = "scrobble_delay_seconds"
     private const val KEY_LISTENBRAINZ_ENABLED = "listenbrainz_enabled"
+    private const val KEY_GIG_CITY = "gig_city"
+    private const val KEY_RESUME_CARD = "resume_card"
     private const val KEY_LISTENBRAINZ_TOKEN = "listenbrainz_token"
     private const val KEY_LISTENBRAINZ_PRIMARY_ARTIST_ONLY = "listenbrainz_primary_artist_only"
     private const val KEY_SPOTIFY_SPDC_TOKEN = "spotify_spdc_token"

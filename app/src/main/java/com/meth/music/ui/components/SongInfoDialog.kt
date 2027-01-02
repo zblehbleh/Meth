@@ -125,6 +125,14 @@ internal fun SongInfoDialog(song: Song, onDismiss: () -> Unit) {
                                 AlertRule(Modifier.padding(start = 16.dp))
                                 SongInfoCreditRow(role = credit.role, names = credit.text)
                             }
+                            if (info?.sourceOnly == true) {
+                                Text(
+                                    text = stringResource(R.string.song_info_source_only),
+                                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 10.dp),
+                                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp, lineHeight = 15.sp),
+                                    color = onSurface.copy(alpha = 0.6f),
+                                )
+                            }
                             if (info?.failed == true) {
                                 Text(
                                     text = stringResource(R.string.song_info_error),

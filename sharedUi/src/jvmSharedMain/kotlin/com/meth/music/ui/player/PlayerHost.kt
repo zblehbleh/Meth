@@ -13,6 +13,8 @@ import com.meth.music.data.lyrics.LyricsSource
 import com.meth.music.data.model.Song
 import com.meth.music.data.settings.AudioQuality
 import com.meth.music.data.settings.LastPlayerScreen
+import com.meth.music.data.settings.IpodColor
+import com.meth.music.data.settings.IpodSticker
 import com.meth.music.data.settings.PlayerTheme
 import com.meth.music.data.settings.SmartAnalysis
 import com.meth.music.data.settings.MixBlend
@@ -242,6 +244,9 @@ interface PlayerHost {
     /** Meth: flips the Spicy view from the current state, so rapid taps cannot cancel each other. */
     fun toggleSpicyLyricsView() = Unit
 
+    /** METH: close the expanded player back to the page (the iPod's MENU button). */
+    fun closePlayer() = Unit
+
     /** Meth: the Spicy renderer's settings sheet, opened from the lyrics controls. */
     @Composable
     fun SpicyLyricsSettings(onClose: () -> Unit)
@@ -332,6 +337,9 @@ interface PlayerSettingsSource {
     val hideStatusBar: StateFlow<Boolean>
     val lastPlayerScreen: StateFlow<LastPlayerScreen>
     val playerTheme: StateFlow<PlayerTheme>
+    /** METH: iPod player theme body colour and sticker. */
+    val ipodColor: StateFlow<IpodColor> get() = MutableStateFlow(IpodColor.GRAPHITE)
+    val ipodSticker: StateFlow<IpodSticker> get() = MutableStateFlow(IpodSticker())
     val lyricsBlur: StateFlow<Boolean>
     val lyricsOffsetMs: StateFlow<Int>
     val lyricsSourceOrder: StateFlow<List<LyricsSource>>
@@ -388,6 +396,9 @@ interface PlayerSettingsSource {
     val versionAlignmentInProgress: StateFlow<Boolean>
 
     fun setLastPlayerScreen(value: LastPlayerScreen)
+
+    /** METH: where the iPod sticker was dragged to, as fractions of the player screen. */
+    fun setIpodStickerPosition(x: Float, y: Float) = Unit
     fun setLyricsOffsetMs(value: Int)
     /** Whether the mix popup is up, so the host lays out [smartMixPreview] for it. */
     fun setMixViewOpen(open: Boolean)

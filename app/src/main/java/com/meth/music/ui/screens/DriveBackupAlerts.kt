@@ -1,13 +1,27 @@
 package com.meth.music.ui.screens
 
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.dp
 import com.meth.music.R
+import com.meth.music.ui.components.MethAlertDialog
 import com.meth.music.data.backup.DriveBackup
 import com.meth.music.data.backup.RemoteDevice
 import com.meth.music.ui.components.ConfirmationAlert
@@ -79,19 +93,69 @@ fun DriveBackupAlertsHost(
     }
 
     alerts.restore?.let { device ->
-        ConfirmationAlert(
-            hazeState = hazeState,
-            title = stringResource(R.string.drive_restore_confirm_title, device.name),
-            description = stringResource(R.string.drive_restore_confirm_body, device.name),
-            confirmLabel = stringResource(R.string.drive_restore_action),
-            onConfirm = {
-                DriveBackup.clearResult()
-                DriveBackup.restoreAs(context, device)
-                alerts.restore = null
-                onRestoreStarted()
-            },
-            onDismiss = { alerts.restore = null },
-        )
+        if (device.manifest.credentials != null) {
+            var password by remember(device.deviceId) { mutableStateOf("") }
+            var error by remember(device.deviceId) { mutableStateOf<String?>(null) }
+            MethAlertDialog(
+                onDismissRequest = { alerts.restore = null },
+                title = { Text(stringResource(R.string.drive_restore_password_title)) },
+                text = {
+                    Column {
+                        Text(stringResource(R.string.drive_restore_password_text, device.name))
+                        Spacer(Modifier.height(10.dp))
+                        if (error != null) {
+                            Text(
+                                text = error!!,
+                                color = MaterialTheme.colorScheme.error,
+                                style = MaterialTheme.typography.bodySmall,
+                                modifier = Modifier.padding(bottom = 6.dp),
+                            )
+                        }
+                        OutlinedTextField(
+                            value = password,
+                            onValueChange = { password = it },
+                            label = { Text(stringResource(R.string.backup_password)) },
+                            singleLine = true,
+                            visualTransformation = PasswordVisualTransformation(),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        if (password.isBlank()) {
+                            error = context.getString(R.string.backup_password_short)
+                        } else {
+                            DriveBackup.clearResult()
+                            DriveBackup.restoreAs(context, device, password)
+                            alerts.restore = null
+                            onRestoreStarted()
+                        }
+                    }) {
+                        Text(stringResource(R.string.drive_restore_action))
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { alerts.restore = null }) {
+                        Text(stringResource(R.string.cancel))
+                    }
+                },
+            )
+        } else {
+            ConfirmationAlert(
+                hazeState = hazeState,
+                title = stringResource(R.string.drive_restore_confirm_title, device.name),
+                description = stringResource(R.string.drive_restore_confirm_body, device.name),
+                confirmLabel = stringResource(R.string.drive_restore_action),
+                onConfirm = {
+                    DriveBackup.clearResult()
+                    DriveBackup.restoreAs(context, device)
+                    alerts.restore = null
+                    onRestoreStarted()
+                },
+                onDismiss = { alerts.restore = null },
+            )
+        }
     }
 
     alerts.renaming?.let { name ->

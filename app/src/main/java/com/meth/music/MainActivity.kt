@@ -1232,6 +1232,8 @@ private fun MethApp(
     var queueNotice by remember { mutableStateOf<QueueActionNotice?>(null) }
     var queueNoticeId by remember { mutableIntStateOf(0) }
     var queueUndoNotice by remember { mutableStateOf<QueueActionNotice?>(null) }
+    var likeUndoPending by remember { mutableStateOf<List<Song>>(emptyList()) }
+    val unlikeUndoMessage = stringResource(R.string.unliked_notice)
     LaunchedEffect(queueUndo) {
         queueUndoNotice = queueUndo?.let { notice ->
             queueNoticeId += 1
@@ -1240,7 +1242,15 @@ private fun MethApp(
     }
     val showQueueNotice: (String) -> Unit = { message ->
         queueNoticeId += 1
+        likeUndoPending = emptyList()
         queueNotice = QueueActionNotice(queueNoticeId, message)
+    }
+    LaunchedEffect(viewModel) {
+        viewModel.unlikeUndo.collect { songs ->
+            likeUndoPending = songs
+            queueNoticeId += 1
+            queueNotice = QueueActionNotice(queueNoticeId, unlikeUndoMessage)
+        }
     }
     LaunchedEffect(queueNotice?.id) {
         val shown = queueNotice ?: return@LaunchedEffect
@@ -2319,12 +2329,16 @@ private fun MethApp(
             target.songs.isNotEmpty() -> stamp(target.songs)
             target.browseId == null ->
                 Toast.makeText(context, context.getString(R.string.no_tracks_here), Toast.LENGTH_SHORT).show()
-            else -> viewModel.collectSongs(target.browseId, target.thumbnailUrl) { result ->
+            else -> viewModel.collectSongs(
+                target.browseId,
+                target.thumbnailUrl,
+                target.title,
+                target.subtitle,
+            ) { result ->
                 result.fold(
                     onSuccess = stamp,
                     onFailure = {
-                        val message = it.message ?: context.getString(R.string.couldnt_load_tracks)
-                        Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, R.string.couldnt_load_tracks, Toast.LENGTH_SHORT).show()
                     },
                 )
             }
@@ -3765,7 +3779,7 @@ private fun MethApp(
                                 onMoodsReordered = viewModel::saveMoodOrder,
                                 backdropUrl = homeBackdrop,
                                 showBackdrop = !hideHomeBackdrop && !hideHomeMoodChips,
-                                djCard = com.meth.music.ui.dj.KilexDjSlot,
+                                djCard = com.meth.music.ui.HomeTopSlot,
                                 djPlace = com.meth.music.ui.dj.kilexDjPlace(),
                                 onMoodsShowAll = { navigator.push(AppRoute.Moods) },
                                 // Nothing on Home is seen while the greeting covers it.
@@ -4618,7 +4632,17 @@ private fun MethApp(
                         .fillMaxWidth()
                         .onSizeChanged { floatingBarsHeight.intValue = it.height },
                 ) {
-                    QueueActionNoticeHost(queueNotice)
+                    QueueActionNoticeHost(
+                        notice = queueNotice,
+                        actionLabel = stringResource(R.string.queue_undo_action).takeIf { likeUndoPending.isNotEmpty() },
+                        onAction = if (likeUndoPending.isNotEmpty()) {
+                            {
+                                viewModel.restoreLiked(likeUndoPending)
+                                likeUndoPending = emptyList()
+                                queueNotice = null
+                            }
+                        } else null,
+                    )
                     // Liquid glass replaces the two stacked bars with the single
                     // component they are stacked to imitate: the now playing
                     // controls dock into the tab bar rather than riding above it,
@@ -4664,7 +4688,17 @@ private fun MethApp(
                         .onSizeChanged { floatingBarsHeight.intValue = it.height },
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    QueueActionNoticeHost(queueNotice)
+                    QueueActionNoticeHost(
+                        notice = queueNotice,
+                        actionLabel = stringResource(R.string.queue_undo_action).takeIf { likeUndoPending.isNotEmpty() },
+                        onAction = if (likeUndoPending.isNotEmpty()) {
+                            {
+                                viewModel.restoreLiked(likeUndoPending)
+                                likeUndoPending = emptyList()
+                                queueNotice = null
+                            }
+                        } else null,
+                    )
                     player.song?.let { song ->
                         MiniPlayer(
                             song = song,

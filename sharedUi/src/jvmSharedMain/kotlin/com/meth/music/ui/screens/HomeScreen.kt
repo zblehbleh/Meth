@@ -389,7 +389,12 @@ private fun androidx.compose.foundation.lazy.LazyListScope.itemsIndexedShelves(
                 com.meth.music.ui.components.LocalRowSource provides
                     if (showSources && !ours) listOf(feedShelf.provider to feedShelf.sourceName) else emptyList(),
             ) {
-            val openItem: (ShelfItem) -> Unit = { item -> onItemClick(item, shelf.title) }
+            val uriHandler = androidx.compose.ui.platform.LocalUriHandler.current
+            val openItem: (ShelfItem) -> Unit = { item ->
+                // METH: a gig card leaves the app for its ticket page.
+                val web = item.webUrl
+                if (web != null) uriHandler.openUri(web) else onItemClick(item, shelf.title)
+            }
             // Listen again and Quick picks are lists on the web player, as
             // Recents is here: one pager for all three.
             if (shelf.layout == ShelfLayout.SPEED_DIAL) {

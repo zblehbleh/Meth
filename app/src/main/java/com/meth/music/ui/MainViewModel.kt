@@ -22,6 +22,9 @@ import com.meth.music.data.AppleArtistPhotos
 import com.meth.music.data.model.ArtistRef
 import com.meth.music.data.model.inOrder
 import com.meth.music.data.model.TopPick
+import com.meth.music.data.GigsRepository
+import com.meth.music.data.gigShelf
+import com.meth.music.data.stats.Forgotten
 import com.meth.music.data.stats.ListeningStats
 import com.meth.music.data.stats.ReplayPeriod
 import android.util.Log
@@ -60,6 +63,7 @@ import com.meth.music.data.spotify.SpotifyLibrary
 import com.meth.music.data.spotify.SpotifyMatchCache
 import com.meth.music.data.spotify.SpotifyTrack
 import com.meth.music.data.lyrics.EmbeddedLyrics
+import com.meth.music.data.lyrics.StreamedLyrics
 import com.meth.music.data.lyrics.LyricLine
 import com.meth.music.data.lyrics.LyricsRepository
 import com.meth.music.data.lyrics.LyricsSource
@@ -124,6 +128,7 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
@@ -188,6 +193,18 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val _quickPicks = MutableStateFlow<HomeShelf?>(null)
     private var quickPicksJob: Job? = null
 
+    /**
+     * Songs played a lot and then left alone (see [Forgotten]).
+     *
+     * Asked once per session, not per Home refresh: it is read straight off the
+     * listening files, the answer moves by months rather than minutes, and a
+     * song replayed today would only leave the shelf on the next start.
+     */
+    private val _forgotten = MutableStateFlow<HomeShelf?>(null)
+
+    /** METH: "Near you" — shows in the listener's city by artists they already play. */
+    private val _nearYou = MutableStateFlow<HomeShelf?>(null)
+
     /** Kilex: Speed dial, from the Library of every service — pinned playlists first. */
     private val speedDial: Flow<HomeShelf?> = combine(_library, AppSettings.pinnedPlaylists) { library, pinned ->
         HomeExtras.speedDial((library as? UiState.Success)?.data?.shelves.orEmpty(), pinned)
@@ -238,14 +255,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * with Speed dial and Quick picks — in the listener's order, hidden rows included.
      * Customise Home lists these.
      */
+    private val extraShelves = combine(_quickPicks, _forgotten, _nearYou) { picks, old, gigs -> Triple(picks, old, gigs) }
+
     val homeRows: StateFlow<UiState<List<HomeShelf>>> = combine(
         combine(_home, _extensionHome, AppSettings.sourceSettings, ExtensionHost.extensions) { youtube, extensions, _, _ ->
             youtube to extensions
         },
-        _quickPicks,
+        extraShelves,
         speedDial,
         AppSettings.homeLayout,
-    ) { (youtube, extensions), quickPicks, dial, layout ->
+    ) { (youtube, extensions), (quickPicks, forgotten, nearYou), dial, layout ->
         val providers = Hub.get().homeProviders()
         mixHome(youtube, extensions, providers).let { state ->
             if (state !is UiState.Success) return@let state
@@ -254,6 +273,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 speedDial = dial,
                 quickPicks = quickPicks.takeIf { Provider.YOUTUBE_MUSIC in providers },
                 recentsTitle = YtMusicRepository.RECENT_TITLE,
+                forgotten = forgotten,
+                nearYou = nearYou.takeIf { Provider.YOUTUBE_MUSIC in providers },
             )
             UiState.Success(layout.arrange(withExtras))
         }
@@ -409,6 +430,23 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 if (identity == listenerKey()) HomeExtras.quickPicks(songs, played)?.let { _quickPicks.value = it }
             }
         }
+    }
+
+    /** The forgotten shelf, or null when the listening history is too new or too thin. */
+    private suspend fun loadForgotten(): HomeShelf? = runCatching {
+        HomeExtras.forgotten(Forgotten.pick(ListeningStats.trackEntries()))
+    }.onFailure { com.meth.music.data.TrackLog.w("METH", "forgotten shelf failed: ${it.message}") }.getOrNull()
+
+    /**
+     * METH: the "Near you" shelf. The city is the listener's to pick (Settings →
+     * Gig city); blank hides the shelf and costs no request.
+     */
+    private suspend fun loadNearYou(city: String): HomeShelf? {
+        if (city.isBlank()) return null
+        return runCatching {
+            val artists = GigsRepository.artistsFrom(ListeningStats.trackEntries())
+            gigShelf(city, GigsRepository.near(city, artists))
+        }.onFailure { com.meth.music.data.TrackLog.w("METH", "near you failed: ${it.message}") }.getOrNull()
     }
 
     /** Kilex: the services on Home right now, first one first. */
@@ -999,6 +1037,19 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     embeddedPlain = embedded
                 }
             }
+            // METH: a streamed song keeps the lyrics it already showed, so losing
+            // signal does not take the words away with it. Shown, never in place of
+            // asking: the sources are still gone through, because picking another
+            // one in the drawer has to change what is on screen, and a cache that
+            // answered first would leave that switch looking broken.
+            var cachedLyrics: List<LyricLine>? = null
+            if (localUri == null) {
+                StreamedLyrics.read(getApplication(), videoId)?.let { cached ->
+                    cachedLyrics = cached
+                    _lyrics.value = cached
+                    _lyricsSource.value = null
+                }
+            }
             if (durationMs <= 0L) {
                 // Duration arrives a beat after the track does; wait for it.
                 lyricsFor = null
@@ -1020,8 +1071,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             // or a provider the listener picked by hand, displaces them.
             val selected = picked
                 ?: found?.takeIf { embeddedPlain == null || EmbeddedLyrics.isSynced(it.lines) }
-            if (selected == null && embeddedPlain != null) {
-                _lyrics.value = embeddedPlain
+            if (localUri == null) {
+                selected?.let { StreamedLyrics.save(getApplication(), videoId, it.lines) }
+            }
+            val fallback = embeddedPlain ?: cachedLyrics
+            if (selected == null && fallback != null) {
+                _lyrics.value = fallback
                 _lyricsSource.value = null
             } else {
                 _lyrics.value = selected?.lines
@@ -1275,7 +1330,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         likeStatuses.value[videoId]
             // METH: a song played straight from Spotify carries a track key; its Spotify id is inside.
             ?: com.meth.music.data.sources.SourceRegistry.parseTrackKey(videoId)?.second?.let { likeStatuses.value[it] }
-            ?: LikeStatus.INDIFFERENT
+            // METH: starred from the notification while signed out; the account has no say.
+            ?: if (OfflinePlaylists.isStreamLiked(videoId)) LikeStatus.LIKE else LikeStatus.INDIFFERENT
 
     /**
      * Sets (or clears) the thumbs rating on [videoId].
@@ -1285,7 +1341,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * on a round trip before the heart fills reads as the tap not having
      * registered, and people tap again.
      */
-    fun setLike(videoId: String, status: LikeStatus, song: Song? = null) {
+    private val _unlikeUndo = kotlinx.coroutines.flow.MutableSharedFlow<List<Song>>(extraBufferCapacity = 4)
+    /** Recently unliked songs, so the UI can offer one tap back. */
+    val unlikeUndo = _unlikeUndo.asSharedFlow()
+
+    fun setLike(videoId: String, status: LikeStatus, song: Song? = null, announceUndo: Boolean = true) {
         // Kilex: Sources → "Liked songs go to". Spotify when chosen and the song is found there;
         // YouTube Music when chosen, or as the fallback when Spotify can't.
         val likesTo = AppSettings.sourceSettings.value.likesTo
@@ -1300,6 +1360,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (!toSpotify && !requireSignIn()) return
         val previous = likeStatusOf(videoId)
         if (previous == status) return
+        if (announceUndo && previous == LikeStatus.LIKE && status == LikeStatus.INDIFFERENT && song != null) {
+            _unlikeUndo.tryEmit(listOf(song))
+        }
         LikeState.set(videoId, status)
         viewModelScope.launch {
             val liked = status == LikeStatus.LIKE
@@ -1626,17 +1689,36 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         showLibraryNotice(R.string.meth_unliking_all)
         viewModelScope.launch {
             todo.forEach { song ->
-                setLike(song.videoId, LikeStatus.INDIFFERENT, song)
+                setLike(song.videoId, LikeStatus.INDIFFERENT, song, announceUndo = false)
                 kotlinx.coroutines.delay(LIKE_ALL_GAP_MS)
+            }
+            _unlikeUndo.tryEmit(todo)
+        }
+    }
+
+    /** One tap Undo for the last unlike (or batch): puts them back in Liked Songs. */
+    fun restoreLiked(songs: List<Song>) {
+        if (songs.isEmpty()) return
+        viewModelScope.launch {
+            songs.forEach { song ->
+                setLike(song.videoId, LikeStatus.LIKE, song, announceUndo = false)
             }
         }
     }
 
-    fun toggleLike(videoId: String, song: Song? = null) = setLike(
-        videoId,
-        if (likeStatusOf(videoId) == LikeStatus.LIKE) LikeStatus.INDIFFERENT else LikeStatus.LIKE,
-        song,
-    )
+    fun toggleLike(videoId: String, song: Song? = null) {
+        // Starred from the notification while signed out: the player's heart
+        // takes that same local star back off, rather than asking the account.
+        if (OfflinePlaylists.isStreamLiked(videoId)) {
+            OfflinePlaylists.toggleLike(song ?: Song(videoId, "", "", null))
+            return
+        }
+        setLike(
+            videoId,
+            if (likeStatusOf(videoId) == LikeStatus.LIKE) LikeStatus.INDIFFERENT else LikeStatus.LIKE,
+            song,
+        )
+    }
 
     /** As [toggleLike], for the thumb-down. */
     fun toggleDislike(videoId: String, song: Song? = null): LikeStatus? {
@@ -3060,6 +3142,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         startExtensionSuggestPipeline()
         startTypeaheadMediaPipeline()
         loadHome()
+        viewModelScope.launch { _forgotten.value = loadForgotten() }
+        viewModelScope.launch {
+            AppSettings.gigCity.collectLatest { city ->
+                _nearYou.value = loadNearYou(city)
+            }
+        }
         // Explore waits for its tab (see [onExploreShown]): its category list
         // and the dozen-odd artwork browses after it went out at launch with
         // Home's own requests, to the same host, for a page not yet opened.
@@ -6202,10 +6290,19 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun collectSongs(
         browseId: String,
         artworkFallback: String? = null,
+        title: String = "",
+        subtitle: String = "",
         onResult: (Result<List<Song>>) -> Unit,
     ) {
         viewModelScope.launch {
-            val result = when (val local = localPageState(browseId)) {
+            val result = if (ExtRef.parse(browseId) != null) {
+                // Extension cards (Spotify playlists/albums) have no YouTube browse id; read their
+                // rows from the extension and match them to YouTube copies the same way bulk download does.
+                val item = ShelfItem(title, subtitle, artworkFallback, videoId = null, browseId = browseId)
+                val songs = runCatching { songsOfCard(item, match = true) }.getOrNull()?.songs.orEmpty()
+                if (songs.isNotEmpty()) Result.success(songs)
+                else Result.failure(IllegalStateException(text(R.string.no_tracks_here)))
+            } else when (val local = localPageState(browseId)) {
                 is UiState.Success -> Result.success(local.data)
                 is UiState.Error -> Result.failure(IllegalStateException(local.message))
                 UiState.Loading -> Result.failure(IllegalStateException(text(R.string.no_tracks_here)))

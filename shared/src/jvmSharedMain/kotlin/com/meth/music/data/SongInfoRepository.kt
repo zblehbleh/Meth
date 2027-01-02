@@ -2,7 +2,10 @@ package com.meth.music.data
 
 import com.meth.music.data.innertube.Innertube
 import com.meth.music.data.innertube.InnertubeParser
+import com.meth.music.data.model.SearchFilter
+import com.meth.music.data.model.SearchResult
 import com.meth.music.data.model.Song
+import com.meth.music.data.sources.TrackMatcher
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.plugins.HttpTimeout
@@ -31,6 +34,8 @@ data class SongInfo(
     val comments: String? = null,
     val credits: List<SongCredit> = emptyList(),
     val failed: Boolean = false,
+    /** No YouTube Music release was found, so its views, likes and comments cannot exist. */
+    val sourceOnly: Boolean = false,
 )
 
 /**
@@ -56,15 +61,21 @@ fun compactCount(raw: String): String {
 
 /** Loaded only when requested. Counts belong to this exact upload, never a search match. */
 object SongInfoRepository {
+    private val YOUTUBE_ID = Regex("[A-Za-z0-9_-]{11}")
+
     private val client = HttpClient(OkHttp) {
         engine { preconfigured = Http.client }
         install(HttpTimeout) { requestTimeoutMillis = 15_000 }
     }
 
     suspend fun load(song: Song): SongInfo = withContext(Dispatchers.IO) {
-        if (song.localUri != null || !Regex("[A-Za-z0-9_-]{11}").matches(song.videoId)) {
-            return@withContext SongInfo(album = song.albumName)
+        if (song.localUri != null) {
+            return@withContext SongInfo(album = song.albumName, sourceOnly = true)
         }
+        // A Spotify, Monochrome or add-on row has no YouTube id of its own. Ask YouTube
+        // Music for the same recording first, so Song Info is not a page of "Not available".
+        val source = if (YOUTUBE_ID.matches(song.videoId)) song else youtubeCopy(song)
+            ?: return@withContext SongInfo(album = song.albumName, sourceOnly = true)
         val statistics = async {
             attempt {
                 val response = client.get("https://www.youtube.com/watch") {
@@ -74,20 +85,20 @@ object SongInfoRepository {
                     // SOCS=CAI is "reject all": it answers the question and
                     // opts into nothing.
                     header("Cookie", "SOCS=CAI")
-                    parameter("v", song.videoId)
+                    parameter("v", source.videoId)
                     parameter("hl", Innertube.currentLanguage)
                 }
                 check(response.status.value == 200)
-                SongInfoParser.parse(response.bodyAsText(), song.videoId)
+                SongInfoParser.parse(response.bodyAsText(), source.videoId)
             }
         }
-        val credits = async { attempt { fetchCredits(song.videoId) }.getOrDefault(emptyList()) }
-        var album = song.albumName
+        val credits = async { attempt { fetchCredits(source.videoId) }.getOrDefault(emptyList()) }
+        var album = source.albumName
         var year: String? = null
         val release = attempt {
-            val linked = if (song.albumId == null) {
-                YtMusicRepository.trackLinks(song.videoId).getOrThrow()
-            } else song
+            val linked = if (source.albumId == null) {
+                YtMusicRepository.trackLinks(source.videoId).getOrThrow()
+            } else source
             album = album ?: linked.albumName
             linked.albumId?.let { id ->
                 val header = InnertubeParser.parseBrowseHeader(Innertube.browse(id))
@@ -103,6 +114,24 @@ object SongInfoRepository {
             releaseYear = year,
             credits = ytmCredits.ifEmpty { stat?.credits.orEmpty() },
         ).let { it.copy(failed = it.failed || release.isFailure) }
+    }
+
+    /**
+     * The YouTube Music counterpart of a non-YouTube song, found by title, artist and length.
+     * Strict enough that a cover or a live version does not inherit the original's stats.
+     */
+    private suspend fun youtubeCopy(song: Song): Song? {
+        val target = TrackMatcher.targetOf(song)
+        val query = TrackMatcher.queries(target).firstOrNull() ?: return null
+        val rows = YtMusicRepository.search(query, SearchFilter.SONGS).getOrNull().orEmpty()
+        val candidates = rows.mapNotNull {
+            when (it) {
+                is SearchResult.Track -> it.song
+                is SearchResult.TopTrack -> it.song
+                else -> null
+            }
+        }
+        return TrackMatcher.best(candidates, target)
     }
 
     private suspend fun fetchCredits(videoId: String): List<SongCredit> {

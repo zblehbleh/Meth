@@ -76,6 +76,11 @@ class PlayerSheetMotion(
     var held by mutableFloatStateOf(Float.NaN)
         private set
 
+    init {
+        // Reached without Compose by the expanded player's MENU button.
+        com.meth.music.ui.player.PlayerSheetRegistry.current = this
+    }
+
     /** Whether the app, not the sheet, is placing the player. */
     val holding: Boolean get() = !held.isNaN()
 
@@ -354,4 +359,9 @@ class PlayerSheetMotion(
         quietWindow()
         setShown(false)
     }
+}
+
+/** The composed sheet motion, for closes asked from outside Compose. */
+object PlayerSheetRegistry {
+    @Volatile var current: PlayerSheetMotion? = null
 }

@@ -32,8 +32,10 @@ class FilterSlot(val kind: FilterKind, val frequencyHz: Float)
  */
 object EqLayout {
 
-    /** The seven centres the manual tab puts a slider under. */
-    val MANUAL_BANDS_HZ = floatArrayOf(60f, 150f, 400f, 1_000f, 2_500f, 6_000f, 14_000f)
+    /** The ten centres the manual tab puts a slider under. */
+    val MANUAL_BANDS_HZ = floatArrayOf(
+        31f, 62f, 125f, 250f, 500f, 1_000f, 2_000f, 4_000f, 8_000f, 16_000f,
+    )
 
     /**
      * Wide enough to overlap its neighbours — the centres are about 1.3 octaves
@@ -42,16 +44,16 @@ object EqLayout {
      */
     const val MANUAL_Q = 1.0f
 
-    /** Slots 0..6: the manual tab. */
+    /** Slots 0..9: the manual tab. */
     const val MANUAL_FIRST = 0
-    const val MANUAL_COUNT = 7
+    const val MANUAL_COUNT = 10
 
-    /** Slots 7..9: the tone pad's tilt pair and its mid contour. */
-    const val TONE_LOW = 7
-    const val TONE_MID = 8
-    const val TONE_HIGH = 9
+    /** Slots 10..12: the tone pad's tilt pair and its mid contour. */
+    const val TONE_LOW = 10
+    const val TONE_MID = 11
+    const val TONE_HIGH = 12
 
-    const val SLOTS = 10
+    const val SLOTS = 13
 
     val slots: List<FilterSlot> = buildList {
         MANUAL_BANDS_HZ.forEachIndexed { index, hz ->

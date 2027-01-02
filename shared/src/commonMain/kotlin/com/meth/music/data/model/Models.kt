@@ -502,6 +502,8 @@ data class ShelfItem(
     val provider: Provider = Provider.YOUTUBE_MUSIC,
     /** Kilex: the name of the extension that added it ("Spotify"), shown as its source. */
     val sourceName: String? = null,
+    /** METH: a row that leaves the app (a gig's ticket page) rather than playing or opening a page. */
+    val webUrl: String? = null,
 )
 
 /**

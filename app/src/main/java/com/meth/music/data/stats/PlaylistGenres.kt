@@ -71,6 +71,10 @@ object PlaylistGenres {
     /** The chips [song] belongs to (its main artist's), none while that is not known yet. */
     fun chipsOf(song: Song): List<String> = known[key(song.mainArtistName())]?.chips.orEmpty()
 
+    /** METH: whether any of [song]'s genres is in [blocked] (lowercased). Unknown genres never block. */
+    fun blocked(song: Song, blocked: Set<String>): Boolean =
+        blocked.isNotEmpty() && chipsOf(song).any { it.trim().lowercase() in blocked }
+
     /**
      * The chips worth showing over [songs]: the genres shared by enough of them, most songs first.
      * Fewer than two means none (one chip filters nothing worth filtering).

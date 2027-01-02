@@ -13,6 +13,7 @@ import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import android.widget.Toast
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -311,6 +312,7 @@ fun SettingsScreen(
     val lockScreenWhenPaused by AppSettings.lockScreenWhenPaused.collectAsStateWithLifecycle()
     val hideSongStatus by AppSettings.hideSongStatus.collectAsStateWithLifecycle()
     val showQueueHistory by AppSettings.showQueueHistory.collectAsStateWithLifecycle()
+    val resumeCard by AppSettings.resumeCard.collectAsStateWithLifecycle()
     val swipeToPlayNext by AppSettings.swipeToPlayNext.collectAsStateWithLifecycle()
     val dontRepeatSuggestions by AppSettings.dontRepeatSuggestions.collectAsStateWithLifecycle()
     val preferMusicOnly by AppSettings.preferMusicOnly.collectAsStateWithLifecycle()
@@ -367,6 +369,9 @@ fun SettingsScreen(
     var exportStatus by remember { mutableStateOf<String?>(null) }
     var importStatus by remember { mutableStateOf<String?>(null) }
     var confirmImport by remember { mutableStateOf(false) }
+    var showEncryptedExport by remember { mutableStateOf(false) }
+    var pendingExportOptions by remember { mutableStateOf(Backup.ExportOptions()) }
+    var pendingImportPassword by remember { mutableStateOf<String?>(null) }
     var confirmClearSongCache by remember { mutableStateOf(false) }
     var confirmDeleteAutomixModel by remember { mutableStateOf(false) }
     var showPerformanceWarning by remember { mutableStateOf(false) }
@@ -404,7 +409,7 @@ fun SettingsScreen(
     ) { target ->
         if (target == null) return@rememberLauncherForActivityResult
         backupScope.launch {
-            exportStatus = Backup.exportTo(context, target).fold(
+            exportStatus = Backup.exportTo(context, target, pendingExportOptions).fold(
                 onSuccess = { months ->
                     context.getString(R.string.export_succeeded, context.countOfMonths(months))
                 },
@@ -419,7 +424,7 @@ fun SettingsScreen(
     ) { source ->
         if (source == null) return@rememberLauncherForActivityResult
         backupScope.launch {
-            importStatus = Backup.importFrom(context, source).fold(
+            importStatus = Backup.importFrom(context, source, pendingImportPassword).fold(
                 onSuccess = {
                     context.getString(R.string.import_succeeded, context.countOfMonths(it.months), it.from)
                 },
@@ -430,8 +435,14 @@ fun SettingsScreen(
         }
     }
     var showListenBrainzTokenDialog by remember { mutableStateOf(false) }
+    var showGigCityDialog by remember { mutableStateOf(false) }
+    var showIpodCustomize by remember { mutableStateOf(false) }
+    var showBlockedGenresDialog by remember { mutableStateOf(false) }
+    val gigCity by AppSettings.gigCity.collectAsStateWithLifecycle()
+    val blockedGenres by com.meth.music.data.settings.AppSettings.blockedGenres.collectAsStateWithLifecycle()
     var showLastfmLoginDialog by remember { mutableStateOf(false) }
     var spicySettings by remember { mutableStateOf(false) }
+    var lockScreenSettings by remember { mutableStateOf(false) }
     val scrobbleScope = rememberCoroutineScope()
 
     val version = remember(context) {
@@ -1170,6 +1181,21 @@ fun SettingsScreen(
                     onClick = { AppSettings.setDontRepeatSuggestions(!dontRepeatSuggestions) },
                 )
             }
+            val resumeCardTitle = stringResource(R.string.resume_card)
+            row(resumeCardTitle, "player", "queue", "resume", "pick up", "continue") {
+                SettingsRow(
+                    icon = SfIcons.Play,
+                    title = resumeCardTitle,
+                    subtitle = stringResource(R.string.resume_card_sub),
+                    trailing = {
+                        IosSwitch(
+                            checked = resumeCard,
+                            onCheckedChange = AppSettings::setResumeCard,
+                        )
+                    },
+                    onClick = { AppSettings.setResumeCard(!resumeCard) },
+                )
+            }
             val showQueueHistoryTitle = stringResource(R.string.show_queue_history)
             row(showQueueHistoryTitle, "player", "queue", "history", "previously played") {
                 SettingsRow(
@@ -1237,7 +1263,7 @@ fun SettingsScreen(
 
         if (shows(SettingsCategory.PLAYER)) SearchableSettingsGroup(search, category = SettingsCategory.PLAYER, header = stringResource(R.string.meth_set_g_cover)) {
             val playerThemeTitle = stringResource(R.string.player_theme)
-            row(playerThemeTitle, "background", "player", "mesh", "gradient", "legacy", "simple", "blur") {
+            row(playerThemeTitle, "background", "player", "mesh", "gradient", "legacy", "simple", "blur", "ipod", "classipod") {
                 SettingsRow(
                     icon = SfIcons.PlayerScreen,
                     title = playerThemeTitle,
@@ -1251,12 +1277,22 @@ fun SettingsScreen(
                                 PlayerTheme.DEFAULT -> SfIcons.Gradient
                                 PlayerTheme.LEGACY -> SfIcons.BlurOn
                                 PlayerTheme.SIMPLE -> SfIcons.Waves
+                                PlayerTheme.IPOD -> SfIcons.PlayerScreen
                             },
                         )
                     },
                     selectedIndex = PlayerTheme.entries.indexOf(playerTheme),
                     onSelect = { AppSettings.setPlayerTheme(PlayerTheme.entries[it]) },
                     modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
+                )
+            }
+            val ipodCustomizeTitle = stringResource(R.string.ipod_customize)
+            row(ipodCustomizeTitle, "ipod", "classipod", "color", "sticker", "player theme") {
+                SettingsRow(
+                    icon = SfIcons.Appearance,
+                    title = ipodCustomizeTitle,
+                    subtitle = stringResource(R.string.ipod_customize_sub),
+                    onClick = { showIpodCustomize = true },
                 )
             }
             val fullScreenCoverArtTitle = stringResource(R.string.full_screen_cover_art)
@@ -1572,6 +1608,16 @@ fun SettingsScreen(
                         )
                     },
                     onClick = { if (lockScreenPlayer) AppSettings.setLockScreenWhenPaused(!lockScreenWhenPaused) },
+                )
+            }
+            val lockCustomiseTitle = stringResource(R.string.lock_screen_customise)
+            row(lockCustomiseTitle, "lock screen", "clock", "artwork", "quick actions", "keep awake", "customise") {
+                SettingsRow(
+                    icon = SfIcons.Tune,
+                    title = lockCustomiseTitle,
+                    subtitle = stringResource(R.string.lock_screen_customise_sub),
+                    trailing = { Chevron() },
+                    onClick = { lockScreenSettings = true },
                 )
             }
         }
@@ -1938,6 +1984,28 @@ fun SettingsScreen(
                     onClick = onAccountScrobbling,
                 )
             }
+            val blockedGenresTitle = stringResource(R.string.blocked_genres)
+            row(blockedGenresTitle, "genre", "phonk", "filter", "hide", "block", "songs") {
+                SettingsRow(
+                    icon = SfIcons.FilterAlt,
+                    title = blockedGenresTitle,
+                    subtitle = if (blockedGenres.isEmpty()) {
+                        stringResource(R.string.blocked_genres_sub)
+                    } else {
+                        blockedGenres.sorted().joinToString(", ") { it.replaceFirstChar(Char::uppercase) }
+                    },
+                    onClick = { showBlockedGenresDialog = true },
+                )
+            }
+            val gigCityTitle = stringResource(R.string.gig_city)
+            row(gigCityTitle, "gigs", "tour", "concert", "near you", "city") {
+                SettingsRow(
+                    icon = SfIcons.Pin,
+                    title = gigCityTitle,
+                    subtitle = gigCity.ifBlank { stringResource(R.string.gig_city_sub) },
+                    onClick = { showGigCityDialog = true },
+                )
+            }
         }
 
         if (shows(SettingsCategory.BACKUP)) SearchableSettingsGroup(search, category = SettingsCategory.BACKUP, header = stringResource(R.string.replay)) {
@@ -1982,7 +2050,19 @@ fun SettingsScreen(
                     icon = SfIcons.FileUpload,
                     title = exportDataTitle,
                     subtitle = exportStatus ?: stringResource(R.string.export_data_subtitle),
-                    onClick = { exportPicker.launch(Backup.suggestedName()) },
+                    onClick = {
+                        pendingExportOptions = Backup.ExportOptions()
+                        exportPicker.launch(Backup.suggestedName())
+                    },
+                )
+            }
+            val exportWithLoginsTitle = stringResource(R.string.export_with_logins)
+            row(exportWithLoginsTitle, "backup", "login", "password", "encrypted", "aes") {
+                SettingsRow(
+                    icon = SfIcons.Key,
+                    title = exportWithLoginsTitle,
+                    subtitle = stringResource(R.string.export_with_logins_sub),
+                    onClick = { showEncryptedExport = true },
                 )
             }
             val importDataTitle = stringResource(R.string.import_data)
@@ -2490,6 +2570,71 @@ fun SettingsScreen(
         )
     }
 
+    if (showEncryptedExport) {
+        var passwordInput by remember { mutableStateOf("") }
+        var confirmInput by remember { mutableStateOf("") }
+        var passwordError by remember { mutableStateOf<String?>(null) }
+        com.meth.music.ui.components.MethAlertDialog(
+            onDismissRequest = { showEncryptedExport = false },
+            title = { Text(stringResource(R.string.export_with_logins)) },
+            text = {
+                Column {
+                    Text(stringResource(R.string.export_with_logins_text))
+                    Spacer(Modifier.height(12.dp))
+                    if (passwordError != null) {
+                        Text(
+                            text = passwordError!!,
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.padding(bottom = 8.dp),
+                        )
+                    }
+                    OutlinedTextField(
+                        value = passwordInput,
+                        onValueChange = { passwordInput = it },
+                        label = { Text(stringResource(R.string.backup_password)) },
+                        singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = confirmInput,
+                        onValueChange = { confirmInput = it },
+                        label = { Text(stringResource(R.string.backup_password_confirm)) },
+                        singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    passwordError = when {
+                        passwordInput.length < 6 -> context.getString(R.string.backup_password_short)
+                        passwordInput != confirmInput -> context.getString(R.string.backup_password_mismatch)
+                        else -> null
+                    }
+                    if (passwordError == null) {
+                        pendingExportOptions = Backup.ExportOptions(
+                            includeCredentials = true,
+                            password = passwordInput,
+                        )
+                        showEncryptedExport = false
+                        exportPicker.launch(Backup.suggestedName())
+                    }
+                }) {
+                    Text(stringResource(R.string.choose_file))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showEncryptedExport = false }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            },
+        )
+    }
+
     // Asked before the picker opens rather than after a file is chosen: the
     // thing being confirmed is that this device's own history is about to be
     // thrown away, and that is true whichever file gets picked.
@@ -2498,12 +2643,28 @@ fun SettingsScreen(
             onDismissRequest = { confirmImport = false },
             title = { Text(stringResource(R.string.import_backup_title)) },
             text = {
-                Text(stringResource(R.string.import_backup_warning))
+                var importPassword by remember { mutableStateOf("") }
+                Column {
+                    Text(stringResource(R.string.import_backup_warning))
+                    Spacer(Modifier.height(12.dp))
+                    OutlinedTextField(
+                        value = importPassword,
+                        onValueChange = {
+                            importPassword = it
+                            pendingImportPassword = it.trim().ifBlank { null }
+                        },
+                        label = { Text(stringResource(R.string.import_backup_password)) },
+                        placeholder = { Text(stringResource(R.string.import_backup_password_hint)) },
+                        singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
             },
             confirmButton = {
                 TextButton(onClick = {
                     confirmImport = false
-                    importPicker.launch(arrayOf("application/json", "text/plain", "*/*"))
+                    importPicker.launch(arrayOf("*/*"))
                 }) {
                     Text(stringResource(R.string.choose_file))
                 }
@@ -2570,6 +2731,50 @@ fun SettingsScreen(
 
     if (spicySettings) {
         com.meth.music.ui.components.SpicySettingsDialog(onClose = { spicySettings = false })
+    }
+    if (lockScreenSettings) {
+        com.meth.music.ui.components.LockScreenSettingsDialog(onClose = { lockScreenSettings = false })
+    }
+
+    if (showBlockedGenresDialog) {
+        com.meth.music.ui.components.BlockedGenresDialog(
+            blocked = blockedGenres,
+            onClose = { showBlockedGenresDialog = false },
+        )
+    }
+
+    if (showIpodCustomize) {
+        com.meth.music.ui.components.IpodCustomizeDialog(onClose = { showIpodCustomize = false })
+    }
+
+    if (showGigCityDialog) {
+        var cityInput by remember { mutableStateOf(gigCity) }
+        com.meth.music.ui.components.MethAlertDialog(
+            onDismissRequest = { showGigCityDialog = false },
+            title = { Text(stringResource(R.string.gig_city)) },
+            text = {
+                OutlinedTextField(
+                    value = cityInput,
+                    onValueChange = { cityInput = it },
+                    label = { Text(stringResource(R.string.gig_city_hint)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    AppSettings.setGigCity(cityInput)
+                    showGigCityDialog = false
+                }) {
+                    Text(stringResource(R.string.save))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showGigCityDialog = false }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            },
+        )
     }
 
     if (showListenBrainzTokenDialog) {
@@ -2723,6 +2928,7 @@ private fun PlayerTheme.localizedLabel(): String = stringResource(
         PlayerTheme.DEFAULT -> R.string.player_theme_default
         PlayerTheme.LEGACY -> R.string.player_theme_legacy
         PlayerTheme.SIMPLE -> R.string.player_theme_simple
+        PlayerTheme.IPOD -> R.string.player_theme_ipod
     },
 )
 
@@ -2732,6 +2938,7 @@ private fun PlayerTheme.description(): String = stringResource(
         PlayerTheme.DEFAULT -> R.string.player_theme_default_subtitle
         PlayerTheme.LEGACY -> R.string.player_theme_legacy_subtitle
         PlayerTheme.SIMPLE -> R.string.player_theme_simple_subtitle
+        PlayerTheme.IPOD -> R.string.player_theme_ipod_subtitle
     },
 )
 

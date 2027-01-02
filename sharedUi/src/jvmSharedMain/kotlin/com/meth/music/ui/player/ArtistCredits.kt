@@ -55,7 +55,12 @@ private fun splitCreditLine(artist: String, primaryArtistId: String?): List<Arti
     val text = artist.trim()
     if (text.isEmpty()) return emptyList()
 
-    val cuts = CREDIT_SEPARATOR.findAll(text).toList()
+    val cuts = CREDIT_SEPARATOR.findAll(text).filterNot { cut ->
+        // "Tyler, The Creator", "Diana, The..." are single stage names, not a
+        // duet with someone called The Creator. Keep the comma when the next
+        // word is the definite article.
+        cut.value.trim() == "," && text.substring(cut.range.last + 1).trimStart().startsWith("the ", ignoreCase = true)
+    }.toList()
     if (cuts.isEmpty()) {
         return listOf(ArtistCredit(name = text, browseId = primaryArtistId))
     }

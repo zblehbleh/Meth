@@ -61,11 +61,38 @@ object ExtensionDrm {
         try {
             FrameworkMediaDrm.newInstance(uuid).also { drm ->
                 certificate?.let { c -> runCatching { drm.setPropertyByteArray("serviceCertificate", c) } }
-            }
+            }.takeIf(::healthy) ?: DummyExoMediaDrm()
         } catch (e: UnsupportedDrmException) {
             TrackLog.w(TAG, "widevine unsupported: ${e.reason}")
             DummyExoMediaDrm()
         }
+    }
+
+    /**
+     * Whether this device's Widevine CDM can answer a request at all.
+     *
+     * Media3 calls [ExoMediaDrm.getProvisionRequest] from the playback thread
+     * without a catch of its own. Some devices (a nubia on Android 16 here,
+     * cdmError 342) have a CDM that opens sessions and then throws
+     * MediaDrmStateException the moment a request is asked of it, and that
+     * exception kills ExoPlayer:Playback. Asking once here turns a dead CDM
+     * into a [DummyExoMediaDrm], so the locked file fails as an ordinary DRM
+     * error the player already skips over, and nothing else on the device
+     * changes.
+     */
+    internal fun healthy(drm: ExoMediaDrm): Boolean =
+        if (healthy { drm.getProvisionRequest() }) true else {
+            runCatching { drm.release() }
+            false
+        }
+
+    /** The rule alone, with the one call it makes passed in, so it is testable off Android. */
+    internal fun healthy(ask: () -> Unit): Boolean = try {
+        ask()
+        true
+    } catch (e: Exception) {
+        TrackLog.w(TAG, "widevine CDM unusable on this device: ${e.javaClass.simpleName} ${e.message}")
+        false
     }
 
     private object Licences : MediaDrmCallback {

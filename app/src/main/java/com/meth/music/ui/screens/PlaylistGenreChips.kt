@@ -47,17 +47,21 @@ class GenreFilter internal constructor(
     val chips: List<String>,
     val selected: String?,
     val revision: Int,
+    /** Genres the listener blocked in Settings; songs of theirs are hidden like a held-down chip. */
+    val blocked: Set<String> = emptySet(),
     private val onSelect: (String?) -> Unit,
 ) {
     fun select(chip: String?) = onSelect(chip)
-    fun accepts(song: Song): Boolean = selected == null || selected in PlaylistGenres.chipsOf(song)
+    fun accepts(song: Song): Boolean =
+        !PlaylistGenres.blocked(song, blocked) && (selected == null || selected in PlaylistGenres.chipsOf(song))
 }
 
-/** The filter for the page [key] over [songs]; [enabled] false (an album, an artist) offers none. */
+/** The filter for the page [key] over [songs]; [enabled] false (an album) offers none. */
 @Composable
 fun rememberGenreFilter(key: String, songs: List<Song>, enabled: Boolean): GenreFilter {
     var selected by rememberSaveable(key) { mutableStateOf<String?>(null) }
     val revision by PlaylistGenres.revision.collectAsStateWithLifecycle()
+    val blocked by com.meth.music.data.settings.AppSettings.blockedGenres.collectAsStateWithLifecycle()
     if (enabled) {
         LaunchedEffect(key, songs.size) { PlaylistGenres.want(songs) }
         DisposableEffect(key) { onDispose { PlaylistGenres.stop() } }
@@ -70,7 +74,7 @@ fun rememberGenreFilter(key: String, songs: List<Song>, enabled: Boolean): Genre
         (kept + (now - kept.toSet())).also { order.clear(); order.addAll(it) }
     }
     val chosen = selected?.takeIf { it in chips }
-    return GenreFilter(chips, chosen, revision) { selected = it }
+    return GenreFilter(chips, chosen, revision, blocked) { selected = it }
 }
 
 /** The chip row: the chosen chip first with an X before it, the rest in their own order. */

@@ -740,7 +740,11 @@ private val DIRECT_FILE_URI_EXTENSIONS = setOf(
 /** METH: true when [videoId] is a download and the listener wants it streamed while online. */
 internal fun streamsOverDownload(videoId: String): Boolean =
     com.meth.music.data.settings.AppSettings.streamOverDownloads.value &&
-        com.meth.music.data.settings.AppSettings.meteredConnection.value != null &&
+        // Unknown connectivity at startup is treated as online: try the stream
+        // and let recovery drop to the download if that fails. Requiring a
+        // known non-null value made a saved track play locally for the first
+        // moments after launch even with the setting on.
+        com.meth.music.data.settings.AppSettings.meteredConnection.value != true &&
         Downloads.saved.value.containsKey(videoId)
 
 private fun resolvePlaybackUri(uriString: String, localPath: String?): String {

@@ -1,5 +1,10 @@
 package com.meth.music.ui.screens
 
+import android.content.Intent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.platform.LocalContext
+import com.meth.music.data.sources.MonochromeSession
 import com.meth.music.ui.motion.methFlingBehavior
 import com.meth.music.playback.toMediaItem
 import androidx.compose.foundation.background
@@ -32,6 +37,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -86,6 +92,13 @@ private fun MonochromeContent() {
     val config = configs.firstOrNull { it.kind == SourceKind.MONOCHROME } ?: return
     val servers = MonochromeSource.serversOf(config)
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    var sessionTick by remember { mutableIntStateOf(0) }
+    val sessionToken = remember(sessionTick) { MonochromeSession.token() }
+    val sessionExpires = remember(sessionTick) { MonochromeSession.expires() }
+    val sessionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        sessionTick++
+    }
     val pings = remember { mutableStateMapOf<String, MonochromeSource.Ping>() }
     var checking by remember { mutableStateOf(false) }
     val accent = MaterialTheme.colorScheme.primary
@@ -151,6 +164,51 @@ private fun MonochromeContent() {
             InfoRow(stringResource(R.string.meth_mono_info_when), stringResource(R.string.meth_mono_info_when_value))
             InfoRow(stringResource(R.string.meth_mono_info_credit), "Mochy Music module (GPL-3.0)")
         }
+
+        SectionTitle(stringResource(R.string.meth_mono_session))
+        Card {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        text = if (sessionToken != null) {
+                            stringResource(R.string.meth_mono_session_connected)
+                        } else {
+                            stringResource(R.string.meth_mono_session_missing)
+                        },
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = if (sessionToken != null) Good else onSurface,
+                    )
+                    if (sessionToken != null && sessionExpires > 0) {
+                        val minutesLeft = ((sessionExpires - System.currentTimeMillis() / 1000L) / 60L).coerceAtLeast(1L)
+                        Text(
+                            text = stringResource(R.string.meth_mono_session_expires, minutesLeft),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = muted,
+                        )
+                    }
+                }
+                Text(
+                    stringResource(if (sessionToken != null) R.string.meth_mono_session_reconnect else R.string.meth_mono_session_connect),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = accent,
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .clickable {
+                            sessionLauncher.launch(Intent(context, MonochromeSessionActivity::class.java))
+                        }
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                )
+            }
+        }
+        Text(
+            stringResource(R.string.meth_mono_session_footer),
+            style = MaterialTheme.typography.bodySmall,
+            color = muted,
+            modifier = Modifier.padding(start = 4.dp, top = 6.dp),
+        )
 
         ComingUp()
 
@@ -400,7 +458,12 @@ private fun MonochromeContent() {
  */
 @Composable
 private fun ComingUp() {
-    val ahead by com.meth.music.playback.DirectSourceGate.ahead.collectAsStateWithLifecycle()
+    val allAhead by com.meth.music.playback.DirectSourceGate.ahead.collectAsStateWithLifecycle()
+    val configs by SourceRegistry.configs.collectAsStateWithLifecycle()
+    val monochromeId = configs.firstOrNull { it.kind == SourceKind.MONOCHROME }?.id
+    // The look-ahead asks every direct source, so this page must not report another
+    // source's find as Monochrome's. Only rows Monochrome itself answered belong here.
+    val ahead = allAhead.filter { it.sourceConfigId == monochromeId }
     if (ahead.isEmpty()) return
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     SectionTitle(stringResource(R.string.meth_mono_coming_up))

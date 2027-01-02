@@ -27,7 +27,9 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -40,6 +42,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.google.android.gms.common.api.ApiException
@@ -109,7 +112,32 @@ fun DriveBackupScreen(
     val result by DriveBackup.result.collectAsStateWithLifecycle()
     val available = remember { DriveAuth.available(context) }
 
+    // A toast as well as the row's own text: a restore that finishes while the
+    // listener has scrolled away still says so.
+    var toasted by remember { mutableStateOf<DriveBackup.Result?>(null) }
+    LaunchedEffect(result) {
+        val r = result ?: return@LaunchedEffect
+        if (r === toasted) return@LaunchedEffect
+        toasted = r
+        val text = when (r) {
+            is DriveBackup.Result.Restored -> context.getString(
+                R.string.drive_restore_as_done,
+                r.device,
+                context.countOfMonths(r.summary.months),
+            )
+            is DriveBackup.Result.Failed -> context.getString(
+                if (r.restoring) R.string.drive_restore_failed else R.string.drive_sync_failed,
+                r.message,
+            )
+            is DriveBackup.Result.Synced -> null
+        }
+        if (text != null) {
+            android.widget.Toast.makeText(context, text, android.widget.Toast.LENGTH_LONG).show()
+        }
+    }
+
     var connectError by remember { mutableStateOf<String?>(null) }
+    var showLoginPassword by remember { mutableStateOf(false) }
     // What to do once the consent sheet is answered: connecting is its own
     // errand, but "Sync now" on a lost grant should carry on afterwards.
     var afterSignIn by remember { mutableStateOf<(() -> Unit)?>(null) }
@@ -335,6 +363,35 @@ fun DriveBackupScreen(
             )
         }
 
+        // ---- Logins ---------------------------------------------------------
+        SettingsGroup(
+            header = stringResource(R.string.drive_logins_header),
+        ) {
+            SettingsRow(
+                icon = SfIcons.Key,
+                title = stringResource(R.string.drive_logins_title),
+                subtitle = if (settings.needsLoginPassword) {
+                    stringResource(R.string.drive_logins_needs_password)
+                } else {
+                    stringResource(R.string.drive_logins_subtitle)
+                },
+                enabled = connected && !running,
+                trailing = {
+                    IosSwitch(
+                        checked = settings.includeLogins,
+                        onCheckedChange = { on ->
+                            if (on) showLoginPassword = true else DriveBackup.disableLoginBackup()
+                        },
+                        enabled = connected && !running,
+                    )
+                },
+                onClick = {
+                    if (settings.includeLogins) DriveBackup.disableLoginBackup()
+                    else showLoginPassword = true
+                },
+            )
+        }
+
         // METH: the devices list and restoring are for the rare day you change phones, so they
         // fold under one "More" row; the page leads with what most people need (connect, when).
         var moreOpen by rememberSaveable { mutableStateOf(false) }
@@ -402,6 +459,67 @@ fun DriveBackupScreen(
         }
         }
         Spacer(Modifier.height(32.dp))
+    }
+
+    if (showLoginPassword) {
+        var password by remember { mutableStateOf("") }
+        var confirm by remember { mutableStateOf("") }
+        var error by remember { mutableStateOf<String?>(null) }
+        com.meth.music.ui.components.MethAlertDialog(
+            onDismissRequest = { showLoginPassword = false },
+            title = { Text(stringResource(R.string.drive_logins_password_title)) },
+            text = {
+                Column {
+                    Text(stringResource(R.string.drive_logins_password_text))
+                    Spacer(Modifier.height(10.dp))
+                    if (error != null) {
+                        Text(
+                            text = error!!,
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.padding(bottom = 6.dp),
+                        )
+                    }
+                    OutlinedTextField(
+                        value = password,
+                        onValueChange = { password = it },
+                        label = { Text(stringResource(R.string.backup_password)) },
+                        singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = confirm,
+                        onValueChange = { confirm = it },
+                        label = { Text(stringResource(R.string.backup_password_confirm)) },
+                        singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    error = when {
+                        password.length < 6 -> context.getString(R.string.backup_password_short)
+                        password != confirm -> context.getString(R.string.backup_password_mismatch)
+                        else -> null
+                    }
+                    if (error == null) {
+                        DriveBackup.enableLoginBackup(password)
+                        showLoginPassword = false
+                    }
+                }) {
+                    Text(stringResource(R.string.save))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showLoginPassword = false }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            },
+        )
     }
 }
 

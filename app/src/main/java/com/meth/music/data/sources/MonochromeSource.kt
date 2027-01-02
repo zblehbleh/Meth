@@ -116,19 +116,25 @@ class MonochromeSource(
      */
     private fun checkFile(trackId: String): FlacInfo? {
         flacKnown[trackId]?.let { return it }
-        val head = getHead("$server/track/$trackId") ?: run {
+        val head = getHead(MonochromeSession.append("$server/track/$trackId")) ?: run {
             rest("stream")
             return null
         }
         cleared(server)
-        val info = flacInfo(head.first)?.copy(bytes = head.second) ?: NOT_FLAC
+        if (head.code == 401) {
+            // The session was revoked or expired before its own clock said so. Drop it so the
+            // page asks for a new one instead of retrying a token the server will keep refusing.
+            MonochromeSession.clear()
+            return null
+        }
+        val info = head.bytes?.let(::flacInfo)?.copy(bytes = head.size) ?: NOT_FLAC
         flacKnown[trackId] = info
         if (!info.isFlac) TrackLog.i(TAG, "$trackId: not FLAC on $host, YouTube plays it")
         return info
     }
 
     private fun streamOf(trackId: String, info: FlacInfo) = SourceStream(
-        url = "$server/track/$trackId",
+        url = MonochromeSession.append("$server/track/$trackId"),
         format = StreamFormat(codec = "flac", sampleRateHz = info.sampleRate, bitDepth = info.bitsPerSample),
         headers = STREAM_HEADERS,
         knownBytes = info.bytes,
@@ -181,7 +187,7 @@ class MonochromeSource(
 
     private fun get(url: String, headers: Map<String, String>): Pair<Int, String>? = rawGet(url, headers)
 
-    private fun getHead(url: String): Pair<ByteArray, Long?>? = rawHead(url)
+    private fun getHead(url: String): Head? = rawHead(url)
 
     /** One step of "Test the module", as the page shows it. */
     data class TestStep(val text: String, val ok: Boolean?)
@@ -280,19 +286,24 @@ class MonochromeSource(
             val length = best.durationSec?.let { " (${it / 60}:${"%02d".format(Locale.ROOT, it % 60)})" }.orEmpty()
             step(TestStep((if (chosen != null) "Picked: " else "Best match: ") + "${best.title} - ${best.artist}$length", true))
             start = System.currentTimeMillis()
-            val head = rawHead("$server/track/${best.id}")
+            val head = rawHead(MonochromeSession.append("$server/track/${best.id}"))
             ms = System.currentTimeMillis() - start
             if (head == null) {
                 step(TestStep("File check failed after $ms ms", false))
                 return@withContext null
             }
-            val info = flacInfo(head.first)
+            if (head.code == 401) {
+                MonochromeSession.clear()
+                step(TestStep("Session required. Connect Monochrome and try again.", false))
+                return@withContext null
+            }
+            val info = head.bytes?.let(::flacInfo)
             if (info == null) {
                 step(TestStep("File: not FLAC (likely AAC) in $ms ms. YouTube would play this one.", false))
                 return@withContext null
             }
-            flacKnown[best.id] = info.copy(bytes = head.second)
-            val size = head.second?.let { String.format(Locale.ROOT, ", %.1f MB", it / 1_048_576.0) }.orEmpty()
+            flacKnown[best.id] = info.copy(bytes = head.size)
+            val size = head.size?.let { String.format(Locale.ROOT, ", %.1f MB", it / 1_048_576.0) }.orEmpty()
             val rate = if (info.sampleRate % 1000 == 0) "${info.sampleRate / 1000} kHz" else String.format(Locale.ROOT, "%.1f kHz", info.sampleRate / 1000.0)
             step(TestStep("File: FLAC ${info.bitsPerSample}-bit / $rate$size in $ms ms", true))
             val hiRes = info.bitsPerSample > 16 || info.sampleRate > 48_000
@@ -305,13 +316,15 @@ class MonochromeSource(
             quick.newCall(request).execute().use { it.code to it.body?.string().orEmpty() }
         }.onFailure { TrackLog.w(TAG, "${hostOf(url)}: ${it.message}") }.getOrNull()
 
-    /** The first 42 bytes, and the whole file's size when the answer says it. */
-    private fun rawHead(url: String): Pair<ByteArray, Long?>? = runCatching {
+    /** A response's first 42 bytes, its code, and the whole file's size when the answer says it. */
+    private data class Head(val code: Int, val bytes: ByteArray?, val size: Long?)
+
+    private fun rawHead(url: String): Head? = runCatching {
         val request = Request.Builder().url(url)
             .apply { (STREAM_HEADERS + ("Range" to "bytes=0-41")).forEach { (k, v) -> header(k, v) } }
             .build()
         headClient.newCall(request).execute().use { r ->
-            if (!r.isSuccessful) return@use null
+            if (!r.isSuccessful) return@use Head(r.code, null, null)
             val size = r.header("Content-Range")?.substringAfterLast('/')?.trim()?.toLongOrNull()
             // A server that ignores the range would send the whole file: read only the head.
             val head = r.body?.byteStream()?.use { s ->
@@ -323,8 +336,8 @@ class MonochromeSource(
                     read += n
                 }
                 buffer.copyOf(read)
-            } ?: return@use null
-            head to size
+            } ?: return@use Head(r.code, null, null)
+            Head(r.code, head, size)
         }
     }.onFailure { TrackLog.w(TAG, "${hostOf(url)}: ${it.message}") }.getOrNull()
 

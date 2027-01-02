@@ -14,6 +14,15 @@ internal class StillSet(
     private val height: Float,
     val lines: List<DrawnLine>,
 ) {
+    /** Same drawings at a different vertical scroll offset can reuse the layer translated. */
+    fun sameContent(other: StillSet?): Boolean =
+        other != null && layouts === other.layouts && width == other.width && height == other.height &&
+            config == other.config && lines.size == other.lines.size && lines.indices.all { i ->
+                val a = lines[i]
+                val b = other.lines[i]
+                a.index == b.index && a.anim == b.anim && a.dynamicY == b.dynamicY
+            }
+
     override fun equals(other: Any?) = other is StillSet && layouts === other.layouts && width == other.width &&
         height == other.height && config == other.config && lines == other.lines
     override fun hashCode() = lines.hashCode()
@@ -25,6 +34,10 @@ internal class StillSet(
  * they stay the same; only the lines still moving are drawn each frame. A set of still lines is
  * recorded only once it has held for two frames, so a scroll or a line change, where everything
  * moves, draws directly instead of recording every frame.
+ *
+ * For the normal (non-Bloom) renderer the whole still layer also moves as one block when the view
+ * scrolls. Recording it with a little extra room above and below lets a glide reuse the layer by
+ * translating it, instead of redrawing every visible line on every scroll frame.
  */
 internal class StaticLines {
     enum class Plan { Direct, Record, Replay }
@@ -33,24 +46,43 @@ internal class StaticLines {
     private var previousSet: StillSet? = null
     private var recorded: StillSet? = null
 
+    /** Scroll offset and margin the current layer was recorded with. */
+    var recordedScroll: Float = 0f
+        private set
+    var recordedMargin: Float = 0f
+        private set
+
     /** Whether a line has to be drawn this frame: the active line, or one that changed since the last. */
     fun isLive(index: Int, anim: LineAnimState): Boolean =
         anim.isActive || previousStates?.getOrNull(index) != anim
 
-    /** How to draw this frame's still lines; [recordedAs] must follow a [Plan.Record]. */
-    fun plan(set: StillSet): Plan {
+    /**
+     * How to draw this frame's still lines; [recordedAs] must follow a [Plan.Record].
+     * With [translate] the layer may be reused while only its vertical scroll offset changes, as
+     * long as it stays within the margin it was recorded with.
+     */
+    fun plan(set: StillSet, scrollOffset: Float = 0f, translate: Boolean = false): Plan {
+        if (translate && recorded != null &&
+            kotlin.math.abs(scrollOffset - recordedScroll) > recordedMargin) {
+            recorded = null
+        }
         val plan = when {
             set.lines.isEmpty() -> Plan.Direct
-            set == recorded -> Plan.Replay
-            set == previousSet -> Plan.Record
+            translate && set.sameContent(recorded) &&
+                kotlin.math.abs(scrollOffset - recordedScroll) <= recordedMargin -> Plan.Replay
+            !translate && set == recorded -> Plan.Replay
+            translate && set.sameContent(previousSet) -> Plan.Record
+            !translate && set == previousSet -> Plan.Record
             else -> Plan.Direct
         }
         previousSet = set
         return plan
     }
 
-    fun recordedAs(set: StillSet) {
+    fun recordedAs(set: StillSet, scrollOffset: Float = 0f, margin: Float = 0f) {
         recorded = set
+        recordedScroll = scrollOffset
+        recordedMargin = margin
     }
 
     fun endFrame(states: List<LineAnimState>) {

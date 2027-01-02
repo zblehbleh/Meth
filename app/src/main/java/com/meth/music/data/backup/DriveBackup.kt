@@ -19,6 +19,7 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
+import com.meth.music.MethApplication
 import com.meth.music.data.stats.Backup
 import com.meth.music.data.stats.ListeningStats
 import com.meth.music.data.stats.PeerListening
@@ -79,6 +80,10 @@ object DriveBackup {
         val identity: DeviceIdentity = DeviceIdentity(installId = ""),
         /** Set when another phone restored as this one and it carried on under this name. */
         val forkedTo: String? = null,
+        /** Keep the encrypted login store in this phone's Drive manifest. */
+        val includeLogins: Boolean = false,
+        /** That store has not yet been written, because the listener has not set its password. */
+        val needsLoginPassword: Boolean = false,
     ) {
         /** Connected, but not yet told which device this phone is. */
         val needsDevice: Boolean get() = account != null && identity.deviceId == null
@@ -122,6 +127,9 @@ object DriveBackup {
     private const val KEY_DEVICE_NAME = "device_name"
     private const val KEY_ADOPTED_AT = "adopted_manifest_at"
     private const val KEY_FORKED_TO = "forked_to"
+    private const val KEY_INCLUDE_LOGINS = "include_logins"
+    private const val KEY_NEEDS_LOGIN_PASSWORD = "needs_login_password"
+    private const val LOGIN_PASSWORD_SECRET = "drive_backup_password"
 
     private const val PERIODIC_WORK = "drive_sync"
     private const val CATCH_UP_WORK = "drive_sync_catch_up"
@@ -191,6 +199,35 @@ object DriveBackup {
     fun setFrequency(frequency: BackupFrequency) = save { it.copy(frequency = frequency) }
 
     fun setOverCellular(on: Boolean) = save { it.copy(overCellular = on) }
+
+    /**
+     * Starts keeping logins in Drive. The password is kept in the encrypted
+     * auth store, not in this settings file, so it cannot be read off a
+     * settings backup; without one this waits for the password before writing.
+     */
+    fun enableLoginBackup(password: String?) {
+        val clean = password?.trim().orEmpty()
+        if (clean.isNotEmpty()) {
+            MethApplication.authStore.setSettingSecret(LOGIN_PASSWORD_SECRET, clean)
+            save { it.copy(includeLogins = true, needsLoginPassword = false) }
+        } else {
+            save { it.copy(includeLogins = true, needsLoginPassword = true) }
+        }
+    }
+
+    fun disableLoginBackup() {
+        MethApplication.authStore.setSettingSecret(LOGIN_PASSWORD_SECRET, null)
+        save { it.copy(includeLogins = false, needsLoginPassword = false) }
+    }
+
+    fun setLoginPassword(password: String) {
+        val clean = password.trim()
+        if (clean.isEmpty()) return
+        MethApplication.authStore.setSettingSecret(LOGIN_PASSWORD_SECRET, clean)
+        save { it.copy(includeLogins = true, needsLoginPassword = false) }
+    }
+
+    fun loginPassword(): String? = MethApplication.authStore.settingSecret(LOGIN_PASSWORD_SECRET)
 
     /** Renames this phone as other devices will list it; sent with the next sync. */
     fun rename(name: String) {
@@ -306,8 +343,12 @@ object DriveBackup {
         syncNow(context)
     }
 
-    /** Makes this phone [device]: see [ReplaySync.restoreAs]. */
-    fun restoreAs(context: Context, device: RemoteDevice) {
+    /**
+     * Makes this phone [device]: see [ReplaySync.restoreAs]. A device whose
+     * manifest carries logins needs [credentialsPassword]; without it the
+     * restore stops before touching this phone's settings.
+     */
+    fun restoreAs(context: Context, device: RemoteDevice, credentialsPassword: String? = null) {
         val app = context.applicationContext
         scope.launch {
             if (!running.tryLock()) return@launch
@@ -317,7 +358,14 @@ object DriveBackup {
                 // device yet, so it is kept and added to what comes down.
                 val keepLocal = _settings.value.identity.deviceId == null || !ReplaySync.hasSynced(app)
                 val (identity, summary) = withToken(app) { token ->
-                    ReplaySync.restoreAs(app, token, _settings.value.identity, device, keepLocal) { step ->
+                    ReplaySync.restoreAs(
+                        app,
+                        token,
+                        _settings.value.identity,
+                        device,
+                        keepLocal,
+                        credentialsPassword,
+                    ) { step ->
                         _progress.value = Progress.Running(step)
                     }
                 }
@@ -413,7 +461,14 @@ object DriveBackup {
         if (!running.tryLock()) return RunOutcome.Busy
         return try {
             val report = withToken(context) { token ->
-                ReplaySync.sync(context, token, _settings.value.identity, push) { step ->
+                ReplaySync.sync(
+                    context,
+                    token,
+                    _settings.value.identity,
+                    push,
+                    includeCredentials = _settings.value.includeLogins,
+                    credentialsPassword = loginPassword(),
+                ) { step ->
                     _progress.value = Progress.Running(step)
                 }
             }
@@ -535,6 +590,8 @@ object DriveBackup {
             adoptedManifestAt = prefs.getString(KEY_ADOPTED_AT, null),
         ),
         forkedTo = prefs.getString(KEY_FORKED_TO, null),
+        includeLogins = prefs.getBoolean(KEY_INCLUDE_LOGINS, false),
+        needsLoginPassword = prefs.getBoolean(KEY_NEEDS_LOGIN_PASSWORD, false),
     )
 
     private fun save(change: (Settings) -> Settings) {
@@ -554,6 +611,8 @@ object DriveBackup {
             putString(KEY_DEVICE_NAME, s.identity.deviceName)
             putString(KEY_ADOPTED_AT, s.identity.adoptedManifestAt)
             putString(KEY_FORKED_TO, s.forkedTo)
+            putBoolean(KEY_INCLUDE_LOGINS, s.includeLogins)
+            putBoolean(KEY_NEEDS_LOGIN_PASSWORD, s.needsLoginPassword)
         }
     }
 }

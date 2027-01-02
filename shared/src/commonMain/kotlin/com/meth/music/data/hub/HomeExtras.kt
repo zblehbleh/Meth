@@ -18,8 +18,10 @@ import com.meth.music.data.model.Song
 object HomeExtras {
     const val SPEED_DIAL_ID = "kilex:speed-dial"
     const val QUICK_PICKS_ID = "kilex:quick-picks"
+    const val FORGOTTEN_ID = "kilex:forgotten"
     const val SPEED_DIAL_TITLE = "Speed dial"
     const val QUICK_PICKS_TITLE = "Quick picks"
+    const val FORGOTTEN_TITLE = "Forgotten favourites"
 
     /** Two pages of nine. */
     const val SPEED_DIAL_MAX = 18
@@ -48,6 +50,18 @@ object HomeExtras {
             .toList()
         if (items.size < MIN_ITEMS) return null
         return HomeShelf(QUICK_PICKS_TITLE, items, layout = ShelfLayout.LIST, id = QUICK_PICKS_ID)
+    }
+
+    /**
+     * Songs played a lot and then left alone for months, as [forgotten] found
+     * them. Null below [MIN_ITEMS]: three rows of a shelf that claims you miss
+     * them reads as a bug, not a memory.
+     */
+    fun forgotten(songs: List<Song>): HomeShelf? {
+        val items = songs.distinctBy { it.videoId }
+            .map { ShelfItem(it.title, it.artist, it.thumbnailUrl, it.videoId, null, isVideo = it.isVideo) }
+        if (items.size < MIN_ITEMS) return null
+        return HomeShelf(FORGOTTEN_TITLE, items, layout = ShelfLayout.LIST, id = FORGOTTEN_ID)
     }
 
     /**
@@ -112,15 +126,28 @@ object HomeExtras {
      * when the feed already has its own (YouTube sends Speed dial and Quick picks to some
      * accounts), so Home never shows two.
      */
-    fun place(shelves: List<HomeShelf>, speedDial: HomeShelf?, quickPicks: HomeShelf?, recentsTitle: String): List<HomeShelf> {
+    fun place(
+        shelves: List<HomeShelf>,
+        speedDial: HomeShelf?,
+        quickPicks: HomeShelf?,
+        recentsTitle: String,
+        forgotten: HomeShelf? = null,
+        nearYou: HomeShelf? = null,
+    ): List<HomeShelf> {
         val dial = speedDial?.takeIf { shelves.none { it.layout == ShelfLayout.SPEED_DIAL } }
         val picks = quickPicks?.takeIf { shelves.none { it.title.contains("quick pick", ignoreCase = true) } }
-        if (dial == null && picks == null) return shelves
+        val old = forgotten?.takeIf { shelves.none { it.id == FORGOTTEN_ID } }
+        val gigs = nearYou?.takeIf { shelves.none { it.id == nearYou.id } }
+        if (dial == null && picks == null && old == null && gigs == null) return shelves
         val out = shelves.toMutableList()
         if (picks != null) {
             val recents = out.indexOfFirst { it.title == recentsTitle }
             out.add(recents + 1, picks)
         }
+        // Gigs sit just above the service's rows: a night out is timely.
+        if (gigs != null) out.add(0, gigs)
+        // Under the service's own rows: a memory is worth less than today's music.
+        if (old != null) out.add(old)
         if (dial != null) out.add(0, dial)
         return out
     }
