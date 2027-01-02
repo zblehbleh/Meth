@@ -112,6 +112,30 @@ fun DriveBackupScreen(
     val result by DriveBackup.result.collectAsStateWithLifecycle()
     val available = remember { DriveAuth.available(context) }
 
+    // A toast as well as the row's own text: a restore that finishes while the
+    // listener has scrolled away still says so.
+    var toasted by remember { mutableStateOf<DriveBackup.Result?>(null) }
+    LaunchedEffect(result) {
+        val r = result ?: return@LaunchedEffect
+        if (r === toasted) return@LaunchedEffect
+        toasted = r
+        val text = when (r) {
+            is DriveBackup.Result.Restored -> context.getString(
+                R.string.drive_restore_as_done,
+                r.device,
+                context.countOfMonths(r.summary.months),
+            )
+            is DriveBackup.Result.Failed -> context.getString(
+                if (r.restoring) R.string.drive_restore_failed else R.string.drive_sync_failed,
+                r.message,
+            )
+            is DriveBackup.Result.Synced -> null
+        }
+        if (text != null) {
+            android.widget.Toast.makeText(context, text, android.widget.Toast.LENGTH_LONG).show()
+        }
+    }
+
     var connectError by remember { mutableStateOf<String?>(null) }
     var showLoginPassword by remember { mutableStateOf(false) }
     // What to do once the consent sheet is answered: connecting is its own
