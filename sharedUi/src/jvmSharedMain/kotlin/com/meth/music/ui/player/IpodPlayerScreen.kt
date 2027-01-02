@@ -64,6 +64,7 @@ import com.meth.music.sharedui.resources.ic_player_next
 import com.meth.music.sharedui.resources.ic_player_pause
 import com.meth.music.sharedui.resources.ic_player_play
 import com.meth.music.sharedui.resources.ic_player_previous
+import com.meth.music.sharedui.resources.ipod_battery
 import com.meth.music.sharedui.resources.ipod_skin_black
 import com.meth.music.sharedui.resources.ipod_skin_gold
 import com.meth.music.sharedui.resources.ipod_skin_graphite
@@ -193,25 +194,29 @@ internal fun IpodPlayerScreen(
                 .fillMaxSize()
                 .statusBarsPadding()
                 .navigationBarsPadding()
-                .padding(horizontal = 10.dp, vertical = 6.dp)
+                .padding(horizontal = 8.dp)
                 .onSizeChanged { screenSize = it },
             contentAlignment = Alignment.Center,
         ) {
             // Retro's screen: nearly the body's width, at most 320 tall.
-            val screenHeight = minOf(maxWidth * 0.96f, maxHeight * 0.5f, 320.dp).coerceAtLeast(200.dp)
-            val wheelSize = (maxWidth * 0.78f).coerceAtMost(maxHeight * 0.42f).coerceIn(160.dp, 300.dp)
+            // Retro: the wheel is 0.77 of the body's width, the screen at most 320 tall.
+            val wheelSize = (maxWidth * 0.77f).coerceAtMost(maxHeight * 0.45f).coerceIn(150.dp, 300.dp)
+            val screenHeight = minOf(maxWidth * 0.8f, maxHeight * 0.8f, 320.dp)
+                .coerceAtMost(maxHeight - wheelSize - 16.dp)
+                .coerceAtLeast(170.dp)
 
             Column(
                 modifier = Modifier.fillMaxSize(),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Spacer(Modifier.weight(0.6f))
+                Spacer(Modifier.height(25.dp))
                 IpodScreen(
                     height = screenHeight,
                     page = page,
                     menu = menu,
                     picked = picked,
                     onPick = { picked = it },
+                    onChoose = { picked = it; menu.entries.getOrNull(it)?.let(::open) },
                     showSleeve = trail.isEmpty(),
                     song = song,
                     isPlaying = isPlaying,
@@ -301,6 +306,7 @@ private fun IpodScreen(
     menu: IpodMenu,
     picked: Int,
     onPick: (Int) -> Unit,
+    onChoose: (Int) -> Unit,
     showSleeve: Boolean,
     song: Song,
     isPlaying: Boolean,
@@ -316,9 +322,9 @@ private fun IpodScreen(
         modifier = Modifier
             .fillMaxWidth()
             .height(height)
-            .clip(RoundedCornerShape(9.dp))
+            .clip(RoundedCornerShape(8.dp))
             .background(IpodPalette.screenBezel)
-            .padding(5.dp),
+            .padding(5.8.dp),
     ) {
         Column(
             modifier = Modifier
@@ -336,6 +342,7 @@ private fun IpodScreen(
                         menu = menu,
                         picked = picked,
                         onPick = onPick,
+                        onChoose = onChoose,
                         modifier = if (showSleeve) Modifier.weight(0.58f) else Modifier.fillMaxWidth(),
                     )
                     if (showSleeve) {
@@ -344,15 +351,21 @@ private fun IpodScreen(
                             modifier = Modifier
                                 .weight(0.42f)
                                 .fillMaxHeight()
-                                .padding(6.dp),
-                            contentAlignment = Alignment.Center,
+                                .background(Color(0xFFE3E3E3)),
                         ) {
+                            art(Modifier.fillMaxSize())
+                            // Retro's menu casts a soft shadow onto the cover flow.
                             Box(
                                 modifier = Modifier
-                                    .fillMaxWidth()
-                                    .aspectRatio(1f)
-                                    .background(Color(0xFFE3E3E3)),
-                            ) { art(Modifier.fillMaxSize()) }
+                                    .align(Alignment.CenterStart)
+                                    .fillMaxHeight()
+                                    .width(10.dp)
+                                    .background(
+                                        Brush.horizontalGradient(
+                                            listOf(Color(0x33000000), Color(0x00000000)),
+                                        ),
+                                    ),
+                            )
                         }
                     }
                 }
@@ -371,59 +384,37 @@ private fun IpodScreen(
     }
 }
 
-/** The Classic's top strip: what the page is, then the play glyph and a battery. */
+/** The Classic's top strip: what the page is, the play glyph and Retro's battery art. */
 @Composable
 private fun IpodStatusBar(title: String, isPlaying: Boolean, isLoading: Boolean) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .background(
-                Brush.verticalGradient(listOf(Color(0xFFFFFFFF), Color(0xFFE9E9E9))),
-            )
-            .padding(horizontal = 8.dp, vertical = 4.dp),
+            .height(25.dp)
+            .background(Brush.verticalGradient(listOf(Color(0xFFFFFFFF), Color(0xFF9A9B9E))))
+            .padding(horizontal = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             text = title,
             color = Color.Black,
-            fontSize = 12.sp,
+            fontSize = 14.5.sp,
             fontWeight = FontWeight.Bold,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
         Spacer(Modifier.weight(1f))
         Text(
-            text = if (isLoading) "…" else if (isPlaying) "❚❚" else "▶",
+            text = if (isLoading) "…" else if (isPlaying) "\u275A\u275A" else "\u25B6",
             color = Color(0xFF2D8DDC),
-            fontSize = 11.sp,
+            fontSize = 13.sp,
             fontWeight = FontWeight.Bold,
         )
-        Spacer(Modifier.width(6.dp))
-        IpodBattery()
-    }
-}
-
-@Composable
-private fun IpodBattery() {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(
-            modifier = Modifier
-                .size(width = 22.dp, height = 11.dp)
-                .border(1.dp, Color(0xFF6E6E6E), RoundedCornerShape(2.dp))
-                .padding(1.5.dp),
-        ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxHeight()
-                    .fillMaxWidth(0.8f)
-                    .background(Color(0xFF4A4A4A), RoundedCornerShape(1.dp)),
-            )
-        }
-        Box(
-            modifier = Modifier
-                .width(2.dp)
-                .height(4.dp)
-                .background(Color(0xFF6E6E6E)),
+        Spacer(Modifier.width(5.dp))
+        Image(
+            painter = painterResource(Res.drawable.ipod_battery),
+            contentDescription = null,
+            modifier = Modifier.width(30.dp),
         )
     }
 }
@@ -434,6 +425,7 @@ private fun IpodMenuList(
     menu: IpodMenu,
     picked: Int,
     onPick: (Int) -> Unit,
+    onChoose: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier.fillMaxHeight().padding(top = 4.dp)) {
@@ -452,7 +444,10 @@ private fun IpodMenuList(
                             Modifier
                         },
                     )
-                    .clickable { onPick(index) }
+                    .clickable {
+                        onPick(index)
+                        onChoose(index)
+                    }
                     .padding(horizontal = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -477,7 +472,7 @@ private fun IpodMenuList(
         }
     }
 }
-/** Now Playing, as Retro shows it: the tilted sleeve with its reflection, the song beside it, and the progress bar. */
+/** Now Playing, as Retro shows it: the tilted sleeve and reflection, the song beside it, the progress bar below. */
 @Composable
 private fun IpodNowPlaying(
     song: Song,
@@ -490,34 +485,39 @@ private fun IpodNowPlaying(
 ) {
     val total = durationMs.coerceAtLeast(1L)
     val elapsed = if (durationMs <= 0L) 0L else positionMs().coerceIn(0L, total)
-    Column(modifier = Modifier.fillMaxSize()) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        // Retro sizes the sleeve at a 1/2.3 of the body's width.
+        val sleeve = maxWidth * 0.43f
+
         Row(
-            modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 10.dp),
             verticalAlignment = Alignment.Top,
         ) {
-            // Retro turns the sleeve in 3D and mirrors it below, faded into the white screen.
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Box(
                     modifier = Modifier
-                        .size(110.dp)
-                        .background(Color(0xFFE3E3E3))
+                        .size(sleeve)
+                        // The layer comes first so the backing tilts with the art.
                         .graphicsLayer {
                             rotationY = -17f
                             scaleX = 0.9f
                             scaleY = 0.9f
-                            cameraDistance = 16 * density
-                        },
+                            cameraDistance = 9 * density
+                        }
+                        .background(Color(0xFFE3E3E3)),
                 ) { art(Modifier.fillMaxSize()) }
+                // The mirrored cover, faded into the white screen.
                 Box(
                     modifier = Modifier
-                        .size(110.dp, 34.dp)
+                        .offset(y = (-3).dp)
+                        .size(sleeve, sleeve * 0.3f)
                         .background(Color(0xFFE3E3E3))
                         .clipToBounds(),
                 ) {
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .graphicsLayer { scaleY = -1f; alpha = 0.45f; transformOrigin = TransformOrigin(0.5f, 0f) },
+                            .graphicsLayer { scaleY = -1f; alpha = 0.4f; transformOrigin = TransformOrigin(0.5f, 0f) },
                     ) { art(Modifier.fillMaxSize()) }
                     Box(
                         modifier = Modifier
@@ -526,30 +526,31 @@ private fun IpodNowPlaying(
                     )
                 }
             }
-            Spacer(Modifier.width(12.dp))
+            Spacer(Modifier.width(8.dp))
             Column(Modifier.weight(1f)) {
                 Text(
                     text = song.title,
                     color = Color.Black,
-                    fontSize = 17.sp,
+                    fontSize = 18.sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Spacer(Modifier.height(3.dp))
+                Spacer(Modifier.height(5.dp))
                 Text(
                     text = song.artist,
                     color = Color(0xFF6A6A6A),
-                    fontSize = 13.sp,
+                    fontSize = 15.sp,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
                 if (!song.albumName.isNullOrBlank()) {
+                    Spacer(Modifier.height(5.dp))
                     Text(
                         text = song.albumName.orEmpty(),
                         color = Color(0xFF6A6A6A),
-                        fontSize = 13.sp,
+                        fontSize = 15.sp,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -557,61 +558,78 @@ private fun IpodNowPlaying(
                 }
             }
         }
-        // A song whose length is not known yet gets no fill, rather than a full bar.
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
+
+        // Retro lays the bar at 230 from the top of the screen, over the page.
+        val barY = (maxHeight - 48.dp).coerceAtMost(230.dp)
+        Column(
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .offset(y = barY)
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp),
         ) {
-            Text(
-                text = formatIpodTime(elapsed),
-                color = Color.Black,
-                fontSize = 10.sp,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.width(32.dp),
-            )
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .height(13.dp)
-                    .background(
-                        Brush.verticalGradient(
-                            listOf(Color(0xFFFFFFFF), Color(0xFFEFEFEF), Color(0xFFD0D0D0)),
-                        ),
-                    )
-                    .border(0.5.dp, Color(0xFFC7C7C7))
-                    .pointerInput(total) {
-                        detectTapGestures { offset ->
-                            val fraction = (offset.x / size.width).coerceIn(0f, 1f)
-                            onSeek((fraction * total).toLong())
-                        }
-                    },
-            ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = formatIpodTime(elapsed),
+                    color = Color.Black,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.width(40.dp),
+                )
                 Box(
                     modifier = Modifier
-                        .fillMaxHeight()
-                        .fillMaxWidth(elapsed.toFloat() / total.toFloat())
+                        .weight(1f)
+                        .height(17.dp)
                         .background(
                             Brush.verticalGradient(
-                                listOf(Color(0xFF91B7F1), Color(0xFF3388FF), Color(0xFF96DFFC)),
+                                listOf(Color(0xFFFFFFFF), Color(0xFFEFEFEF), Color(0xFFD0D0D0)),
                             ),
-                        ),
+                        )
+                        .border(0.5.dp, Color(0xFFC7C7C7))
+                        .pointerInput(total) {
+                            detectTapGestures { offset ->
+                                val fraction = (offset.x / size.width).coerceIn(0f, 1f)
+                                onSeek((fraction * total).toLong())
+                            }
+                        },
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxHeight()
+                            .fillMaxWidth(elapsed.toFloat() / total.toFloat())
+                            .background(
+                                Brush.verticalGradient(
+                                    listOf(Color(0xFF91B7F1), Color(0xFF3388FF), Color(0xFF96DFFC)),
+                                ),
+                            ),
+                    )
+                }
+                Text(
+                    text = "-" + formatIpodTime((total - elapsed).coerceAtLeast(0L)),
+                    color = Color.Black,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.width(44.dp),
+                    textAlign = TextAlign.End,
                 )
             }
-            Text(
-                text = "-" + formatIpodTime((total - elapsed).coerceAtLeast(0L)),
-                color = Color.Black,
-                fontSize = 10.sp,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.width(40.dp),
-                textAlign = TextAlign.End,
-            )
-        }
-        if (currentLyric != null && hasLyric) {
-            Spacer(Modifier.height(3.dp))
+            // Retro's soft copy of the bar under itself.
             Box(
                 modifier = Modifier
+                    .padding(start = 40.dp, end = 44.dp)
                     .fillMaxWidth()
-                    .padding(horizontal = 10.dp)
+                    .height(8.dp)
+                    .alpha(0.12f)
+                    .background(Color(0xFF3388FF)),
+            )
+        }
+
+        if (currentLyric != null && hasLyric) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .fillMaxWidth()
+                    .padding(start = 10.dp, end = 10.dp, bottom = 6.dp)
                     .height(22.dp)
                     .clip(RoundedCornerShape(4.dp))
                     .background(Color(0xFF1B1B1F))
@@ -619,11 +637,8 @@ private fun IpodNowPlaying(
                 contentAlignment = Alignment.CenterStart,
             ) { currentLyric() }
         }
-        Spacer(Modifier.height(4.dp))
     }
 }
-
-
 
 /**
  * The click wheel: MENU, ⏮ ▶❚❚ ⏭ and the select button. Dragging the ring turns it,
@@ -751,7 +766,7 @@ private fun IpodWheel(
         // Retro's select button is the body's own texture in a circle, shaded at the edge.
         Box(
             modifier = Modifier
-                .size(size * 0.42f)
+                .size(size * 0.35f)
                 .clip(CircleShape)
                 .border(1.dp, IpodPalette.wheelRim.copy(alpha = 0.5f), CircleShape)
                 .clickable(onClick = onSelect),
@@ -795,7 +810,7 @@ private fun IpodWheelButton(
             Text(
                 text = label,
                 color = tint,
-                fontSize = 19.sp,
+                fontSize = 20.sp,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 0.5.sp,
             )

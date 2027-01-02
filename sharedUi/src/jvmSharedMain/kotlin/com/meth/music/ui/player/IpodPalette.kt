@@ -47,9 +47,11 @@ internal object IpodPalette {
     fun wheelLabel(color: IpodColor): Color =
         if (lightBody(color)) Color(0xFF5A5A5E) else Color(0xFFE9E9EC)
 
-    /** The select button in the wheel's middle, slightly darker than the ring. */
+    /** The select button's edge shading; the body texture shows through the middle. */
     fun selectButton(color: IpodColor): Brush = Brush.radialGradient(
-        listOf(wheelInner.copy(alpha = 0.92f), wheelInner),
+        0f to Color(0x00000000),
+        0.7f to Color(0x12000000),
+        1f to Color(0x3D000000),
     )
 
     /** The LCD: the blue-white backlight, brighter at the top. */
