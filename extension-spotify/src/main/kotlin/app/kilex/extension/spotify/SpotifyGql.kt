@@ -88,6 +88,19 @@ object SpotifyGql : Gql {
         }.getOrNull()
     }
 
+    /** A signed-in protobuf POST (the mobile client's endpoints, like the friend feed); null when unanswered. */
+    suspend fun postProto(url: String, body: ByteArray): ByteArray? = withContext(Dispatchers.IO) {
+        val headers = runCatching { SpotifyLibrary.authHeaders() }.getOrNull() ?: return@withContext null
+        val request = Request.Builder()
+            .url(url)
+            .post(body.toRequestBody("application/protobuf".toMediaType()))
+            .apply { headers.forEach { (key, value) -> header(key, value) } }
+            .build()
+        runCatching {
+            Http.client.newCall(request).execute().use { if (it.isSuccessful) it.body?.bytes() else null }
+        }.getOrNull()
+    }
+
     /** Myspoti's Spotify readers, each on this one query path. */
     val search by lazy { SpotifySearch(this) }
     val catalog by lazy { SpotifyCatalog(this, ::getJson) }

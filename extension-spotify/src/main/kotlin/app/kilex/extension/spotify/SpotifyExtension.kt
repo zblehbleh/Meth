@@ -442,10 +442,7 @@ class SpotifyExtension : ExtensionService {
     /** METH: the account's Friend Activity, read from the desktop web player's buddylist (Quackify). */
     override suspend fun friendActivity(): List<com.meth.music.extension.ExtFriendActivity>? {
         if (!SpotifyToken.hasCookie()) return null
-        val root = runCatching {
-            SpotifyGql.getJson("https://spclient.wg.spotify.com/presence-view/v1/buddylist")
-        }.getOrNull() ?: return null
-        return friendActivitiesFrom(root)
+        return SpotifySocial.friendActivity()
     }
 
     // METH: Spotify-only songs heard in METH, through the same hidden "METH" device (SpotifyMirror).
@@ -509,21 +506,7 @@ class SpotifyExtension : ExtensionService {
 
 /** Maps a desktop buddylist answer into the app's Friend Activity rows. */
 internal fun friendActivitiesFrom(root: kotlinx.serialization.json.JsonElement?): List<com.meth.music.extension.ExtFriendActivity> =
-    app.myspoti.spotify.buddyList(root).map { activity ->
-        val uri = activity.track?.uri.orEmpty()
-        com.meth.music.extension.ExtFriendActivity(
-            userId = activity.user.uri,
-            userName = activity.user.name,
-            userImageUrl = activity.user.imageUrl,
-            trackId = uri.takeIf { it.startsWith("spotify:track:") }?.removePrefix("spotify:track:")
-                ?: uri.takeIf { it.isNotBlank() },
-            trackTitle = activity.track?.name.orEmpty(),
-            artist = activity.track?.artists.orEmpty().joinToString(", ") { it.name },
-            trackImageUrl = activity.trackImageUrl,
-            contextName = activity.contextName,
-            timestampMs = activity.timestampMs,
-        )
-    }.filter { it.userName.isNotBlank() && it.trackTitle.isNotBlank() }
+    friendActivitiesOf(app.myspoti.spotify.buddyList(root))
 
 
 /** Keeps Spotify's own newest-first play order; grouping by playlist interleaves older plays wrongly. */

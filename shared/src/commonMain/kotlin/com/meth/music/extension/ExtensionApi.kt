@@ -395,6 +395,8 @@ data class ExtFriendActivity(
     val trackImageUrl: String? = null,
     val contextName: String? = null,
     val timestampMs: Long = 0L,
+    /** The mobile feed says whether they are playing right now; the buddylist does not. */
+    val nowPlaying: Boolean = false,
 )
 
 /** What [ExtensionService.invite] makes a link for. */
