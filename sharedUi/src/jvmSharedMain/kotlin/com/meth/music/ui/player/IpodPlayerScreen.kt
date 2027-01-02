@@ -187,7 +187,7 @@ internal fun IpodPlayerScreen(
         Image(
             painter = painterResource(skinOf(color)),
             contentDescription = null,
-            contentScale = ContentScale.Crop,
+            contentScale = ContentScale.FillBounds,
             modifier = Modifier.fillMaxSize(),
         )
         BoxWithConstraints(
@@ -202,8 +202,11 @@ internal fun IpodPlayerScreen(
         ) {
             // Retro's screen: nearly the body's width, at most 320 tall.
             // Retro: the wheel is 0.77 of the body's width, the screen at most 320 tall.
-            val wheelSize = (maxWidth * 0.77f).coerceIn(150.dp, 320.dp)
-            val screenHeight = minOf(maxWidth * 0.8f, maxHeight * 0.8f, 320.dp).coerceAtLeast(170.dp)
+            // A short canvas spends the spare height on the screen, so it keeps Retro's
+            // near-square shape instead of being squeezed into a letterbox by the wheel.
+            val wheelSize = (maxWidth * 0.77f).coerceAtMost(maxHeight * 0.40f).coerceAtLeast(150.dp)
+            val screenHeight = minOf(maxHeight * 0.85f, 300.dp, maxHeight - wheelSize - 40.dp)
+                .coerceAtLeast(190.dp)
 
             Column(
                 modifier = Modifier.fillMaxSize(),
